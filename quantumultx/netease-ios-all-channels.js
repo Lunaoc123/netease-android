@@ -74,7 +74,6 @@
             accountAppId: "com.hihonor.id",
             accountVer: "9.0.2.351",
             ifaceVer: "60101",
-            mobileUa: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
             gameCenterApi: "https://gamecenter-api-drcn.hispace.hihonorcloud.com",
             apkVer: 20014303,
             apkVerName: "2.0.14.301",
@@ -482,7 +481,6 @@
     const OPPO_WEB_RE = /^https:\/\/(?:muc|safe|id|titan)\.heytap\.com(\/[^?#]*)(?:\?([^#]*))?$/i;
     const OPPO_STATIC_RE = /\.(?:js|css|png|jpg|jpeg|gif|webp|svg|ico|woff2?|ttf|eot|map|json|mp4|webm)(?:\?|$)/i;
     const KUAISHOU_OAUTH_RE = /^https:\/\/open\.kuaishou\.com\/oauth2\/(?:authorize|web\/api\/(?:grant|redirect))(?:\?[^#]*)?$/i;
-    const HONOR_WAP_LOGIN_RE = /^https:\/\/hnid-drcn\.cloud\.hihonor\.com\/CAS\/mobile\/standard\/wapLogin\.html(?:\?[^#]*)?$/i;
     const MPAY_LOGIN_METHODS_RE = /^https:\/\/service\.mkey\.163\.com\/mpay\/games\/([^/?#]+)\/login_methods(?:\?[^#]*)?$/;
     const MPAY_CONFIG_RE = /^https:\/\/service\.mkey\.163\.com\/mpay\/games\/([^/?#]+)\/config(?:\?[^#]*)?$/;
     const MPAY_CREATE_LOGIN_RE = /^https:\/\/service\.mkey\.163\.com\/mpay\/api\/qrcode\/create_login(?:\?[^#]*)?$/;
@@ -2889,16 +2887,6 @@
         if (/^https:\/\/muc\.heytap\.com\/account-external-sdk\/login(?:[?#]|$)/i.test(url)) return true;
         const po = state && state.pendingOppoWeb;
         return Boolean(isPlainObject(po) && Date.now() - Number(po.createdAt || 0) < 600000);
-    }
-
-    function handleHonorWapLoginRequest() {
-        const ua = getHeader($request.headers, "User-Agent");
-        if (/(?:iPhone|Android|Mobile)/i.test(ua)) return doneOnce({});
-        const reqHdrs = Object.assign({}, $request.headers || {});
-        const uaKey = findHeaderKey(reqHdrs, "User-Agent");
-        if (uaKey) delete reqHdrs[uaKey];
-        reqHdrs["User-Agent"] = CHANNEL_COMMON.honor.mobileUa;
-        return doneOnce({ headers: reqHdrs });
     }
 
     function handleOppoWebRequest(url) {
@@ -6450,11 +6438,6 @@ refresh();
         if (KUAISHOU_OAUTH_RE.test(url)) {
             if (typeof $response === "object" && $response) return handleKuaishouOauthResponse();
             return doneOnce({});
-        }
-
-        if (HONOR_WAP_LOGIN_RE.test(url)) {
-            if (typeof $response === "object" && $response) return doneOnce({});
-            return handleHonorWapLoginRequest();
         }
 
         const mpayLmMatch = MPAY_LOGIN_METHODS_RE.exec(url);

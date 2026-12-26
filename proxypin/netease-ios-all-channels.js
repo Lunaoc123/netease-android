@@ -66,7 +66,6 @@ var _NETEASE_ALL = (function () {
             accountAppId: "com.hihonor.id",
             accountVer: "9.0.2.351",
             ifaceVer: "60101",
-            mobileUa: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
             gameCenterApi: "https://gamecenter-api-drcn.hispace.hihonorcloud.com",
             apkVer: 20014303,
             apkVerName: "2.0.14.301",
@@ -474,7 +473,6 @@ var _NETEASE_ALL = (function () {
     const OPPO_WEB_RE = /^https:\/\/(?:muc|safe|id|titan)\.heytap\.com(\/[^?#]*)(?:\?([^#]*))?$/i;
     const OPPO_STATIC_RE = /\.(?:js|css|png|jpg|jpeg|gif|webp|svg|ico|woff2?|ttf|eot|map|json|mp4|webm)(?:\?|$)/i;
     const KUAISHOU_OAUTH_RE = /^https:\/\/open\.kuaishou\.com\/oauth2\/(?:authorize|web\/api\/(?:grant|redirect))(?:\?[^#]*)?$/i;
-    const HONOR_WAP_LOGIN_RE = /^https:\/\/hnid-drcn\.cloud\.hihonor\.com\/CAS\/mobile\/standard\/wapLogin\.html(?:\?[^#]*)?$/i;
     const MPAY_LOGIN_METHODS_RE = /^https:\/\/service\.mkey\.163\.com\/mpay\/games\/([^/?#]+)\/login_methods(?:\?[^#]*)?$/;
     const MPAY_CONFIG_RE = /^https:\/\/service\.mkey\.163\.com\/mpay\/games\/([^/?#]+)\/config(?:\?[^#]*)?$/;
     const MPAY_CREATE_LOGIN_RE = /^https:\/\/service\.mkey\.163\.com\/mpay\/api\/qrcode\/create_login(?:\?[^#]*)?$/;
@@ -6509,17 +6507,6 @@ refresh();
                     const uaKey = findHeaderKey(request.headers, "User-Agent");
                     if (uaKey) delete request.headers[uaKey];
                     request.headers["User-Agent"] = CHANNEL_COMMON.oppo.webviewUa;
-                }
-                return request;
-            }
-
-            if (HONOR_WAP_LOGIN_RE.test(url)) {
-                const ua = getHeader(request.headers, "User-Agent");
-                if (!/(?:iPhone|Android|Mobile)/i.test(ua)) {
-                    if (!isPlainObject(request.headers)) request.headers = {};
-                    const uaKey = findHeaderKey(request.headers, "User-Agent");
-                    if (uaKey) delete request.headers[uaKey];
-                    request.headers["User-Agent"] = CHANNEL_COMMON.honor.mobileUa;
                 }
                 return request;
             }
