@@ -1355,6 +1355,35 @@ var _NETEASE_ALL = (function () {
         return request;
     }
 
+    function readReqBodyText(req) {
+        if (!req) return "";
+        if (typeof req.body === "string") return req.body;
+        if (Array.isArray(req.body) || req.body instanceof Uint8Array) return bytesToUtf8(req.body);
+        if (Array.isArray(req.rawBody) || req.rawBody instanceof Uint8Array) return bytesToUtf8(req.rawBody);
+        return "";
+    }
+
+    function setCtxSlot(ctx, key, val) {
+        if (!ctx) return;
+        ctx[key] = val;
+        if (isPlainObject(ctx.session)) {
+            ctx.session["_slot_" + key] = { ts: Date.now(), val };
+        }
+    }
+
+    function takeCtxSlot(ctx, key, maxAgeMs) {
+        if (!ctx) return undefined;
+        let out = ctx[key];
+        if (isPlainObject(ctx.session) && Object.prototype.hasOwnProperty.call(ctx.session, "_slot_" + key)) {
+            const rec = ctx.session["_slot_" + key];
+            delete ctx.session["_slot_" + key];
+            if (out === undefined && isPlainObject(rec) && Date.now() - Number(rec.ts || 0) < (maxAgeMs || 60000)) {
+                out = rec.val;
+            }
+        }
+        return out;
+    }
+
     // ── Channel 1: 4399 ───────────────────────────────────────
 
     function build4399Udid() {
@@ -3061,9 +3090,10 @@ var _NETEASE_ALL = (function () {
     async function handleOppoBridgeResponse(context, request, response, subPath) {
         const state = await loadState();
         const gid = resolveGameId((isPlainObject(state.pendingOppoWeb) && state.pendingOppoWeb.gameId) || state.redirectGame || state.panelGame);
-        const rawBody = typeof context.oppoBridgeBody === "string"
-            ? context.oppoBridgeBody
-            : (typeof request.body === "string" ? request.body : "");
+        const slotBody = takeCtxSlot(context, "oppoBridgeBody", 60000);
+        const rawBody = (typeof slotBody === "string" && slotBody)
+            ? slotBody
+            : readReqBodyText(request);
         let body = {};
         try { body = JSON.parse(rawBody || "{}"); } catch (_) {}
         try {
@@ -5078,7 +5108,7 @@ var _NETEASE_ALL = (function () {
             isQrBridgeReady(state, bridgeGameId);
 
         if ((hasPlainBridge || hasArmedBridge) && bridgeGameId && isQrBridgeReady(state, bridgeGameId)) {
-            context.bridgeExchange = { gameId: bridgeGameId };
+            setCtxSlot(context, "bridgeExchange", { gameId: bridgeGameId });
             if (String(request.method || "").toUpperCase() === "POST") {
                 return setJsonRequestBody(request, "{}");
             }
@@ -5096,7 +5126,8 @@ var _NETEASE_ALL = (function () {
 
         const pb = state.pendingBridgeQr;
         const pbGameId = isPlainObject(pb) ? String(pb.gameId || "") : "";
-        const ctxGameId = isPlainObject(context.bridgeExchange) ? String(context.bridgeExchange.gameId || "") : "";
+        const be = takeCtxSlot(context, "bridgeExchange", 30000);
+        const ctxGameId = isPlainObject(be) ? String(be.gameId || "") : "";
         const bridgeGameId = ctxGameId || ((reqGameId && getGame(reqGameId)) ? reqGameId : pbGameId);
         const hasPlainBridge = url.indexOf(BRIDGE_CODE_PREFIX) !== -1 || bodyStr.indexOf(BRIDGE_CODE_PREFIX) !== -1;
         const hasArmedBridge =
@@ -5171,7 +5202,7 @@ var _NETEASE_ALL = (function () {
                 (reqGameId && getGame(reqGameId))
                     ? reqGameId
                     : ((isPlainObject(state.pendingBridgeQr) && state.pendingBridgeQr.gameId) || state.panelGame || DEFAULT_GAME_ID);
-            context.bridgeUser = { path: pathStr, gameId: bridgeGid };
+            setCtxSlot(context, "bridgeUser", { path: pathStr, gameId: bridgeGid });
             if (String(request.method || "").toUpperCase() === "POST") {
                 return setJsonRequestBody(request, "{}");
             }
@@ -5180,10 +5211,11 @@ var _NETEASE_ALL = (function () {
     }
 
     async function handleMpayUsersApiResponse(context, response) {
-        if (!isPlainObject(context.bridgeUser)) return response;
+        const bu = takeCtxSlot(context, "bridgeUser", 30000);
+        if (!isPlainObject(bu)) return response;
         const state = await loadState();
-        const bridgeGid = String(context.bridgeUser.gameId || DEFAULT_GAME_ID);
-        const pathStr = String(context.bridgeUser.path || "");
+        const bridgeGid = String(bu.gameId || DEFAULT_GAME_ID);
+        const pathStr = String(bu.path || "");
         if (/realname|aas|anti/i.test(pathStr)) {
             return setJsonResponse(response, 200, {
                 code: 0,
@@ -5330,11 +5362,11 @@ var _NETEASE_ALL = (function () {
             }
             const needIosReset = Boolean(gameProfile.inject_platform_prop || useSimBridge);
             if (needIosReset) {
-                context.sauthPlan = {
+                setCtxSlot(context, "sauthPlan_" + pathGameId, {
                     kind: "ios_reset",
                     gameId: pathGameId,
                     useSimulatorBridge: useSimBridge,
-                };
+                });
             }
             if (staleChannelFixed) {
                 const fixedBody = JSON.stringify(payload);
@@ -5380,7 +5412,7 @@ var _NETEASE_ALL = (function () {
             const seed = Object.assign({}, rewritten);
             delete seed.hostid;
             delete seed.sdklog;
-            context.sauthPlan = {
+            setCtxSlot(context, "sauthPlan_" + pathGameId, {
                 kind: "official",
                 gameId: pathGameId,
                 uid: String(payload.sdkuid || ""),
@@ -5389,7 +5421,7 @@ var _NETEASE_ALL = (function () {
                 seedJson: JSON.stringify(seed),
                 injectPlatformProp: Boolean(gameProfile.inject_platform_prop),
                 useSimulatorBridge: useSimBridge,
-            };
+            });
             return request;
         }
 
@@ -5512,7 +5544,7 @@ var _NETEASE_ALL = (function () {
         delete seedObj.hostid;
         delete seedObj.sdklog;
 
-        context.sauthPlan = {
+        setCtxSlot(context, "sauthPlan_" + pathGameId, {
             kind: "channel",
             gameId: pathGameId,
             gameName: gameProfile.name,
@@ -5526,13 +5558,14 @@ var _NETEASE_ALL = (function () {
             useSimulatorBridge: useSimBridge,
             diag: session.diag,
             seedObj,
-        };
+        });
         return request;
     }
 
     function handleUniSauthResponse(context, response, match) {
         const pathGameId = match[2] || "";
-        const plan = context && isPlainObject(context.sauthPlan) ? context.sauthPlan : null;
+        const rawPlan = takeCtxSlot(context, "sauthPlan_" + pathGameId, 30000);
+        const plan = isPlainObject(rawPlan) ? rawPlan : null;
         if (!plan || plan.gameId !== pathGameId) return response;
 
         const statusCode = Number(response.statusCode || 0);
@@ -6257,9 +6290,10 @@ refresh();
             saveState(state);
         }
         const gs = getGameState(state, gid);
-        const reqBody = typeof context.panelReqBody === "string"
-            ? context.panelReqBody
-            : (typeof request.body === "string" ? request.body : "");
+        const slotPanelBody = takeCtxSlot(context, "panelReqBody", 60000);
+        const reqBody = (typeof slotPanelBody === "string" && slotPanelBody)
+            ? slotPanelBody
+            : readReqBodyText(request);
 
         if (pathStr === "" || pathStr === "/") {
             return setHtmlResponse(response, 200, renderPanelHtml());
@@ -6486,7 +6520,7 @@ refresh();
 
             if (PANEL_RE.test(url)) {
                 if (String(request.method || "").toUpperCase() === "POST") {
-                    if (context) context.panelReqBody = typeof request.body === "string" ? request.body : "";
+                    setCtxSlot(context, "panelReqBody", readReqBodyText(request));
                     return setJsonRequestBody(request, "{}");
                 }
                 return request;
@@ -6494,7 +6528,7 @@ refresh();
 
             if (OPPO_BRIDGE_RE.test(url)) {
                 if (String(request.method || "").toUpperCase() === "POST") {
-                    if (context) context.oppoBridgeBody = typeof request.body === "string" ? request.body : "";
+                    setCtxSlot(context, "oppoBridgeBody", readReqBodyText(request));
                     return setJsonRequestBody(request, "{}");
                 }
                 return request;
@@ -6504,8 +6538,11 @@ refresh();
                 const state = await loadState();
                 if (isOppoWebActive(state, url) && !OPPO_STATIC_RE.test(url)) {
                     if (!isPlainObject(request.headers)) request.headers = {};
-                    const uaKey = findHeaderKey(request.headers, "User-Agent");
-                    if (uaKey) delete request.headers[uaKey];
+                    for (const k of Object.keys(request.headers)) {
+                        if (/^(?:user-agent|if-none-match|if-modified-since)$/i.test(k)) {
+                            delete request.headers[k];
+                        }
+                    }
                     request.headers["User-Agent"] = CHANNEL_COMMON.oppo.webviewUa;
                 }
                 return request;
