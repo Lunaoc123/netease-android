@@ -2,6 +2,7 @@
 
 > 本项目是基于原作者 **Naptila** 开源项目的二次修改版本（衍生作品），当前发布版本脚本标识为 **`QQ-1322`**。
 > 协议：**GPL-3.0-only**（GNU General Public License v3.0，协议全文见 [`LICENSE`](LICENSE)，与原版保持一致）。
+> 补充条款与声明（使用条款、免责声明、隐私说明、第三方声明、开源补充说明）见 [`terms/`](terms/) 文件夹（不改变 GPL-3.0 软件许可条款）。
 
 ## 原作者与原项目信息
 
@@ -12,11 +13,51 @@
 
 感谢原作者 Naptila 的开源工作。本修改版完整保留原作者署名、GitHub 仓库地址、开源协议与原始说明（原版 README 见本文末尾附录）。
 
+
+## 仓库目录结构（按模块分文件夹整理）
+
+本仓库把四平台脚本、新增条款、参考来源、NAS 服务端源码、AI 提示词与说明文档分别放在独立文件夹中：
+
+| 文件夹 | 内容说明 |
+| --- | --- |
+| [`proxypin/`](proxypin/) | ProxyPin 魔改脚本（`QQ-1322`）与导入 JSON（`remoteUrl` 已指向 NAS 新域名并内联最新脚本） |
+| [`quantumultx/`](quantumultx/) | Quantumult X 魔改脚本（`QX-1322`）与重写配置 `.conf` |
+| [`shadowrocket/`](shadowrocket/) | Shadowrocket 魔改脚本（`SR-1322`）与模块 `.sgmodule` |
+| [`loon/`](loon/) | Loon 魔改脚本（`LN-1322`）与插件 `.plugin`（含抖音 `requires-body=true` 修复） |
+| [`terms/`](terms/) | **新增条款与声明**：使用条款、免责声明、隐私说明、第三方声明、GPL-3.0 开源补充说明（详见目录内 `README.md`） |
+| [`references/`](references/) | **扫码登录参考项目/链接说明**（`REFERENCE_PROJECTS.md`）与**九游多渠道切换指南**（`UC_MULTI_ACCOUNT_GUIDE.md`） |
+| [`nas-server/`](nas-server/) | 自有 NAS 远程更新中心服务端源代码（`server.js`，含 `/admin` 安全入口与 v2.1 Bug 修复）及 Compose 配置示例 |
+| [`docs/`](docs/) | 四端远程更新/订阅链接汇总（`REMOTE_UPDATE_URLS.md`）与本地测试报告（`TEST_REPORT.md`） |
+| [`ai-prompts/`](ai-prompts/) | AI 辅助开发说明与代表性提示词（`README.md`） |
+
+## 扫码登录参考来源与九游多渠道切换（速览）
+
+### 扫码登录参考的是哪个项目、哪个链接？
+
+- **直接代码基础（本 fork 的原项目）**：**Naptila / netease-android** —— https://github.com/Naptila/netease-android
+  - 控制面板、网易 MPay 扫码自动桥接与四平台扫码框架均直接继承修改自该项目。
+- **上游参考开源项目（原作者 README「致谢」明确标注）**：**KKeygen / idv-login** —— https://github.com/KKeygen/idv-login
+  - 原作者 Naptila README 致谢原文：「感谢该项目开源的第三方安卓渠道服登录实现与各游戏渠道配置信息。」
+  - 九游 SMS / `refreshLogin` / 子账号与 MPay 桥接等具体参考文件链接（全部已验证 200）见：[`references/REFERENCE_PROJECTS.md`](references/REFERENCE_PROJECTS.md)。
+
+### 九游（`uc_platform`）多渠道切换
+
+- **支持游戏**：光·遇（`ma75`）、第五人格（`h55`）、实况足球（`ma78`）；其余未配置九游的游戏不会在面板显示九游选项。
+- **九游 ↔ 其他渠道切换**：在面板选游戏后点「九游渠道服」短信登录即激活九游；切换其他渠道模式时，`uni_sauth` 只注入当前激活模式的会话并重签名，互不串号。
+- **九游多账号/多子账号切换**：支持保存多个九游手机号一键切换（`/api/account/select`）；同一手机号下有多个子账号（上游返回 `code=214`）时，面板列出「主号/小号」候选供选择后按 `accountId` 独立保存；`sid` 过期自动走 `refreshLogin` 续期且不会产生重复账号条目。
+- 详细原理与操作步骤见：[`references/UC_MULTI_ACCOUNT_GUIDE.md`](references/UC_MULTI_ACCOUNT_GUIDE.md)。
+
+### 三端脚本大小与 SHA-256 核对值（对应线上 NAS 1322）
+
+  - Quantumult X `QX-1322`：354,173 字节；SHA-256 `24e423b21cdf14415355219be291b910bdea1d6ff7a8a9c7ed39bf90119a1b32`
+  - Shadowrocket `SR-1322`：364,907 字节；SHA-256 `902759f4d35bb629095cfa807481448d8c10deb31012161501db42d4f98a05f1`
+  - Loon `LN-1322`：364,110 字节；SHA-256 `70505ab1a0f9bab16b818eadae6f0ebcfef0a0b24c450304c9b040b335346b24`
+
 ## 本修改版开源内容
 
 - ProxyPin 修改后纯源码脚本：[`proxypin/netease-ios-all-channels.js`](proxypin/netease-ios-all-channels.js)
   - 直链（可用于 ProxyPin 远程更新）：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/proxypin/netease-ios-all-channels.js`
-  - 文件大小：661,446 字节；SHA-256：`805dd5649e905162b27728ccb84d6d8c75e4fa15e971277491d535d0ca7f0712`
+  - 文件大小：664,409 字节；SHA-256：`8abde0b3cd4860030f094ff1d3076707d19c4599ba3e1145daa174bd4aa85816`
 - ProxyPin 导入配置 JSON：[`proxypin/netease-ios-all-channels.json`](proxypin/netease-ios-all-channels.json)
   - 仓库内该 JSON 的 `remoteUrl` 已指向香港服务器 NAS 远程更新地址 `https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`（由香港服务器分发）；内联 `script` 也已同步为最新 `QQ-1322` 源码，即使离线或 GitHub 源拉取较慢也可直接导入。
 - Quantumult X 魔改源码与配置（`QX-1322`）：[`quantumultx/netease-ios-all-channels.js`](quantumultx/netease-ios-all-channels.js) / [`netease-ios-all-channels.conf`](quantumultx/netease-ios-all-channels.conf)
@@ -27,7 +68,7 @@
   - 插件内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1322`
   - 本次修复了 Loon 插件对 `/netease-panel/api/douyin/` 请求未开启 `requires-body=true` 导致手机号参数丢失、抖音短信发送与登录失败的问题。
 - 修改声明与版权说明：[`NOTICE`](NOTICE)
-- AI 辅助说明与提示词：[`AI_PROMPT.md`](AI_PROMPT.md)
+- AI 辅助说明与提示词：[`ai-prompts/README.md`](ai-prompts/README.md)
 
 
 ### NAS 远程更新与订阅地址（`https://luna.2609026.xyz` · 由香港服务器 NAS 分发）
@@ -62,7 +103,7 @@
 ## AI 提示与稳定性声明
 
 - **部分功能由 AI 生成存在版本不稳定因素**：本修改版包含由 AI 辅助生成或重构的代码，虽然已通过本地模拟器回归、端到端测试与真网滑块代理验证，但渠道方风控和接口随时可能变化，实际稳定性以你的真机环境为准。
-- 详细 AI 提示词示例、使用注意与安全规范请查看 **[`AI_PROMPT.md`](AI_PROMPT.md)**。
+- 详细 AI 提示词示例、使用注意与安全规范请查看 **[`ai-prompts/README.md`](ai-prompts/README.md)**。
 
 ## 开源协议（License）
 

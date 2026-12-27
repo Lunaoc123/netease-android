@@ -32,3 +32,8 @@
 2. 本地模拟器验证国密加解密向量与 52 组游戏×渠道 `uni_sauth` 组合；
 3. Playwright 模拟扫码登录全流程（含 `101001` 滑块成功/取消/超限分支）；
 4. 确认脚本与配置中不包含任何密码、Token 或管理密钥。
+### 6. 三端移植（Quantumult X / Shadowrocket / Loon）与远程更新统一
+> 将 ProxyPin 魔改版的液态玻璃面板、九游（uc_platform）短信与多账号切换、抖音渠道短信登录、设备伪装（小米 15 / 小米 18）移植到 Quantumult X、Shadowrocket、Loon 三端脚本；本地对照 Naptila 原版脚本逐渠道核对登录与 `uni_sauth` 行为，修复 Loon 插件对 `/netease-panel/api/douyin/` 缺少 `requires-body=true` 导致参数丢失的问题；四端面板统一加入「远程更新与订阅」卡片（`#remoteUpdateCard`），链接全部指向 `https://luna.2609026.xyz/` 并保留「香港服务器分发」备注。
+
+### 7. NAS 远程更新服务端安全与缓存修复（server.js）
+> 在自有 NAS 远程更新服务（不重构原有目录结构与 API）的前提下修复：公开下载端点支持 HEAD 请求并返回准确 Content-Length；ProxyPin `script.json` 的 `remoteUrl` 自动附带 `?v=脚本版本` 防缓存参数；版本号提取优先匹配页脚「脚本版本 XX-NNNN」并取最大版本号避免注释旧版本号干扰；`/api/login` 增加失败频率限制（但正确密码永不锁定防自锁）与定时安全比较；HTTPS 下 Cookie 自动加 `Secure`；备份恢复接口增加 ID 白名单校验防止路径穿越。

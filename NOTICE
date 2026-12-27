@@ -15,7 +15,7 @@ This repository is a modified version of the original work above.
 Modifications were made by Lunaoc123 (with AI-assisted code generation)
 between 2026-12 and the latest commit date of this repository.
 
-Principal modifications in proxypin/netease-ios-all-channels.js (QQ-1321):
+Principal modifications in this fork (QQ-1322 / QX-1322 / SR-1322 / LN-1322):
 - Liquid-glass cover UI adapted for tablets and phones; top-right author
   GitHub and Bilibili links; footer credit to the original author.
 - Added channels/adaptations requested for this fork (Douyin channel SMS login,
@@ -25,7 +25,26 @@ Principal modifications in proxypin/netease-ios-all-channels.js (QQ-1321):
 - OPPO QR login hardening: checkAuth business-code handling, official Dingxiang
   dx-captcha slider support for code=101001, login ticket verification.
 - VIVO callback sub-account fetch retry & diagnostics improvements.
-- Self-hosted remote update endpoint configuration via config `remoteUrl`.
+- Ported the modified features to Quantumult X (QX-1322), Shadowrocket (SR-1322)
+  and Loon (LN-1322), with per-platform script files and configs in separate folders.
+- Multi-account credential store & one-click switching (including UC / Jiuyou
+  `uc_platform` account selection, code=214 sub-account selection and refreshLogin).
+- Self-hosted remote update endpoint configuration via config `remoteUrl` and
+  panel remote-update card (`https://luna.2609026.xyz/`, distributed via HK NAS).
+
+Reference & Acknowledgement (as stated by upstream Naptila README)
+------------------------------------------------------------------
+Upstream project README acknowledges KKeygen/idv-login
+(https://github.com/KKeygen/idv-login, GPL-3.0) for open-source third-party Android
+channel login implementations and per-game channel configuration information.
+Jiuyou (UC) SMS / refreshLogin / sub-account protocol ideas reference idv-login's
+ucLogin module. See `references/REFERENCE_PROJECTS.md` for exact links.
+
+Additional Terms & Statements
+-----------------------------
+Supplementary usage terms, disclaimers, privacy notices and third-party notices
+are provided in the `terms/` folder. They are informational and do NOT add further
+restrictions to the GPL-3.0 software license.
 
 License of This Fork
 --------------------

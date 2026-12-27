@@ -1,0 +1,23 @@
+services:
+  proxypin-mirror:
+    build:
+      context: .
+    container_name: proxypin-nas-mirror
+    restart: unless-stopped
+    ports:
+      # 宿主机端口 8112（公网可经反向代理/Cloudflare Tunnel 映射到 https://luna.2609026.xyz）
+      - "8112:8899"
+    environment:
+      MODE: "custom"
+      # 严禁改为 true：true 会定时拉取原作者脚本覆盖魔改版本！
+      SYNC_UPSTREAM: "false"
+      SYNC_INTERVAL_MINUTES: "10"
+      PUBLIC_BASE_URL: "https://luna.2609026.xyz"
+      # 管理密码（必须设置为强随机密码，切勿留空；切勿提交真实密码到公开仓库）
+      ADMIN_TOKEN: "CHANGE_ME_TO_A_LONG_RANDOM_TOKEN"
+      SECRET_PATH: ""
+      BACKUP_KEEP: "20"
+      TZ: "Asia/Shanghai"
+    volumes:
+      - ./data:/app/data
+      - ./data/server-v2/server.js:/app/server.js:ro
