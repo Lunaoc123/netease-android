@@ -22,6 +22,27 @@
 - 修改声明与版权说明：[`NOTICE`](NOTICE)
 - AI 辅助说明与提示词：[`AI_PROMPT.md`](AI_PROMPT.md)
 
+
+### NAS 远程更新与订阅地址（`https://luna.2609026.xyz` · 由香港服务器 NAS 分发）
+
+- **统一一键导入与下载导航页（推荐 Safari 打开）**：https://luna.2609026.xyz/
+  - 页面按 ProxyPin、Quantumult X、Shadowrocket、Loon 独立分区，支持一键唤起对应 App 导入，也可复制下方订阅链接手动导入。管理后台已移至 `/admin` 并受密码保护，公开页仅提供下载与导入。
+- **ProxyPin**
+  - 导入配置（订阅网址，含内联脚本兜底 + 新域名 `remoteUrl`）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json`
+  - 远程更新网址（`remoteUrl`）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`
+- **Quantumult X（重写引用）**
+  - 订阅网址（`.conf`）：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf`
+  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js`
+- **Shadowrocket（模块）**
+  - 订阅网址（`.sgmodule`）：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule`
+  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js`
+- **Loon（插件）**
+  - 订阅网址（`.plugin`）：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin`
+  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js`
+
+> 提示：从上述新域名配置/JSON 导入后，App 内记录的远程更新地址与脚本地址都会使用 `https://luna.2609026.xyz`。若此前导入过旧 IP 地址的订阅，建议改用上述新域名地址重新导入一次。
+
+
 ## 本修改版主要改动摘要
 
 1. 液态玻璃风格面板封面，适配平板横屏与手机竖屏；右上角保留原作者 GitHub 与 Bilibili 直达链接。
@@ -131,7 +152,7 @@
      ```
    - **香港服务器分发 · 配置文件直链（由香港服务器分发）**：
      ```text
-     http://218.250.206.181:8112/netease/proxypin/netease-ios-all-channels.json
+     https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json
      ```
    - **GitHub 纯脚本源码（.js）**：
      ```text
@@ -139,7 +160,7 @@
      ```
    - **香港服务器分发 · 纯脚本源码直链（由香港服务器分发）**：
      ```text
-     http://218.250.206.181:8112/netease/proxypin/netease-ios-all-channels.js
+     https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js
      ```
 4. 在底部 **配置 -> 脚本**（或左上角抽屉菜单 -> **脚本**）中开启 **启用脚本工具**，点击 **导入** 选择刚下载的 `netease-ios-all-channels.json` 并确认该脚本已开启。
 
@@ -167,7 +188,7 @@
 > 代理脚本在开启 HTTPS 解密（MitM）后可以读取并改写命中域名的登录请求。一旦导入被他人篡改、植入窃密代码的恶意脚本，你的渠道账号登录态（Token / Cookie / 会话凭据）可能会被静默外发，从而导致**账号被盗**。使用前请务必注意以下事项：
 
 1. **只从官方唯一可信来源获取规则与脚本**
-   - 本修改版仅通过 GitHub 仓库（`https://github.com/Lunaoc123/netease-android` / `https://raw.githubusercontent.com/Lunaoc123/netease-android/...`）、jsDelivr CDN 镜像（`https://cdn.jsdelivr.net/gh/Lunaoc123/netease-android@main/...`）以及 ProxyPin 香港服务器分发节点（`http://218.250.206.181:8112/netease/proxypin/...`）分发；原作者官方渠道为 `github.com/Naptila/netease-android` 与 `dl.naptila.cc`。
+   - 本修改版仅通过 GitHub 仓库（`https://github.com/Lunaoc123/netease-android` / `https://raw.githubusercontent.com/Lunaoc123/netease-android/...`）、jsDelivr CDN 镜像（`https://cdn.jsdelivr.net/gh/Lunaoc123/netease-android@main/...`）以及 ProxyPin 香港服务器分发节点（`https://luna.2609026.xyz/netease/proxypin/...`）分发；原作者官方渠道为 `github.com/Naptila/netease-android` 与 `dl.naptila.cc`。
    - **切勿**导入或购买来自闲鱼、贴吧、小红书、B 站私信、QQ/微信群、网盘或第三方搬运站的「打包版 / 整合版 / 懒人版 / 付费版」配置文件或 `.js` 脚本。
 2. **有条件推荐自行 Fork 托管**
    - 如果有 GitHub 账号且具备一定动手能力，**推荐先 Fork 本项目到自己的仓库**，核对代码无误后将订阅/配置中的 `raw.githubusercontent.com` 链接替换为自己仓库的地址（或托管到自己可控的存储/镜像），后续拉取上游更新前先对比 Diff 再同步，从源头杜绝脚本被他人篡改的风险。
@@ -175,7 +196,7 @@
    - **ProxyPin 用户**：ProxyPin 默认根证书与私钥全网共享且已公开，**严禁直接信任默认证书**；务必先在 `设置 -> HTTPS 代理` 中点击 **「重新生成根证书」** 再安装信任（若已安装默认证书，请先在 iOS `VPN 与设备管理` 中删除旧描述文件）。
    - **Quantumult X / Shadowrocket / Loon 用户**：三者在客户端内点击「生成证书」时均会本机随机生成独立私钥，但**切勿**直接信任他人分享的「懒人整套配置」里自带的 `ca-p12` 证书，请始终使用自己设备本地生成的根证书。
 4. **导入前核对脚本地址与内容**
-   - **Quantumult X / Shadowrocket / Loon**：添加远程订阅后，查看配置中的 `script-path` 或重写脚本链接，确认域名严格为 `raw.githubusercontent.com/Lunaoc123/netease-android/`、`cdn.jsdelivr.net/gh/Lunaoc123/` 或你自己仓库的地址，谨防拼写相似的仿冒域名。
+   - **Quantumult X / Shadowrocket / Loon**：添加远程订阅后，查看配置中的 `script-path` 或重写脚本链接，确认域名严格为 `raw.githubusercontent.com/Lunaoc123/netease-android/`、`cdn.jsdelivr.net/gh/Lunaoc123/`、`luna.2609026.xyz` 或你自己仓库的地址，谨防拼写相似的仿冒域名。
    - **ProxyPin（重点警惕）**：ProxyPin 的 `.json` 文件支持**直接内联完整的 `script` 代码**，即使文件名相同，他人发来的文件也可能已被暗中注入盗号逻辑或删除 `remoteUrl`。请务必亲自从上方官方链接或自己 Fork 的仓库下载，不要直接导入别人转发的 `.json` 文件。
    - **核对 MitM 域名**：不要使用附带来源不明脚本、或无故要求开启全局 `*` HTTPS 解密的配置。
 5. **保护敏感凭据，不要外发抓包或配置**
