@@ -2233,6 +2233,11 @@
 
     // ── Channel 5: VIVO ───────────────────────────────────────
 
+    function vivoSleep(ms) {
+        if (typeof setTimeout !== "function") return Promise.resolve();
+        return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
     async function vivoFetchSubAccounts(cfg, cookies) {
         const url = CHANNEL_COMMON.vivo.getBaseUrl + "?gamePackage=" + quoteStrict(cfg.package_name);
         const resp = await fetchDirect(url, "GET", {
@@ -2242,8 +2247,81 @@
         const newCookies = mergeSetCookies(cookies, resp.headers);
         let d = {};
         try { d = JSON.parse(resp.body || "{}"); } catch (_) {}
-        if (d.code !== 0 || !isPlainObject(d.data)) return { ok: false, cookies: newCookies };
+        if (d.code !== 0 || !isPlainObject(d.data)) {
+            return {
+                ok: false,
+                cookies: newCookies,
+                code: d.code !== undefined ? d.code : null,
+                msg: String(d.msg || ""),
+                http: Number(resp.statusCode) || 0,
+            };
+        }
         return { ok: true, data: d.data, cookies: newCookies };
+    }
+
+    async function vivoFetchSubAccountsWithRetry(cfg, cookies) {
+        let curCookies = Object.assign({}, cookies || {});
+        let last = { ok: false, cookies: curCookies, code: null, msg: "", http: 0 };
+        for (let attempt = 0; attempt < 2; attempt++) {
+            if (attempt > 0) await vivoSleep(500);
+            try {
+                const res = await vivoFetchSubAccounts(cfg, curCookies);
+                curCookies = res.cookies || curCookies;
+                if (res.ok && Array.isArray(res.data.subAccounts) && res.data.subAccounts.length > 0) {
+                    return res;
+                }
+                last = res;
+            } catch (e) {
+                last = {
+                    ok: false,
+                    cookies: curCookies,
+                    code: "ERR",
+                    msg: String((e && e.message) || e || ""),
+                    http: 0,
+                };
+            }
+        }
+        return last;
+    }
+
+    function vivoRetryHtml(nextRetry) {
+        const n = Number(nextRetry) || 1;
+        return (
+            '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
+            '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+            '<title>正在同步 VIVO 登录状态</title>' +
+            '<style>body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:48px 20px;color:#333;background:#f8f9fb}p{color:#666;font-size:14px}</style>' +
+            '</head><body><h3>正在同步 VIVO 登录状态…</h3><p>第 ' + n + ' 次自动重试，请稍候</p>' +
+            '<script>setTimeout(function(){' +
+            'var u=location.href.split("#")[0].replace(/([?&])_vretry=\\d+&?/g,"$1").replace(/[?&]$/,"");' +
+            'location.replace(u+(u.indexOf("?")>=0?"&":"?")+"_vretry=' + n + '");' +
+            '},900);</script></body></html>'
+        );
+    }
+
+    function vivoFailHtml(gid, info) {
+        const panelUrl = PANEL_BASE + "?game=" + encodeURIComponent(gid);
+        const detailParts = [];
+        if (info && info.http) detailParts.push("HTTP " + info.http);
+        if (info && info.code !== null && info.code !== undefined) detailParts.push("code=" + info.code);
+        if (info && info.msg) detailParts.push(info.msg);
+        const detailText = detailParts.length ? detailParts.join(" / ") : "未获取到小号列表";
+        return (
+            '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
+            '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+            '<title>VIVO 拉取小号失败</title>' +
+            '<style>body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:40px 20px;color:#333;background:#f8f9fb}' +
+            '.detail{color:#666;font-size:13px;margin:10px 0 22px;word-break:break-all}' +
+            '.btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}' +
+            'a,button{display:inline-block;padding:10px 18px;border-radius:10px;font-size:15px;text-decoration:none;border:none;cursor:pointer}' +
+            '.btn-retry{background:#007aff;color:#fff}.btn-back{background:#e5e7eb;color:#111}</style>' +
+            '</head><body><h3>VIVO 登录回调成功但拉取小号失败</h3>' +
+            '<div class="detail">' + escapeXml(detailText) + '</div>' +
+            '<div class="btns">' +
+            '<button class="btn-retry" onclick="var u=location.href.split(\'#\')[0].replace(/([?&])_vretry=\\d+&?/g,\'$1\').replace(/[?&]$/,\'\');location.replace(u);">重新拉取</button>' +
+            '<a class="btn-back" href="' + escapeXml(panelUrl) + '">返回控制面板</a>' +
+            '</div></body></html>'
+        );
     }
 
     async function vivoUseSubAccount(cfg, cookies, subOpenId) {
@@ -2276,9 +2354,12 @@
             return htmlResponseReply("<h3>当前游戏未配置 VIVO 渠道</h3><p><a href='" + PANEL_BASE + "?game=" + encodeURIComponent(gid) + "'>返回控制面板</a></p>");
         }
         let cookies = mergeSetCookies(parseCookieString(reqCookie), $response.headers || {});
-        const info = await vivoFetchSubAccounts(cfg, cookies);
+        const retryCount = parseInt(query._vretry || "0", 10) || 0;
+        const info = await vivoFetchSubAccountsWithRetry(cfg, cookies);
         if (!info.ok || !Array.isArray(info.data.subAccounts) || info.data.subAccounts.length === 0) {
-            return htmlResponseReply("<h3>VIVO 登录回调成功但拉取小号失败</h3><p><a href='" + PANEL_BASE + "?game=" + encodeURIComponent(gid) + "'>返回控制面板</a></p>");
+            log("vivo_subaccounts_fail", "gid=" + gid + " retry=" + retryCount + " http=" + info.http + " code=" + info.code + " cookies=" + Object.keys(cookies).length);
+            if (retryCount < 2) return htmlResponseReply(vivoRetryHtml(retryCount + 1));
+            return htmlResponseReply(vivoFailHtml(gid, info));
         }
         cookies = info.cookies;
         const subs = info.data.subAccounts.map((s) => ({
@@ -2293,8 +2374,15 @@
         const openId = String(info.data.openId || query.openid);
         const prev = findChannelCredById(gs, "nearme_vivo", openId) || {};
         const chosen = subs.find((s) => s.subOpenId === prev.subOpenId) || subs[0];
-        const useRes = await vivoUseSubAccount(cfg, cookies, chosen.subOpenId);
-        cookies = useRes.cookies;
+        let useRes = { ok: false, openToken: "", cookies };
+        try {
+            useRes = await vivoUseSubAccount(cfg, cookies, chosen.subOpenId);
+            if (!useRes.ok) {
+                await vivoSleep(300);
+                useRes = await vivoUseSubAccount(cfg, useRes.cookies || cookies, chosen.subOpenId);
+            }
+        } catch (_) {}
+        cookies = useRes.cookies || cookies;
 
         const cred = {
             openId,
