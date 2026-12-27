@@ -490,7 +490,6 @@
     const PANEL_RE = /^https:\/\/mgbsdk\.matrix\.netease\.com\/netease-panel(\/[^?#]*)?(?:\?([^#]*))?$/;
     const M4399_CB_RE = /^https:\/\/m\.4399api\.com\/openapi\/oauth-callback\.html(?:\?([^#]*))?$/;
     const VIVO_CB_RE = /^https:\/\/joint\.vivo\.com\.cn\/game-subaccount-login(?:\?([^#]*))?$/;
-    const HUAWEI_CB_RE = /^https:\/\/id1\.cloud\.huawei\.com\/CAS\/(?:mobile|portal)\/loginSuccess\.html(?:\?([^#]*))?$/i;
     const OPPO_BRIDGE_RE = /^https:\/\/muc\.heytap\.com\/__oppo_bridge(\/[^?#]*)(?:\?([^#]*))?$/i;
     const OPPO_WEB_RE = /^https:\/\/(?:muc|safe|id|titan)\.heytap\.com(\/[^?#]*)(?:\?([^#]*))?$/i;
     const OPPO_STATIC_RE = /\.(?:js|css|png|jpg|jpeg|gif|webp|svg|ico|woff2?|ttf|eot|map|json|mp4|webm)(?:\?|$)/i;
@@ -1693,60 +1692,14 @@
             cookies: res.cookies,
             createdAt: Date.now(),
         };
-        state.panelGame = gid;
-        state.redirectGame = gid;
         saveState(state);
         return {
             ok: true,
             kind: "text",
             qrText: String(data.content),
             webUrl: String(data.content),
-            sameTab: true,
-            tip: "用华为手机扫码，或点击下方「本机网页登录」登录华为账号（登录完成后将自动返回控制台）",
+            tip: "用华为手机扫码，或点击下方「本机网页登录」在 Safari 新标签登录华为账号",
         };
-    }
-
-    function findPendingHuaweiGame(state) {
-        const now = Date.now();
-        const isFresh = (g) => {
-            const gs = state && isPlainObject(state.games) ? state.games[g] : null;
-            const p = gs && isPlainObject(gs.pendingQr) ? gs.pendingQr.huawei : null;
-            return Boolean(p && p.qrToken && now - Number(p.createdAt || 0) < 300000);
-        };
-        const pref = resolveGameId((state && (state.redirectGame || state.panelGame)) || DEFAULT_GAME_ID);
-        if (isFresh(pref)) return pref;
-        let bestGid = "";
-        let bestTs = 0;
-        for (const g of Object.keys((state && state.games) || {})) {
-            if (!getGame(g) || !isFresh(g)) continue;
-            const ts = Number(state.games[g].pendingQr.huawei.createdAt || 0);
-            if (ts >= bestTs) { bestTs = ts; bestGid = g; }
-        }
-        return bestGid;
-    }
-
-    async function handleHuaweiCallbackResponse() {
-        const state = loadState();
-        const gid = findPendingHuaweiGame(state);
-        if (!gid) return doneOnce({});
-        let res = { status: "pending", msg: "" };
-        for (let attempt = 0; attempt < 2; attempt++) {
-            if (attempt > 0) await vivoSleep(500);
-            try {
-                res = await pollHuaweiQr(state, gid);
-                if (res.status !== "pending") break;
-            } catch (err) {
-                res = { status: "error", msg: formatErr(err) };
-                break;
-            }
-        }
-        if (res.status === "ok") {
-            return htmlRedirectInResponse(PANEL_BASE + "?game=" + encodeURIComponent(gid) + "&msg=huawei_ok", "华为登录成功");
-        }
-        if (res.status === "pending" || res.status === "scanned") {
-            return htmlRedirectInResponse(PANEL_BASE + "?game=" + encodeURIComponent(gid) + "&qr_resume=huawei", "正在返回控制台");
-        }
-        return htmlRedirectInResponse(PANEL_BASE + "?game=" + encodeURIComponent(gid) + "&err=" + encodeURIComponent(res.msg || "华为登录失败"), "正在返回控制台");
     }
 
     async function pollHuaweiQr(state, gameId) {
@@ -1761,16 +1714,10 @@
         p.cookies = res.cookies;
         let scan = {};
         try { scan = JSON.parse(res.body || "{}"); } catch (_) {}
-        const rc = String(scan.resultCode !== undefined ? scan.resultCode : "0");
-        if (rc === "103000201") {
-            delete gs.pendingQr.huawei;
-            saveState(state);
-            return { status: "expired", msg: "二维码已过期" };
-        }
         if (!scan.userID) {
             gs.pendingQr.huawei = p;
             saveState(state);
-            return { status: rc === "103000202" ? "scanned" : "pending", code: rc };
+            return { status: "pending", code: scan.resultCode };
         }
 
         const dev = ensureHuaweiDevice(state, gid);
@@ -2162,8 +2109,6 @@
             cookies: res.cookies,
             createdAt: Date.now(),
         };
-        state.panelGame = gid;
-        state.redirectGame = gid;
         saveState(state);
         return {
             ok: true,
@@ -6106,17 +6051,11 @@
             return item;
         });
         const appScheme = String((game && game.app_scheme) || "").trim();
-        const nowTs = Date.now();
-        const pendingQr = ["huawei", "honor_sdk"].filter((ch) => {
-            const p = isPlainObject(gs.pendingQr) ? gs.pendingQr[ch] : null;
-            return Boolean(p && p.qrToken && nowTs - Number(p.createdAt || 0) < 180000);
-        });
         return {
             gameId: gid,
             gameName: game ? game.name : gid,
             appScheme,
             qrRemember: Boolean(state.qrRemember),
-            pendingQr,
             games,
             activeMode: gs.activeMode,
             modes: list,
@@ -6501,7 +6440,7 @@ async function openQr(ch,name){
     else document.getElementById("qrBox").innerHTML=QR.renderSvg(r.qrText);
     document.getElementById("qrTip").textContent=r.tip||"";
     document.getElementById("qrStatus").textContent="等待扫码确认...";
-    if(r.webUrl){const wb=document.getElementById("qrWebBtn");wb.href=r.webUrl;wb.textContent=r.webLabel||"本机网页登录";if(!r.sameTab&&r.webUrl.indexOf("http")===0)wb.setAttribute("target","_blank");else wb.removeAttribute("target");wb.style.display="inline-flex";}
+    if(r.webUrl){const wb=document.getElementById("qrWebBtn");wb.href=r.webUrl;wb.textContent=r.webLabel||"本机网页登录";if(r.webUrl.indexOf("http")===0)wb.setAttribute("target","_blank");else wb.removeAttribute("target");wb.style.display="inline-flex";}
     pollLoop();
   }catch(e){document.getElementById("qrStatus").textContent="请求异常："+e;}
 }
@@ -6591,56 +6530,7 @@ async function ucSubmit(accountId){
 document.getElementById("ucAccts").addEventListener("click",e=>{
   const b=e.target.closest("button[data-aid]");if(b)ucSubmit(b.dataset.aid);
 });
-let resumingQr=false;
-async function checkPendingQr(st){
-  if(activeQrCh||resumingQr)return;
-  const qp=new URLSearchParams(location.search);
-  const forced=qp.get("qr_resume")||"";
-  const cands=[];
-  if(forced)cands.push(forced);
-  if(st&&Array.isArray(st.pendingQr)){
-    for(const c of st.pendingQr)if(cands.indexOf(c)===-1)cands.push(c);
-  }
-  if(!cands.length)return;
-  resumingQr=true;
-  try{
-    for(const ch of cands){
-      const tries=(ch===forced)?3:1;
-      for(let i=0;i<tries;i++){
-        if(i>0)await new Promise(r=>setTimeout(r,1000));
-        const r=await api("qr/poll?ch="+encodeURIComponent(ch));
-        if(r&&r.status==="ok"){
-          curSelCh=ch;
-          toast("登录成功："+(r.nick||"")+"，请重新登录 "+curGameName);
-          if(forced){try{history.replaceState(null,"",PANEL_PREFIX+"?game="+encodeURIComponent(curGame));}catch(_){}}
-          await refresh();
-          return;
-        }
-        if(!r||r.status==="expired"||r.status==="error")break;
-      }
-    }
-    if(forced){try{history.replaceState(null,"",PANEL_PREFIX+"?game="+encodeURIComponent(curGame));}catch(_){}}
-  }catch(_){}finally{resumingQr=false;}
-}
-(function(){
-  const qp=new URLSearchParams(location.search);
-  const msg=qp.get("msg"),err=qp.get("err");
-  if(msg==="huawei_ok"){curSelCh="huawei";toast("华为登录成功，请重新登录游戏");}
-  else if(err){toast(err);}
-  if(msg==="huawei_ok"||err){
-    try{history.replaceState(null,"",PANEL_PREFIX+(curGame?"?game="+encodeURIComponent(curGame):""));}catch(_){}
-  }
-})();
-document.addEventListener("visibilitychange",()=>{
-  if(document.visibilityState!=="visible")return;
-  if(activeQrCh){if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}pollLoop();}
-  else refresh().then(()=>checkPendingQr(lastState));
-});
-window.addEventListener("pageshow",e=>{
-  if(activeQrCh){if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}pollLoop();}
-  else if(e&&e.persisted)refresh().then(()=>checkPendingQr(lastState));
-});
-refresh().then(()=>checkPendingQr(lastState));
+refresh();
 </script></body></html>`;
     }
 
@@ -6908,8 +6798,6 @@ refresh().then(()=>checkPendingQr(lastState));
 
         const vivoMatch = VIVO_CB_RE.exec(url);
         if (vivoMatch) return handleVivoCallbackResponse(vivoMatch[1] || "");
-
-        if (HUAWEI_CB_RE.test(url)) return handleHuaweiCallbackResponse();
 
         if (OPPO_WEB_RE.test(url) && !OPPO_BRIDGE_RE.test(url)) return handleOppoWebResponse(url);
 
