@@ -1,6 +1,6 @@
 # netease-android（Lunaoc123 修改开源版 · ProxyPin 魔改版）
 
-> 本项目是基于原作者 **Naptila** 开源项目的二次修改版本（衍生作品），当前发布版本脚本标识为 **`QQ-1321`**。
+> 本项目是基于原作者 **Naptila** 开源项目的二次修改版本（衍生作品），当前发布版本脚本标识为 **`QQ-1322`**。
 > 协议：**GPL-3.0-only**（GNU General Public License v3.0，协议全文见 [`LICENSE`](LICENSE)，与原版保持一致）。
 
 ## 原作者与原项目信息
@@ -18,7 +18,14 @@
   - 直链（可用于 ProxyPin 远程更新）：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/proxypin/netease-ios-all-channels.js`
   - 文件大小：661,446 字节；SHA-256：`805dd5649e905162b27728ccb84d6d8c75e4fa15e971277491d535d0ca7f0712`
 - ProxyPin 导入配置 JSON：[`proxypin/netease-ios-all-channels.json`](proxypin/netease-ios-all-channels.json)
-  - 仓库内该 JSON 的 `remoteUrl` 已指向本仓库 GitHub Raw 脚本地址，导入后按 GitHub 源做远程更新；如需自建 NAS 更新源可自行修改该项。
+  - 仓库内该 JSON 的 `remoteUrl` 已指向香港服务器 NAS 远程更新地址 `https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`（由香港服务器分发）；内联 `script` 也已同步为最新 `QQ-1322` 源码，即使离线或 GitHub 源拉取较慢也可直接导入。
+- Quantumult X 魔改源码与配置（`QX-1322`）：[`quantumultx/netease-ios-all-channels.js`](quantumultx/netease-ios-all-channels.js) / [`netease-ios-all-channels.conf`](quantumultx/netease-ios-all-channels.conf)
+  - 配置内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1322`
+- Shadowrocket 魔改源码与模块（`SR-1322`）：[`shadowrocket/netease-ios-all-channels.js`](shadowrocket/netease-ios-all-channels.js) / [`netease-ios-all-channels.sgmodule`](shadowrocket/netease-ios-all-channels.sgmodule)
+  - 模块内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1322`
+- Loon 魔改源码与插件（`LN-1322`）：[`loon/netease-ios-all-channels.js`](loon/netease-ios-all-channels.js) / [`netease-ios-all-channels.plugin`](loon/netease-ios-all-channels.plugin)
+  - 插件内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1322`
+  - 本次修复了 Loon 插件对 `/netease-panel/api/douyin/` 请求未开启 `requires-body=true` 导致手机号参数丢失、抖音短信发送与登录失败的问题。
 - 修改声明与版权说明：[`NOTICE`](NOTICE)
 - AI 辅助说明与提示词：[`AI_PROMPT.md`](AI_PROMPT.md)
 
@@ -93,7 +100,7 @@
 
 1. 在 **设置 -> MitM** 中生成、安装并前往 iOS `设置 -> 通用 -> 关于本机 -> 证书信任设置` 信任根证书。
 2. 在 **设置 -> 重写 -> 引用 -> `+`** 中添加以下任一订阅链接：
-   > **备注**：下载链接已切换为本仓库账号（`Lunaoc123`）；标注「由香港服务器分发」的链接由香港 HKT 节点服务器直接分发。
+   > **备注**：下载链接已切换为本仓库账号（`Lunaoc123`）；标注「由香港服务器分发」的链接由香港节点服务器直接分发。本仓库内四端配置与导入 JSON 的远程更新地址（`script-path` / `remoteUrl`）均已接入 `https://luna.2609026.xyz`（香港服务器分发，海外同样可访问），从 GitHub 或海外 CDN 镜像下载配置后也会从该 NAS 地址拉取魔改脚本。
    - **GitHub 下载（本仓库 · 海外直连）**：
      ```text
      https://raw.githubusercontent.com/Lunaoc123/netease-android/main/quantumultx/netease-ios-all-channels.conf
@@ -108,7 +115,7 @@
 
 1. 在 **配置 -> 当前配置 `(i)` -> HTTPS 解密** 中开启开关，生成、安装并在 iOS 证书信任设置中信任 CA 证书。
 2. 在 **配置 -> 模块 -> `+`** 中添加并启用以下任一模块链接：
-   > **备注**：下载链接已切换为本仓库账号（`Lunaoc123`）；标注「由香港服务器分发」的链接由香港 HKT 节点服务器直接分发。
+   > **备注**：下载链接已切换为本仓库账号（`Lunaoc123`）；标注「由香港服务器分发」的链接由香港节点服务器直接分发。本仓库内四端配置与导入 JSON 的远程更新地址（`script-path` / `remoteUrl`）均已接入 `https://luna.2609026.xyz`（香港服务器分发，海外同样可访问），从 GitHub 或海外 CDN 镜像下载配置后也会从该 NAS 地址拉取魔改脚本。
    - **GitHub 下载（本仓库 · 海外直连）**：
      ```text
      https://raw.githubusercontent.com/Lunaoc123/netease-android/main/shadowrocket/netease-ios-all-channels.sgmodule
@@ -123,7 +130,7 @@
 
 1. 在 **配置 -> 证书管理** 中生成、安装并前往 iOS `设置 -> 通用 -> 关于本机 -> 证书信任设置` 信任 CA 证书，并开启 **MITM** 与 **脚本** 开关。
 2. 在 **配置 -> 插件 -> `+`** 中添加并启用以下任一插件链接：
-   > **备注**：下载链接已切换为本仓库账号（`Lunaoc123`）；标注「由香港服务器分发」的链接由香港 HKT 节点服务器直接分发。
+   > **备注**：下载链接已切换为本仓库账号（`Lunaoc123`）；标注「由香港服务器分发」的链接由香港节点服务器直接分发。本仓库内四端配置与导入 JSON 的远程更新地址（`script-path` / `remoteUrl`）均已接入 `https://luna.2609026.xyz`（香港服务器分发，海外同样可访问），从 GitHub 或海外 CDN 镜像下载配置后也会从该 NAS 地址拉取魔改脚本。
    - **GitHub 下载（本仓库 · 海外直连）**：
      ```text
      https://raw.githubusercontent.com/Lunaoc123/netease-android/main/loon/netease-ios-all-channels.plugin
@@ -145,7 +152,7 @@
    2. 开启 **启用 HTTPS 代理** 开关；
    3. 点击 **安装根证书** 安装刚生成的新描述文件，并前往 iOS `设置 -> 通用 -> 关于本机 -> 证书信任设置` 开启完全信任。
 3. 使用 Safari 下载以下任一脚本配置文件（保存到「文件」）：
-   > **备注**：下载链接已切换为本仓库账号（`Lunaoc123`）；标注「由香港服务器分发」的链接由香港 HKT 节点服务器直接分发。
+   > **备注**：下载链接已切换为本仓库账号（`Lunaoc123`）；标注「由香港服务器分发」的链接由香港节点服务器直接分发。本仓库内四端配置与导入 JSON 的远程更新地址（`script-path` / `remoteUrl`）均已接入 `https://luna.2609026.xyz`（香港服务器分发，海外同样可访问），从 GitHub 或海外 CDN 镜像下载配置后也会从该 NAS 地址拉取魔改脚本。
    - **GitHub 下载（本仓库 · 海外直连）**：
      ```text
      https://raw.githubusercontent.com/Lunaoc123/netease-android/main/proxypin/netease-ios-all-channels.json

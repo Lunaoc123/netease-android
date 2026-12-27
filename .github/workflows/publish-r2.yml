@@ -1,16 +1,9 @@
 name: Publish Mirror to Cloudflare R2
 
+# Fork 说明：原项目使用作者私有 Cloudflare R2 密钥自动同步 Naptila 前缀路径。
+# 本修改版仓库不持有原作者 R2 凭据，自动 push 构建必然失败，故关闭 push 自动触发，
+# 改为仅保留手动 workflow_dispatch；分发统一使用香港服务器 NAS 远程更新中心（https://luna.2609026.xyz/）。
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "shadowrocket/**"
-      - "quantumultx/**"
-      - "loon/**"
-      - "proxypin/**"
-      - ".github/workflows/publish-r2.yml"
-      - ".github/workflows/publish-r2.mjs"
   workflow_dispatch:
 
 permissions:

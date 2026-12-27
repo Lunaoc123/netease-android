@@ -131,7 +131,8 @@
             channel: "myapp",
             sigMagic: "5C2F##3[6$^(68#%#D3E96;]35q#FB46",
             qqCodeKey: "yyb@cloud_game:CQ8FA#",
-            qqUa: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
+            _qqUaEnc: "AtkH87pZQW93MUsApOPgmzeCmYzYTBO8l2oL2heBstMqYpijXmtj1y8SZC4wjLJMJQHYXsXkwH9HgZdH6gcg0i6PtRL2ySOPolkwl0GJMhVdQpUP7P/jPw636a7FD8o0T4sopvzfd4hXrIWsxf2/zk1f45ZzXfb4APoznUtNdTlkDJBPKWKtiAud6QEXLAiPjeNceUKST0E1F3mBk6WXeyY=",
+            get qqUa() { return decryptUaConst(this._qqUaEnc); },
         },
         uc: {
             channel: "uc_platform",
@@ -477,6 +478,7 @@
         { id: "uc_platform", name: "九游渠道服", shortName: "九游", desc: "手机号短信验证码登录", auth: "sms" },
         { id: "kuaishou_new", name: "快手渠道服", shortName: "快手", desc: "Safari 网页授权登录", auth: "redirect" },
         { id: "m233", name: "233 乐园渠道服", shortName: "233乐园", desc: "Safari 网页授权登录", auth: "redirect" },
+            { id: "douyin", name: "抖音渠道服", shortName: "抖音", desc: "抖音服绑定的网易手机账号短信验证码登录", auth: "douyin_sms" },
     ];
 
     const MPAY_QR_CV = "c3.15.0";
@@ -949,6 +951,636 @@
         return MODES.filter((m) => m.auth === "none" || Boolean(getChannelCfg(gameId, m.id)));
     }
 
+    // ── QQ-1321 魔改移植：国密 SM3/SM4、设备伪装、抖音渠道服（基于 Naptila 原版扩展，GPL-3.0-only） ──
+const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
+    const SM3_IV = [0x7380166f, 0x4914b2b9, 0x172442d7, 0xda8a0600, 0xa96f30bc, 0x163138aa, 0xe38dee4d, 0xb0fb0e4e];
+    function sm3Rotl(x, n) { n &= 31; return ((x << n) | (x >>> (32 - n))) >>> 0; }
+    function sm3Bytes(msgBytes) {
+        const m = Array.prototype.slice.call(msgBytes);
+        const bitLen = m.length * 8;
+        m.push(0x80);
+        while (m.length % 64 !== 56) m.push(0);
+        const hi = Math.floor(bitLen / 0x100000000), lo = bitLen >>> 0;
+        for (let i = 3; i >= 0; i--) m.push((hi >>> (i * 8)) & 0xff);
+        for (let i = 3; i >= 0; i--) m.push((lo >>> (i * 8)) & 0xff);
+        const V = SM3_IV.slice(), W = new Array(68), W1 = new Array(64);
+        const P0 = (x) => (x ^ sm3Rotl(x, 9) ^ sm3Rotl(x, 17)) >>> 0;
+        const P1 = (x) => (x ^ sm3Rotl(x, 15) ^ sm3Rotl(x, 23)) >>> 0;
+        for (let off = 0; off < m.length; off += 64) {
+            for (let i = 0; i < 16; i++) {
+                const j = off + i * 4;
+                W[i] = ((m[j] << 24) | (m[j + 1] << 16) | (m[j + 2] << 8) | m[j + 3]) >>> 0;
+            }
+            for (let i = 16; i < 68; i++) W[i] = (P1((W[i - 16] ^ W[i - 9] ^ sm3Rotl(W[i - 3], 15)) >>> 0) ^ sm3Rotl(W[i - 13], 7) ^ W[i - 6]) >>> 0;
+            for (let i = 0; i < 64; i++) W1[i] = (W[i] ^ W[i + 4]) >>> 0;
+            let [A, B, C, D, E, F, G, H] = V;
+            for (let j = 0; j < 64; j++) {
+                const Tj = j < 16 ? 0x79cc4519 : 0x7a879d8a;
+                const A12 = sm3Rotl(A, 12);
+                const SS1 = sm3Rotl((((A12 + E) >>> 0) + sm3Rotl(Tj, j % 32)) >>> 0, 7);
+                const SS2 = (SS1 ^ A12) >>> 0;
+                const FF = j < 16 ? (A ^ B ^ C) : ((A & B) | (A & C) | (B & C));
+                const GG = j < 16 ? (E ^ F ^ G) : ((E & F) | ((~E) & G));
+                const TT1 = ((((FF >>> 0) + D) >>> 0) + SS2 + W1[j]) >>> 0;
+                const TT2 = ((((GG >>> 0) + H) >>> 0) + SS1 + W[j]) >>> 0;
+                D = C; C = sm3Rotl(B, 9); B = A; A = TT1;
+                H = G; G = sm3Rotl(F, 19); F = E; E = P0(TT2);
+            }
+            V[0] = (V[0] ^ A) >>> 0; V[1] = (V[1] ^ B) >>> 0; V[2] = (V[2] ^ C) >>> 0; V[3] = (V[3] ^ D) >>> 0;
+            V[4] = (V[4] ^ E) >>> 0; V[5] = (V[5] ^ F) >>> 0; V[6] = (V[6] ^ G) >>> 0; V[7] = (V[7] ^ H) >>> 0;
+        }
+        const out = [];
+        for (let i = 0; i < 8; i++) {
+            const x = V[i];
+            out.push((x >>> 24) & 0xff, (x >>> 16) & 0xff, (x >>> 8) & 0xff, x & 0xff);
+        }
+        return out;
+    }
+    function hmacSm3Raw(keyBytes, msgBytes) {
+        let kb = Array.prototype.slice.call(keyBytes);
+        if (kb.length > 64) kb = sm3Bytes(kb);
+        while (kb.length < 64) kb.push(0);
+        const ipad = kb.map((x) => x ^ 0x36);
+        const opad = kb.map((x) => x ^ 0x5c);
+        return sm3Bytes(opad.concat(sm3Bytes(ipad.concat(Array.prototype.slice.call(msgBytes)))));
+    }
+    const SM4_SBOX = [
+        0xd6,0x90,0xe9,0xfe,0xcc,0xe1,0x3d,0xb7,0x16,0xb6,0x14,0xc2,0x28,0xfb,0x2c,0x05,
+        0x2b,0x67,0x9a,0x76,0x2a,0xbe,0x04,0xc3,0xaa,0x44,0x13,0x26,0x49,0x86,0x06,0x99,
+        0x9c,0x42,0x50,0xf4,0x91,0xef,0x98,0x7a,0x33,0x54,0x0b,0x43,0xed,0xcf,0xac,0x62,
+        0xe4,0xb3,0x1c,0xa9,0xc9,0x08,0xe8,0x95,0x80,0xdf,0x94,0xfa,0x75,0x8f,0x3f,0xa6,
+        0x47,0x07,0xa7,0xfc,0xf3,0x73,0x17,0xba,0x83,0x59,0x3c,0x19,0xe6,0x85,0x4f,0xa8,
+        0x68,0x6b,0x81,0xb2,0x71,0x64,0xda,0x8b,0xf8,0xeb,0x0f,0x4b,0x70,0x56,0x9d,0x35,
+        0x1e,0x24,0x0e,0x5e,0x63,0x58,0xd1,0xa2,0x25,0x22,0x7c,0x3b,0x01,0x21,0x78,0x87,
+        0xd4,0x00,0x46,0x57,0x9f,0xd3,0x27,0x52,0x4c,0x36,0x02,0xe7,0xa0,0xc4,0xc8,0x9e,
+        0xea,0xbf,0x8a,0xd2,0x40,0xc7,0x38,0xb5,0xa3,0xf7,0xf2,0xce,0xf9,0x61,0x15,0xa1,
+        0xe0,0xae,0x5d,0xa4,0x9b,0x34,0x1a,0x55,0xad,0x93,0x32,0x30,0xf5,0x8c,0xb1,0xe3,
+        0x1d,0xf6,0xe2,0x2e,0x82,0x66,0xca,0x60,0xc0,0x29,0x23,0xab,0x0d,0x53,0x4e,0x6f,
+        0xd5,0xdb,0x37,0x45,0xde,0xfd,0x8e,0x2f,0x03,0xff,0x6a,0x72,0x6d,0x6c,0x5b,0x51,
+        0x8d,0x1b,0xaf,0x92,0xbb,0xdd,0xbc,0x7f,0x11,0xd9,0x5c,0x41,0x1f,0x10,0x5a,0xd8,
+        0x0a,0xc1,0x31,0x88,0xa5,0xcd,0x7b,0xbd,0x2d,0x74,0xd0,0x12,0xb8,0xe5,0xb4,0xb0,
+        0x89,0x69,0x97,0x4a,0x0c,0x96,0x77,0x7e,0x65,0xb9,0xf1,0x09,0xc5,0x6e,0xc6,0x84,
+        0x18,0xf0,0x7d,0xec,0x3a,0xdc,0x4d,0x20,0x79,0xee,0x5f,0x3e,0xd7,0xcb,0x39,0x48,
+    ];
+    const SM4_FK = [0xa3b1bac6, 0x56aa3350, 0x677d9197, 0xb27022dc];
+    const SM4_CK = [];
+    for (let i = 0; i < 32; i++) {
+        let w = 0;
+        for (let j = 0; j < 4; j++) w = (w << 8) | (((4 * i + j) * 7) & 0xff);
+        SM4_CK.push(w >>> 0);
+    }
+    function sm4Tau(a) {
+        return ((SM4_SBOX[(a >>> 24) & 0xff] << 24) | (SM4_SBOX[(a >>> 16) & 0xff] << 16) | (SM4_SBOX[(a >>> 8) & 0xff] << 8) | SM4_SBOX[a & 0xff]) >>> 0;
+    }
+    function sm4L(b) { return (b ^ sm3Rotl(b, 2) ^ sm3Rotl(b, 10) ^ sm3Rotl(b, 18) ^ sm3Rotl(b, 24)) >>> 0; }
+    function sm4Lp(b) { return (b ^ sm3Rotl(b, 13) ^ sm3Rotl(b, 23)) >>> 0; }
+    function sm4ExpandKey(key) {
+        const K = SM4_FK.map((k, i) => ((k ^ ((key[i * 4] << 24) | (key[i * 4 + 1] << 16) | (key[i * 4 + 2] << 8) | key[i * 4 + 3])) >>> 0));
+        const rk = new Array(32);
+        for (let i = 0; i < 32; i++) {
+            const t = (K[i + 1] ^ K[i + 2] ^ K[i + 3] ^ SM4_CK[i]) >>> 0;
+            K[i + 4] = (K[i] ^ sm4Lp(sm4Tau(t))) >>> 0;
+            rk[i] = K[i + 4];
+        }
+        return rk;
+    }
+    function sm4DecryptBlock(inp, rk) {
+        const X = new Array(36);
+        for (let i = 0; i < 4; i++) X[i] = ((inp[i * 4] << 24) | (inp[i * 4 + 1] << 16) | (inp[i * 4 + 2] << 8) | inp[i * 4 + 3]) >>> 0;
+        for (let i = 0; i < 32; i++) {
+            const t = (X[i + 1] ^ X[i + 2] ^ X[i + 3] ^ rk[i]) >>> 0;
+            X[i + 4] = (X[i] ^ sm4L(sm4Tau(t))) >>> 0;
+        }
+        const out = new Uint8Array(16);
+        for (let i = 0; i < 4; i++) {
+            const v = X[35 - i];
+            out[i * 4] = (v >>> 24) & 0xff; out[i * 4 + 1] = (v >>> 16) & 0xff; out[i * 4 + 2] = (v >>> 8) & 0xff; out[i * 4 + 3] = v & 0xff;
+        }
+        return out;
+    }
+    function sm4CbcDecrypt(cipherBytes, key, iv) {
+        if (cipherBytes.length === 0 || cipherBytes.length % 16 !== 0) throw new Error("sm4_bad_len");
+        const rk = sm4ExpandKey(key).slice().reverse();
+        const out = new Uint8Array(cipherBytes.length);
+        let prev = iv;
+        for (let off = 0; off < cipherBytes.length; off += 16) {
+            const cur = cipherBytes.subarray(off, off + 16);
+            const dec = sm4DecryptBlock(cur, rk);
+            for (let i = 0; i < 16; i++) out[off + i] = dec[i] ^ prev[i];
+            prev = cur;
+        }
+        const padLen = out[out.length - 1];
+        if (padLen < 1 || padLen > 16 || padLen > out.length) throw new Error("sm4_bad_pad");
+        for (let i = out.length - padLen; i < out.length; i++) {
+            if (out[i] !== padLen) throw new Error("sm4_bad_pad");
+        }
+        return out.subarray(0, out.length - padLen);
+    }
+    function decryptUaConst(encB64) {
+        const raw = base64DecodeBytes(encB64);
+        if (raw.length < 49 || raw[0] !== 2) throw new Error("ua_blob_bad");
+        const seed = utf8ToBytes(QQ_UA_SM_KEY_PARTS.join(""));
+        const keyMat = sm3Bytes(seed.concat(utf8ToBytes("|sm4-key")));
+        const key = new Uint8Array(keyMat.slice(0, 16));
+        const macKey = sm3Bytes(seed.concat(utf8ToBytes("|hmac-sm3")));
+        const iv = raw.subarray(1, 17);
+        const ct = raw.subarray(17, raw.length - 32);
+        const mac = raw.subarray(raw.length - 32);
+        const macInput = Array.prototype.slice.call(iv).concat(Array.prototype.slice.call(ct));
+        const expected = hmacSm3Raw(macKey, macInput);
+        let diff = 0;
+        for (let i = 0; i < 32; i++) diff |= (mac[i] ^ expected[i]);
+        if (diff !== 0) throw new Error("ua_blob_mac_bad");
+        return bytesToUtf8(sm4CbcDecrypt(ct, key, iv));
+    }
+
+    const DEVICE_SPOOF_PROFILES = {
+        mi15: {
+            id: "mi15", label: "小米 15",
+            brand: "Xiaomi", manufacturer: "Xiaomi",
+            model: "Xiaomi 15", modelCode: "24129PN74C",
+            device: "dada", product: "dada", board: "sun", hardware: "qcom",
+            androidVersion: "15", sdkInt: 35, buildId: "AQ3A.250101.001",
+            width: 1200, height: 2670, density: 3,
+            romVersion: "HyperOS 2.0.101.0.VOCCNXM",
+            ua: "Mozilla/5.0 (Linux; Android 15; Xiaomi 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+        },
+        mi18: {
+            id: "mi18", label: "小米 18",
+            brand: "Xiaomi", manufacturer: "Xiaomi",
+            model: "Xiaomi 18", modelCode: "26128PN74C",
+            device: "dada2", product: "dada2", board: "sun2", hardware: "qcom",
+            androidVersion: "17", sdkInt: 37, buildId: "CP2A.260801.001",
+            width: 1200, height: 2670, density: 3,
+            romVersion: "HyperOS 4.0.101.0.VOCCNXM",
+            ua: "Mozilla/5.0 (Linux; Android 17; Xiaomi 18) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
+        },
+    };
+
+    function normalizeDeviceSpoofMode(v) {
+        const s = String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        if (s === "mi15" || s === "xiaomi15" || s === "15") return "mi15";
+        if (s === "mi18" || s === "xiaomi18" || s === "18") return "mi18";
+        return "off";
+    }
+
+    function getDeviceSpoofProfile(state) {
+        const mode = normalizeDeviceSpoofMode(state && state.deviceSpoof);
+        return mode === "off" ? null : (DEVICE_SPOOF_PROFILES[mode] || null);
+    }
+
+    function ensureSpoofDeviceIds(state, gameId, profile) {
+        const gs = getGameState(state, gameId);
+        if (!isPlainObject(gs.spoofDevices)) gs.spoofDevices = {};
+        let ids = gs.spoofDevices[profile.id];
+        if (!isPlainObject(ids) || !ids.udid || !ids.deviceid) {
+            const mac = [];
+            for (let i = 0; i < 6; i++) mac.push(randomHex(2).toUpperCase());
+            mac[0] = ((parseInt(mac[0], 16) & 0xfe) | 0x02).toString(16).toUpperCase().padStart(2, "0");
+            ids = {
+                udid: randomHex(32),
+                deviceid: randomHex(32),
+                device_uuid: randomUuid(),
+                androidId: randomHex(16),
+                oaid: randomUuid(),
+                vaid: randomHex(32),
+                imei: "86" + randomDigits(13),
+                mac: mac.join(":"),
+                serial: randomHex(12).toUpperCase(),
+                onlyId: randomHex(16),
+                createdAt: Date.now(),
+            };
+            gs.spoofDevices[profile.id] = ids;
+            saveState(state);
+        }
+        return ids;
+    }
+
+    function sanitizeSpoofText(v, profile) {
+        if (v === undefined || v === null) return v;
+        let s = String(v);
+        if (!/iPhone|iPad|iPod|\biOS\b|iPhone OS|Mac OS X|CFNetwork|Darwin|Mobile\/15E148|\bApple\b/i.test(s)) return s;
+        s = s.replace(/iPhone OS\s*[\d._]+/gi, "Android " + profile.androidVersion)
+             .replace(/\biOS\b(\s*[|/:;\s]\s*)\d+(?:[._]\d+)*/g, "Android$1" + profile.androidVersion)
+             .replace(/iPhone(?:\s*\d+(?:[,.]\d+|%2C\d+)?)?(?:\s*Pro(?:\s*Max)?)?/gi, profile.model)
+             .replace(/iPad(?:\s*\d+(?:[,.]\d+)?)?(?:\s*Pro)?/gi, profile.model)
+             .replace(/iPod(?:\s*\d+(?:[,.]\d+)?)?/gi, profile.model)
+             .replace(/\biOS\b/g, "Android")
+             .replace(/\bCFNetwork\b/gi, "okhttp")
+             .replace(/\bDarwin\b/gi, "Linux")
+             .replace(/Mac OS X/gi, "Android " + profile.androidVersion)
+             .replace(/Mobile\/15E148/g, "Mobile")
+             .replace(/\bApple\b/g, profile.brand);
+        return s;
+    }
+
+    function applySpoofFields(obj, profile, ids, force) {
+        if (!isPlainObject(obj)) return obj;
+        const setExisting = (keys, value) => {
+            for (const k of keys) {
+                if (Object.prototype.hasOwnProperty.call(obj, k)) obj[k] = value;
+            }
+        };
+        setExisting(["brand", "deviceBrand", "device_brand", "deviceManufacturer", "device_manufacturer", "devicevendor", "brandName", "brand_name"], profile.brand);
+        setExisting(["manufacturer"], profile.manufacturer);
+        setExisting(["model", "deviceModel", "device_model", "phoneType", "phone_type", "phoneModel", "phone_model", "devicemodel", "marketName", "market_name", "modelName", "model_name"], profile.model);
+        setExisting(["androidVersion", "android_version", "osVersion", "os_version", "osversion", "systemVersion"], profile.androidVersion);
+        setExisting(["os", "osType", "os_type", "os_name", "osName"], "android");
+        setExisting(["sdkInt", "sdk_int", "apiLevel", "api_level", "osVersionCode"], profile.sdkInt);
+        setExisting(["buildId", "build_id", "romBuildDisplay"], profile.buildId);
+        setExisting(["product", "deviceProduct", "device_product"], profile.product);
+        setExisting(["device", "deviceName", "device_name", "codename"], profile.device);
+        setExisting(["board"], profile.board);
+        setExisting(["hardware"], profile.hardware);
+        for (const dk of ["deviceType", "device_type"]) {
+            if (Object.prototype.hasOwnProperty.call(obj, dk) && /iphone|ipad|ipod|apple|ios/i.test(String(obj[dk] || ""))) obj[dk] = "phone";
+        }
+        setExisting(["udid", "sdk_udid", "android_id", "androidId"], ids.udid);
+        setExisting(["deviceid", "device_id", "deviceId"], ids.deviceid);
+        setExisting(["oaid"], ids.oaid);
+        setExisting(["vaid"], ids.vaid);
+        setExisting(["imei"], ids.imei);
+        setExisting(["mac"], ids.mac);
+        setExisting(["serial", "serialNum"], ids.serial);
+        setExisting(["width", "wd", "displayWidth", "screenWidth"], profile.width);
+        setExisting(["height", "ht", "displayHeight", "screenHeight"], profile.height);
+        setExisting(["density", "dpi"], profile.density);
+        if (force) {
+            obj.brand = profile.brand;
+            obj.manufacturer = profile.manufacturer;
+            obj.model = profile.model;
+            obj.os = "android";
+            obj.osType = "android";
+            obj.platform = "ad";
+            obj.os_version = profile.androidVersion;
+            obj.android_version = profile.androidVersion;
+            obj.sdkInt = profile.sdkInt;
+            obj.buildId = profile.buildId;
+            obj.deviceid = ids.deviceid;
+            obj.udid = ids.udid;
+            obj.sdk_udid = ids.udid;
+            obj.mac = ids.mac;
+            obj.imei = ids.imei;
+            obj.oaid = ids.oaid;
+            obj.vaid = ids.vaid;
+            obj.resolution = profile.width + "*" + profile.height;
+            obj.density = String(profile.density);
+            obj.product = profile.product;
+            obj.device = profile.device;
+            obj.board = profile.board;
+            obj.hardware = profile.hardware;
+        }
+        return obj;
+    }
+
+    function sanitizeSpoofValue(v, profile, ids, depth, seen) {
+        if (typeof v !== "string") return v;
+        const trimmed = v.trim();
+        if ((trimmed.charAt(0) === "{" && trimmed.charAt(trimmed.length - 1) === "}") ||
+            (trimmed.charAt(0) === "[" && trimmed.charAt(trimmed.length - 1) === "]")) {
+            try {
+                const parsed = JSON.parse(v);
+                applySpoofDeep(parsed, profile, ids, depth, seen);
+                return JSON.stringify(parsed);
+            } catch (_) {}
+        }
+        return sanitizeSpoofText(v, profile);
+    }
+
+    function applySpoofDeep(obj, profile, ids, depth, seen) {
+        if (!obj || typeof obj !== "object" || depth > 6) return obj;
+        if (seen.has(obj)) return obj;
+        seen.add(obj);
+        if (Array.isArray(obj)) {
+            for (let i = 0; i < obj.length; i++) {
+                if (obj[i] && typeof obj[i] === "object") applySpoofDeep(obj[i], profile, ids, depth + 1, seen);
+                else if (typeof obj[i] === "string") obj[i] = sanitizeSpoofValue(obj[i], profile, ids, depth + 1, seen);
+            }
+            return obj;
+        }
+        if (isPlainObject(obj)) applySpoofFields(obj, profile, ids, false);
+        const skip = { aim_info: 1, hostid: 1, sessionid: 1, sdkuid: 1, username: 1, sdk_version: 1, sign: 1, signature: 1, session: 1, token: 1, atk: 1, openid: 1, access_key: 1 };
+        for (const k of Object.keys(obj)) {
+            if (skip[k] || k === "aim_info") continue;
+            const v = obj[k];
+            if (v && typeof v === "object") {
+                if (!isPlainObject(v) && !Array.isArray(v)) continue;
+                applySpoofDeep(v, profile, ids, depth + 1, seen);
+            } else if (typeof v === "string") {
+                obj[k] = sanitizeSpoofValue(v, profile, ids, depth + 1, seen);
+            }
+        }
+        return obj;
+    }
+
+    function applyDeviceSpoofToPayload(payload, state, gameId) {
+        const profile = getDeviceSpoofProfile(state);
+        if (!profile || !isPlainObject(payload)) return null;
+        const ids = ensureSpoofDeviceIds(state, gameId, profile);
+        const keepIds = {};
+        for (const dk of ["udid", "sdk_udid", "deviceid", "device_id", "deviceId"]) {
+            if (Object.prototype.hasOwnProperty.call(payload, dk) && payload[dk] !== undefined && payload[dk] !== null && payload[dk] !== "") keepIds[dk] = payload[dk];
+        }
+        applySpoofFields(payload, profile, ids, false);
+        if (isPlainObject(payload.aim_info)) {
+            applySpoofFields(payload.aim_info, profile, ids, true);
+        } else if (typeof payload.aim_info === "string" && payload.aim_info) {
+            let aimObj = null, encoded = false, b64 = false;
+            try { aimObj = JSON.parse(payload.aim_info); } catch (_) {}
+            if (!isPlainObject(aimObj)) {
+                try {
+                    const dec = decodeURIComponent(payload.aim_info);
+                    if (dec.trim().charAt(0) === "{") { aimObj = JSON.parse(dec); encoded = true; }
+                } catch (_) {}
+            }
+            if (!isPlainObject(aimObj) && /^[A-Za-z0-9+/]{20,}={0,2}$/.test(payload.aim_info)) {
+                try {
+                    const dec = base64DecodeUtf8(payload.aim_info);
+                    if (dec.trim().charAt(0) === "{") { aimObj = JSON.parse(dec); b64 = true; }
+                } catch (_) {}
+            }
+            if (isPlainObject(aimObj)) {
+                applySpoofFields(aimObj, profile, ids, true);
+                const aimJson = JSON.stringify(aimObj);
+                payload.aim_info = b64 ? base64EncodeUtf8(aimJson) : (encoded ? encodeURIComponent(aimJson) : aimJson);
+            }
+        }
+        applySpoofDeep(payload, profile, ids, 0, new WeakSet());
+        for (const dk of Object.keys(keepIds)) payload[dk] = keepIds[dk];
+        if (typeof payload.sdklog === "string") payload.sdklog = sanitizeSpoofText(payload.sdklog, profile);
+        if (typeof payload.sdk_log === "string") payload.sdk_log = sanitizeSpoofText(payload.sdk_log, profile);
+        if (!Object.prototype.hasOwnProperty.call(payload, "os_version") && !Object.prototype.hasOwnProperty.call(payload, "android_version")) {
+            payload.os_version = profile.androidVersion;
+        }
+        return profile;
+    }
+
+    function getQqAuthUa(state) {
+        const profile = getDeviceSpoofProfile(state);
+        if (profile) return profile.ua;
+        return decryptUaConst(CHANNEL_COMMON.myapp._qqUaEnc);
+    }
+
+    function applyDeviceSpoofUserAgent(headers, profile, ids) {
+        if (!isPlainObject(headers) || !profile) return;
+        const safeIds = ids || { udid: "", deviceid: "", oaid: "", vaid: "", imei: "", mac: "", serial: "" };
+        const k = findHeaderKey(headers, "User-Agent");
+        if (k) headers[k] = profile.ua;
+        else headers["User-Agent"] = profile.ua;
+        for (const hn of ["Sec-CH-UA-Platform", "sec-ch-ua-platform"]) {
+            const hk = findHeaderKey(headers, hn);
+            if (hk) headers[hk] = '"Android"';
+        }
+        const hm = findHeaderKey(headers, "Sec-CH-UA-Model");
+        if (hm) headers[hm] = '"' + profile.model + '"';
+        for (const k2 of Object.keys(headers)) {
+            const low = k2.toLowerCase();
+            if (low === "content-length" || low === "x-client-sign" || low === "x-gas-timestamp" || low === "x-gas-nonce" || low === "host" || low === "authorization") continue;
+            let v = headers[k2];
+            if (typeof v !== "string") continue;
+            if (low === "x-device-model" || low === "x-phone-model") { headers[k2] = profile.model; continue; }
+            if (low === "x-device-brand") { headers[k2] = profile.brand; continue; }
+            const trimmed = v.trim();
+            if ((trimmed.charAt(0) === "{" && trimmed.charAt(trimmed.length - 1) === "}") || (trimmed.charAt(0) === "[" && trimmed.charAt(trimmed.length - 1) === "]")) {
+                try {
+                    const j = JSON.parse(v);
+                    applySpoofDeep(j, profile, safeIds, 0, new WeakSet());
+                    headers[k2] = JSON.stringify(j);
+                    continue;
+                } catch (_) {}
+            }
+            headers[k2] = sanitizeSpoofText(v, profile);
+        }
+    }
+
+    const DOUYIN_MPay_PKG = {
+        ma75: "com.netease.sky",
+        g66: "com.netease.mrzh",
+        h55: "com.netease.dwrg",
+        g37: "com.netease.onmyoji",
+        u5: "com.netease.party",
+        ma78: "com.netease.pes",
+    };
+
+    function douyinMpayDevice(state, gameId) {
+        const gs = getGameState(state, gameId);
+        let dev = gs.devices.douyinMpay;
+        const devId = isPlainObject(dev) && dev.deviceId ? String(dev.deviceId) : "amawwlhytlrc6kox-d";
+        const nativeUdid = devId.replace(/-d$/, "");
+        if (!isPlainObject(dev) || dev.deviceId !== devId || dev.deviceUdid !== nativeUdid) {
+            dev = { deviceId: devId, deviceUdid: nativeUdid };
+            gs.devices.douyinMpay = dev;
+            saveState(state);
+        }
+        return dev;
+    }
+
+    function douyinMpayPackage(gameId) {
+        const gid = resolveGameId(gameId);
+        return DOUYIN_MPay_PKG[gid] || "com.netease.dwrg";
+    }
+
+    async function douyinMpayPost(gameId, dev, apiPath, formObj, extraQs) {
+        const pkgName = douyinMpayPackage(gameId);
+        const qs = {
+            game_id: resolveGameId(gameId),
+            jf_game_id: resolveGameId(gameId),
+            gv: "261620155",
+            gvn: "2026.0611.0155",
+            cv: "a5.15.0",
+            sv: "34",
+            app_type: "games",
+            app_mode: "2",
+            lang: "zh",
+            device_udid: dev.deviceUdid,
+            device_id: dev.deviceId,
+            mcount_app_key: "EEkEEXLymcNjM42yLY3Bn6AO15aGy4yq",
+            mcount_transaction_id: randomHex(32) + "-1",
+            transid: randomHex(32),
+            sc: "0",
+            app_channel: "netease",
+            pkg_channel: "netease",
+        };
+        const qStr = Object.keys(qs).map((k) => quoteStrict(k) + "=" + quoteStrict(qs[k])).join("&");
+        const url = "https://service.mkey.163.com/mpay" + apiPath + "?" + qStr + (extraQs ? "&" + extraQs : "");
+        const bodyObj = Object.assign({ cv: "a5.15.0" }, formObj || {});
+        const headers = {
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": pkgName + "/261620155 NeteaseMobileGame/a5.15.0 (Pixel 7;34)",
+            "Accept-Language": "zh-cn",
+        };
+        const r = await fetchDirect(url, "POST", headers, encodeForm(bodyObj), 15000);
+        let j = null;
+        try { j = JSON.parse(r && r.body ? String(r.body) : ""); } catch (_) {}
+        if (!isPlainObject(j)) {
+            throw new Error("MPay 接口响应异常（HTTP " + (r ? (r.statusCode || r.status || 0) : 0) + "）");
+        }
+        return j;
+    }
+
+    function douyinMpayOk(j) {
+        if (!isPlainObject(j)) return false;
+        if (j.code === undefined || j.code === null) return !j.reason;
+        return Number(j.code) === 0;
+    }
+
+    function douyinMpayErr(j, fallback) {
+        if (!isPlainObject(j)) return fallback;
+        const reason = j.reason ? String(j.reason) : (j.msg ? String(j.msg) : "");
+        const code = j.code !== undefined && j.code !== null ? String(j.code) : "";
+        if (reason) return reason + (code ? "（code " + code + "）" : "");
+        return fallback + (code ? "（code " + code + "）" : "");
+    }
+
+    async function douyinSendSms(state, gameId, mobile) {
+        const gid = resolveGameId(gameId);
+        if (!getChannelCfg(gid, "douyin")) return { ok: false, error: "当前游戏未支持抖音渠道服" };
+        const m = String(mobile || "").trim();
+        if (!/^[0-9]{11}$/.test(m)) return { ok: false, error: "请输入 11 位手机号" };
+        const dev = douyinMpayDevice(state, gid);
+        const j = await douyinMpayPost(gid, dev, "/api/users/login/mobile/get_sms", {
+            device_id: dev.deviceId,
+            mobile: m,
+            urs_udid: dev.deviceUdid,
+        }, "");
+        if (douyinMpayOk(j)) return { ok: true };
+        const out = { ok: false, error: douyinMpayErr(j, "发送验证码失败"), code: j.code };
+        if (j.verify_url) out.verifyUrl = String(j.verify_url);
+        return out;
+    }
+
+    function douyinRelAccountId(r) {
+        if (!isPlainObject(r)) return "";
+        return String(r.relation_id || r.relationId || r.account_id || r.accountId || r.id || "").trim();
+    }
+
+    function douyinRelAccountLabel(r, rid, idx) {
+        const nick = String(r.nickname || r.nick || r.name || r.username || r.urs || (isPlainObject(r.user) ? r.user.nickname || r.user.username : "") || "").trim();
+        const extra = String(r.game_id || r.server_name || r.server || r.login_channel || r.app_channel || "").trim();
+        const parts = [];
+        if (nick && nick !== rid) parts.push(nick);
+        parts.push("账号ID: " + rid);
+        if (extra) parts.push("标识: " + extra);
+        if (parts.length === 1 && !nick) return "可选账号 " + (idx + 1) + "（ID: " + rid + "）";
+        return parts.join(" · ");
+    }
+
+    async function douyinLoginBySms(state, gameId, mobile, smsCode, ticket, relationId) {
+        const gid = resolveGameId(gameId);
+        if (!getChannelCfg(gid, "douyin")) return { ok: false, error: "当前游戏未支持抖音渠道服" };
+        const m = String(mobile || "").trim();
+        if (!/^[0-9]{11}$/.test(m)) return { ok: false, error: "请输入 11 位手机号" };
+        const dev = douyinMpayDevice(state, gid);
+        let tk = String(ticket || "").trim().slice(0, 1024);
+        let relId = String(relationId || "").trim().slice(0, 128);
+        let user = null;
+
+        if (!tk) {
+            const code = String(smsCode || "").trim();
+            if (!code) return { ok: false, error: "请输入短信验证码" };
+            const j = await douyinMpayPost(gid, dev, "/api/users/login/mobile/verify_sms", {
+                device_id: dev.deviceId,
+                mobile: m,
+                smscode: code,
+                up_content: "",
+                login_for: "6",
+                urs_udid: dev.deviceUdid,
+            }, "");
+            if (!douyinMpayOk(j)) {
+                const out = { ok: false, error: douyinMpayErr(j, "验证码校验失败"), code: j.code };
+                if (j.verify_url) out.verifyUrl = String(j.verify_url);
+                return out;
+            }
+            if (isPlainObject(j.user) && j.user.token) {
+                user = j.user;
+            } else {
+                tk = String(j.ticket || "").trim();
+                if (!tk) return { ok: false, error: "验证码校验成功但未返回登录 ticket" };
+                const rawRel = Array.isArray(j.related_accounts) ? j.related_accounts : [];
+                const relIds = [];
+                for (const item of rawRel) {
+                    const id = douyinRelAccountId(item);
+                    if (id && !relIds.includes(id)) relIds.push(id);
+                }
+                if (!relId && relIds.length > 1) {
+                    const accounts = [];
+                    const seen = {};
+                    for (let i = 0; i < rawRel.length; i++) {
+                        const rid = douyinRelAccountId(rawRel[i]);
+                        if (!rid || seen[rid]) continue;
+                        seen[rid] = true;
+                        accounts.push({ accountId: rid, label: douyinRelAccountLabel(rawRel[i], rid, accounts.length) });
+                    }
+                    return { ok: true, needSelect: true, ticket: tk, mobile: m, accounts: accounts };
+                }
+                if (!relId && relIds.length === 1) {
+                    relId = relIds[0];
+                }
+            }
+        }
+
+        if (!user) {
+            const form = {
+                device_id: dev.deviceId,
+                ticket: tk,
+                urs_udid: dev.deviceUdid,
+                login_for: "6",
+                opt_fields: "nickname,avatar",
+            };
+            if (relId) form.relation_id = relId;
+            const fj = await douyinMpayPost(gid, dev, "/api/users/login/mobile/finish", form, "un=" + quoteStrict(m || tk));
+            if (!douyinMpayOk(fj) || !isPlainObject(fj.user) || !fj.user.token) {
+                let msg = douyinMpayErr(fj, "登录完成失败");
+                if (fj && (Number(fj.code) === 1306 || Number(fj.code) === 1311)) {
+                    msg = "登录票据已过期或失效，请返回后重新点击「发送验证码」，输入新短信验证码登录";
+                }
+                const out = { ok: false, error: msg, code: fj && fj.code };
+                if (fj && fj.verify_url) out.verifyUrl = String(fj.verify_url);
+                return out;
+            }
+            user = fj.user;
+        }
+
+        const uid = String(user.id || user.uid || "").trim();
+        const token = String(user.token || "").trim();
+        if (!uid || !token) return { ok: false, error: "MPay 返回缺少用户 id 或 token" };
+        const nick = String(user.nickname || user.display_username || user.client_username || m || uid).trim();
+        const gs = getGameState(state, gid);
+        saveChannelCred(gs, "douyin", {
+            uid: uid,
+            session: token,
+            nick: nick,
+            mobile: m,
+            login_channel: "netease",
+            app_channel: getChannelCfg(gid, "douyin").app_channel || "netease.douyin",
+            updatedAt: Date.now(),
+        });
+        gs.activeMode = "douyin";
+        state.panelGame = gid;
+        saveState(state);
+        return { ok: true, nick: nick, uid: uid };
+    }
+
+    async function prepareDouyinSession(state, gameId) {
+        const gid = resolveGameId(gameId);
+        const cfg = getChannelCfg(gid, "douyin");
+        const gs = getGameState(state, gid);
+        const c = getChannelCred(gs, "douyin");
+        if (!cfg || !c || !c.session || !(c.uid || c.userId)) return null;
+        return {
+            channel: "douyin",
+            loginChannel: "netease",
+            appChannel: cfg.app_channel || "netease.douyin",
+            sdkVersion: cfg.sdk_version || "5.15.0",
+            uid: String(c.uid || c.userId),
+            session: String(c.session),
+            escapeSlash: true,
+            extraReq: { is_unisdk_guest: 0, get_access_token: "1", realname: JSON.stringify({ realname_type: 0, age: 22 }) },
+            extraSeed: { realname: JSON.stringify({ realname_type: 0, age: 22 }) },
+            diag: "douyin_sdk",
+        };
+    }
+
     function getChannelCfg(gameId, channelId) {
         const game = getGame(gameId);
         if (!game || !game.channels) return null;
@@ -956,11 +1588,15 @@
             const m = game.channels.myapp;
             return m && m.offer_id ? m : null;
         }
+        if (channelId === "douyin") {
+            if (game.channels.douyin) return game.channels.douyin;
+            return { app_channel: (gameId === "g37" || gameId === "ma78") ? "netease.douyin_cpt_dev" : "netease.douyin", login_channel: "netease", sdk_version: "5.15.0" };
+        }
         return game.channels[channelId] || null;
     }
 
     function makeEmptyGameState() {
-        return { activeMode: "ios", creds: {}, accounts: {}, pendingQr: {}, devices: {} };
+        return { activeMode: "ios", creds: {}, accounts: {}, pendingQr: {}, devices: {}, spoofDevices: {} };
     }
 
     function getGameState(state, gameId) {
@@ -990,6 +1626,7 @@
         else if (channelId === "uc_platform") raw = cred.accountId;
         else if (channelId === "kuaishou_new") raw = cred.gameId;
         else if (channelId === "m233") raw = cred.m233Uuid;
+        else if (channelId === "douyin") raw = cred.uid || cred.userId || cred.mobile;
         const s = String(raw || "").trim();
         if (s) return s;
         return String(cred._accountId || ("acct_" + String(channelId || "ch")));
@@ -1114,6 +1751,7 @@
             panelGame: DEFAULT_GAME_ID,
             redirectGame: DEFAULT_GAME_ID,
             qrRemember: false,
+            deviceSpoof: "off",
             games: {},
             pendingBridgeQr: null,
             pendingOppoWeb: null,
@@ -1137,6 +1775,7 @@
                         accounts: isPlainObject(g.accounts) ? g.accounts : {},
                         pendingQr: isPlainObject(g.pendingQr) ? g.pendingQr : {},
                         devices: isPlainObject(g.devices) ? g.devices : {},
+                        spoofDevices: isPlainObject(g.spoofDevices) ? g.spoofDevices : {},
                     };
                 }
             } else if (parsed.activeMode || isPlainObject(parsed.creds)) {
@@ -1147,12 +1786,14 @@
                     accounts: isPlainObject(parsed.accounts) ? parsed.accounts : {},
                     pendingQr: isPlainObject(parsed.pendingQr) ? parsed.pendingQr : {},
                     devices: isPlainObject(parsed.devices) ? parsed.devices : {},
+                        spoofDevices: isPlainObject(parsed.spoofDevices) ? parsed.spoofDevices : {},
                 };
             }
             return {
                 panelGame: resolveGameId(parsed.panelGame),
                 redirectGame: resolveGameId(parsed.redirectGame),
                 qrRemember: Boolean(parsed.qrRemember),
+                deviceSpoof: normalizeDeviceSpoofMode(parsed.deviceSpoof),
                 games,
                 pendingBridgeQr: isPlainObject(parsed.pendingBridgeQr) ? parsed.pendingBridgeQr : null,
                 pendingOppoWeb: isPlainObject(parsed.pendingOppoWeb) ? parsed.pendingOppoWeb : null,
@@ -3413,7 +4054,7 @@
     }
 
     async function resolveQqOAuthFromRedirect(sigUrl, initCookies, cfg, pending) {
-        const ua = CHANNEL_COMMON.myapp.qqUa;
+        const ua = getQqAuthUa(loadState());
         let jar = Object.assign({}, initCookies || {});
         let curUrl = String(sigUrl || "").trim();
         let prevUrl = String((pending && pending.xloginUrl) || "https://xui.ptlogin2.qq.com/");
@@ -3592,7 +4233,7 @@
         const cfg = getChannelCfg(gid, "myapp_qq");
         if (!cfg) return { ok: false, error: "当前游戏未配置应用宝 QQ 渠道" };
         const gs = getGameState(state, gid);
-        const ua = CHANNEL_COMMON.myapp.qqUa;
+        const ua = getQqAuthUa(loadState());
         const mAuthUrl =
             "https://openmobile.qq.com/oauth2.0/m_authorize?client_id=" + quoteStrict(cfg.offer_id) +
             "&scope=all&redirect_uri=auth://tauth.qq.com/&style=qr&response_type=code";
@@ -3670,7 +4311,7 @@
         }
         if (!cfg || !p || !p.qrsig || !p.xloginQs) return { status: "expired", msg: "请先生成二维码" };
 
-        const ua = CHANNEL_COMMON.myapp.qqUa;
+        const ua = getQqAuthUa(loadState());
         const openLoginData = p.xloginQs + "&pt_flex=1";
         const pollUrl =
             "https://ssl.ptlogin2.qq.com/ptqrlogin?u1=http%3A%2F%2Fconnect.qq.com" +
@@ -5372,7 +6013,7 @@
                 ? state.lastQrSauth
                 : null;
         const recentNeteaseQr = recentQrCh === "netease";
-        const useSimBridge = Boolean(gameProfile.use_simulator_bridge);
+        const useSimBridge = Boolean(gameProfile.use_simulator_bridge) && mode !== "douyin";
         const staleSimulator = useSimBridge && payload.login_channel === "netease_simulator";
         let staleChannelFixed = false;
         if ((mode === "official" || mode === "ios") && ((recentNeteaseQr && payload.login_channel !== "netease") || staleSimulator)) {
@@ -5477,6 +6118,25 @@
                         }
                     } catch (_) {}
                 }
+            }
+            const officialSpoof = applyDeviceSpoofToPayload(rewritten, state, pathGameId);
+            if (officialSpoof) {
+                rewritten.platform = "ad";
+                rewritten.app_channel = "netease";
+                rewritten.source_app_channel = "netease";
+                rewritten.source_platform = "ad";
+                if (rewritten.sdk_ext_info === undefined) rewritten.sdk_ext_info = "";
+                if (typeof rewritten.sdk_ext_info === "string" && rewritten.sdk_ext_info) {
+                    try {
+                        const ext = JSON.parse(rewritten.sdk_ext_info);
+                        if (isPlainObject(ext)) {
+                            ext.app_channel = "netease";
+                            ext.cp = "a";
+                            rewritten.sdk_ext_info = JSON.stringify(ext);
+                        }
+                    } catch (_) {}
+                }
+                applyDeviceSpoofUserAgent(headers, officialSpoof, ensureSpoofDeviceIds(state, pathGameId, officialSpoof));
             }
             const rewrittenBody = JSON.stringify(rewritten);
             headers[signKeyName] = hmacSha256Hex(gameProfile.sign_key, signPrefix + rewrittenBody + gasSuffix);
@@ -5602,6 +6262,7 @@
                 else if (mode === "uc_platform") session = await prepareUcSession(state, pathGameId);
                 else if (mode === "kuaishou_new") session = await prepareKuaishouSession(state, pathGameId);
                 else if (mode === "m233") session = await prepareM233Session(state, pathGameId);
+                else if (mode === "douyin") session = await prepareDouyinSession(state, pathGameId);
             } catch (err) {
                 notify(gameProfile.name + " 渠道取票异常", mode, formatErr(err));
                 return passthrough("channel_prepare_err");
@@ -5641,6 +6302,23 @@
             }
         }
 
+        const chSpoof = applyDeviceSpoofToPayload(rewritten, state, pathGameId);
+        if (chSpoof) {
+            rewritten.platform = "ad";
+            rewritten.login_channel = loginCh;
+            rewritten.app_channel = appCh;
+            rewritten.source_app_channel = appCh;
+            rewritten.source_platform = "ad";
+            rewritten.model = chSpoof.model;
+            rewritten.brand = chSpoof.brand;
+            if (typeof rewritten.sdk_ext_info === "string" && rewritten.sdk_ext_info) {
+                try {
+                    const ext2 = JSON.parse(rewritten.sdk_ext_info);
+                    if (isPlainObject(ext2)) { ext2.app_channel = appCh; ext2.cp = "a"; rewritten.sdk_ext_info = JSON.stringify(ext2); }
+                } catch (_) {}
+            }
+            applyDeviceSpoofUserAgent(headers, chSpoof, ensureSpoofDeviceIds(state, pathGameId, chSpoof));
+        }
         const rawJson = JSON.stringify(rewritten);
         const rewrittenBody = session.escapeSlash ? rawJson.replace(/\//g, "\\/") : rawJson;
         headers[signKeyName] = hmacSha256Hex(gameProfile.sign_key, signPrefix + rewrittenBody + gasSuffix);
@@ -5808,6 +6486,7 @@
             gameName: game ? game.name : gid,
             appScheme,
             qrRemember: Boolean(state.qrRemember),
+            deviceSpoof: normalizeDeviceSpoofMode(state.deviceSpoof),
             games,
             activeMode: gs.activeMode,
             modes: list,
@@ -5818,7 +6497,7 @@
         return `<!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>网易多渠道控制台</title>
+<title>网易多渠道 · 液态玻璃（Quantumult X）</title>
 <style>
 :root{--bg:#f2f4f8;--card:#fff;--text:#111827;--muted:#6b7280;--accent:#2563eb;--accent-bg:#eff6ff;--ok:#16a34a;--ok-bg:#dcfce7;--danger:#dc2626;--danger-bg:#fee2e2;--border:#e5e7eb;--soft:#f8fafc}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -5904,6 +6583,7 @@ select,input{padding:8px 10px;border-radius:8px;border:1px solid var(--border);f
 #qrBox img,#qrBox svg{width:220px;height:220px;border-radius:8px;border:1px solid var(--border);background:#fff}
 .tip{font-size:13px;color:var(--muted);margin:8px 0 12px;line-height:1.5}.status{font-size:13px;font-weight:600;margin:6px 0}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:8px 14px;border-radius:999px;font-size:12px;display:none;z-index:120;white-space:nowrap}
+body{background:linear-gradient(155deg,#eef2ff 0%,#f5f3ff 38%,#ecfeff 100%) fixed;color:#111827}.card{background:rgba(255,255,255,.66);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.72);box-shadow:0 18px 42px -24px rgba(79,70,229,.28),inset 0 1px 0 rgba(255,255,255,.8)}.tab{background:rgba(255,255,255,.66);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}.off-btn{background:rgba(248,250,255,.72);backdrop-filter:blur(8px)}.act-bar{background:rgba(79,70,229,.1)}.fb-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px 0 6px}.fb-btn{font-size:12px;font-weight:600;text-decoration:none;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.85);color:#374151;backdrop-filter:blur(10px)}.foot{font-size:11px;color:#6b7280;text-align:center;line-height:1.7;margin-top:6px;padding:0 6px}
 </style></head><body>
 <div class="wrap">
   <div class="head">
@@ -5915,7 +6595,9 @@ select,input{padding:8px 10px;border-radius:8px;border:1px solid var(--border);f
   </div>
   <div class="tabs" id="gameTabs"></div>
   <div id="list"><div class="card" style="text-align:center;color:var(--muted);font-size:13px">加载中...</div></div>
-  <div class="foot">切换模式或账号后，在游戏内重新登录或重开生效；第三方渠道服请点「渠道服秒登(扫码)」或「扫码登录」。</div>
+  <div class="fb-bar"><a class="fb-btn" href="https://wejot.pro/6404nazh" target="_blank" rel="noopener noreferrer">问题反馈</a><a class="fb-btn" href="https://qm.qq.com/q/Ndo1DG5w4M" target="_blank" rel="noopener noreferrer">QQ 交流群</a><a class="fb-btn" href="https://v.douyin.com/group/503373568153" target="_blank" rel="noopener noreferrer">抖音交流群</a></div>
+  <div class="card remote-update-card" id="remoteUpdateCard" style="margin-top:10px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.68);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.85);box-shadow:0 4px 18px rgba(0,0,0,.04)"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><span style="font-size:13px;font-weight:600;color:#1f2937">远程更新与订阅</span><a href="https://luna.2609026.xyz/" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#1677ff;text-decoration:none">NAS 更新中心 ↗</a></div><div style="margin-top:6px"><div style="font-size:11px;color:#5b6472;margin-bottom:3px">重写引用订阅地址（.conf）</div><div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap"><input type="text" readonly="readonly" value="https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf" onclick="this.select()" style="flex:1 1 180px;min-width:0;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.8);color:#1f2937;box-sizing:border-box"><button type="button" data-url="https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf" onclick="var u=this.getAttribute('data-url');var self=this;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){self.textContent='已复制 ✓'},function(){prompt('请复制地址',u)})}else{prompt('请复制地址',u)}" style="flex:0 0 auto;padding:6px 12px;font-size:12px;border:none;border-radius:8px;background:#1677ff;color:#fff;cursor:pointer">复制</button></div></div><div style="margin-top:6px"><div style="font-size:11px;color:#5b6472;margin-bottom:3px">远程更新脚本地址（script-path）</div><div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap"><input type="text" readonly="readonly" value="https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js" onclick="this.select()" style="flex:1 1 180px;min-width:0;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.8);color:#1f2937;box-sizing:border-box"><button type="button" data-url="https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js" onclick="var u=this.getAttribute('data-url');var self=this;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){self.textContent='已复制 ✓'},function(){prompt('请复制地址',u)})}else{prompt('请复制地址',u)}" style="flex:0 0 auto;padding:6px 12px;font-size:12px;border:none;border-radius:8px;background:#1677ff;color:#fff;cursor:pointer">复制</button></div></div><div style="font-size:11px;color:#6b7280;margin-top:7px">由香港服务器 NAS 分发 · 远程更新已接入新域名 https://luna.2609026.xyz/</div></div>
+  <div class="foot">脚本版本 QX-1322（部分功能由 AI 生成存在版本不稳定因素） ｜ 切换模式或账号后，划掉游戏后台重开生效；第三方渠道服请点「渠道服秒登(扫码)」。<br>此版本为原作者修改版本 ｜ 原作者：<a href="https://github.com/Naptila/netease-android" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Naptila</a></div>
 </div>
 <div class="modal" id="qrModal"><div class="mbox">
   <div class="title" id="qrTitle">扫码登录</div>
@@ -6083,6 +6765,16 @@ function renderAll(st){
   }
   html+='<div class="div"></div>';
   html+='<div class="opt"><div><div class="ot">记住扫码账号</div><div class="od">通用扫码登录免重复扫码</div></div><label class="sw"><input type="checkbox" id="qrRemToggle"'+(st.qrRemember?' checked':'')+'><span></span></label></div>';
+  const spCur=st.deviceSpoof||"off";
+  html+='<div class="div"></div>';
+  html+='<div class="opt" style="display:block"><div><div class="ot">设备伪装（安卓）</div><div class="od">改写渠道登录与网易 uni_sauth 上报的设备机型；仅作设备指纹伪装，不保证避免封号</div></div>';
+  html+='<div class="off-grid" style="grid-template-columns:repeat(3,1fr);margin-top:9px">';
+  [["off","关闭"],["mi15","小米 15"],["mi18","小米 18"]].forEach(function(sp){
+    html+='<button type="button" class="off-btn'+(spCur===sp[0]?' active':'')+'" data-act="spoof" data-id="'+sp[0]+'" style="justify-content:center;padding:9px 6px;font-size:12px">'+sp[1]+'</button>';
+  });
+  html+='</div>';
+  if(spCur!=="off") html+='<div class="od" style="margin-top:7px;color:var(--accent)">当前伪装：'+(spCur==="mi18"?"小米 18（安卓 17）":"小米 15（安卓 15）")+' · 重启游戏后生效</div>';
+  html+='</div>';
   if(st.appScheme){
     html+='<div class="div"></div>';
     html+='<div class="opt"><div class="ot">启动 '+esc(curGameName)+'</div><a class="btn sm primary" style="white-space:nowrap" href="'+esc(st.appScheme)+'://">打开游戏 ↗</a></div>';
@@ -6102,9 +6794,11 @@ function renderAll(st){
 
     if(selCh){
       const accts=Array.isArray(selCh.accounts)?selCh.accounts:[];
-      const addLabel=accts.length>0?'+ 添加账号':(selCh.auth==="redirect"?'网页登录':(selCh.auth==="sms"?'短信登录':'扫码登录'));
+      const addLabel=accts.length>0?'+ 添加账号':(selCh.id==="douyin"?'短信登录':(selCh.auth==="redirect"?'网页登录':(selCh.auth==="sms"?'短信登录':'扫码登录')));
       let addBtn="";
-      if(selCh.auth==="redirect"){
+      if(selCh.id==="douyin"){
+        addBtn='<button type="button" class="sm primary" data-act="sms" data-id="douyin" data-name="抖音">'+addLabel+'</button>';
+      }else if(selCh.auth==="redirect"){
         addBtn='<a class="btn sm primary" href="'+PANEL_PREFIX+'/start/'+encodeURIComponent(selCh.id)+'?game='+encodeURIComponent(curGame)+'">'+addLabel+'</a>';
       }else if(selCh.auth==="sms"){
         addBtn='<button type="button" class="sm primary" data-act="sms" data-id="'+esc(selCh.id)+'" data-name="'+esc(selCh.shortName||selCh.name)+'">'+addLabel+'</button>';
@@ -6156,6 +6850,7 @@ document.getElementById("list").addEventListener("click",e=>{
   else if(act==="pick_acct")selectAccount(b.dataset.ch,b.dataset.aid);
   else if(act==="del_acct")removeAccount(b.dataset.ch,b.dataset.aid);
   else if(act==="qr")openQr(id,b.dataset.name||id);
+  else if(act==="spoof")setSpoof(id);
   else if(act==="sms"||act==="uc")openUc(id||"uc_platform",b.dataset.name||"");
 });
 document.getElementById("list").addEventListener("change",async e=>{
@@ -6173,6 +6868,7 @@ document.getElementById("list").addEventListener("change",async e=>{
   else if(s.dataset.act==="oppo_sub")selectOppoSub(s.value);
 });
 async function setMode(id){await api("mode?id="+encodeURIComponent(id));toast("已切换，请重新登录 "+curGameName);refresh();}
+async function setSpoof(id){const r=await api("device_spoof?mode="+encodeURIComponent(id));toast(r&&r.ok?(id==="mi15"?"已切换设备伪装：小米 15（重启游戏生效）":id==="mi18"?"已切换设备伪装：小米 18（重启游戏生效）":"已关闭设备伪装"):"设备伪装设置失败");refresh();}
 async function selectAccount(ch,aid){const r=await api("account/select?ch="+encodeURIComponent(ch)+"&aid="+encodeURIComponent(aid));if(r.ok){curSelCh=ch;toast("已切换账号，请重新登录 "+curGameName);}else toast("切换失败");refresh();}
 async function removeAccount(ch,aid){const r=await api("account/remove?ch="+encodeURIComponent(ch)+"&aid="+encodeURIComponent(aid));toast(r.ok?"已移除账号":"移除失败");refresh();}
 async function selectVivoSub(sub){const r=await api("vivo_sub?sub="+encodeURIComponent(sub));toast(r.ok?"已切换 VIVO 小号":"切换失败");refresh();}
@@ -6245,9 +6941,9 @@ async function ucSend(){
   const btn=document.getElementById("ucSendBtn");
   btn.disabled=true;document.getElementById("ucStatus").textContent="正在发送验证码...";
   try{
-    const ep="uc/send_sms";
+    const ep=activeSmsCh==="douyin"?"douyin/send_sms":"uc/send_sms";
     const r=await api(ep,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:curGame,mobile:phone,countryCode:cc})});
-    if(!r.ok){document.getElementById("ucStatus").textContent=r.error||"发送失败";btn.disabled=false;return;}
+    if(!r.ok){document.getElementById("ucStatus").innerHTML=esc(r.error||"发送失败")+(r.verifyUrl?'<br><a href="'+esc(r.verifyUrl)+'" target="_blank" rel="noopener noreferrer">点击完成安全验证 ↗</a>':"");btn.disabled=false;return;}
     document.getElementById("ucStatus").textContent="验证码已发送，请查收短信";
     let sec=60;btn.textContent=sec+"s";
     ucCdTimer=setInterval(()=>{sec--;if(sec<=0){clearInterval(ucCdTimer);ucCdTimer=null;btn.disabled=false;btn.textContent="重新发送";}else btn.textContent=sec+"s";},1000);
@@ -6260,13 +6956,13 @@ async function ucSubmit(accountId){
   if(!phone||!code){document.getElementById("ucStatus").textContent="请输入手机号和验证码";return;}
   document.getElementById("ucStatus").textContent="正在登录...";
   try{
-    const ep="uc/login";
-    const body={game:curGame,mobile:phone,countryCode:cc,smsCode:code};
-    if(accountId){body.accountId=accountId;body.serviceTicket=ucPendingTicket;}
+    const ep=activeSmsCh==="douyin"?"douyin/login":"uc/login";
+    const body=activeSmsCh==="douyin"?{game:curGame,mobile:phone,smsCode:code}:{game:curGame,mobile:phone,countryCode:cc,smsCode:code};
+    if(accountId){if(activeSmsCh==="douyin"){body.relationId=accountId;body.ticket=ucPendingTicket;}else{body.accountId=accountId;body.serviceTicket=ucPendingTicket;}}
     const r=await api(ep,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
     if(!r.ok){document.getElementById("ucStatus").textContent=r.error||"登录失败";return;}
     if(r.needSelect&&r.accounts&&r.accounts.length){
-      ucPendingTicket=r.serviceTicket||"";
+      ucPendingTicket=r.ticket||r.serviceTicket||"";
       document.getElementById("ucStep1").style.display="none";
       document.getElementById("ucStep2").style.display="block";
       document.getElementById("ucStatus").textContent="";
@@ -6379,6 +7075,12 @@ refresh();
             state.qrRemember = v === "1" || v === "true";
             saveState(state);
             return jsonReply(200, { ok: true, qrRemember: state.qrRemember });
+        }
+        if (path === "/api/device_spoof") {
+            const mode = normalizeDeviceSpoofMode(q.mode || q.on || "");
+            state.deviceSpoof = mode;
+            saveState(state);
+            return jsonReply(200, { ok: true, deviceSpoof: mode });
         }
         if (path === "/api/mode") {
             const id = String(q.id || "");
@@ -6503,6 +7205,25 @@ refresh();
                 const body = JSON.parse($request.body || "{}");
                 const targetGid = resolveGameId(body.game || gid);
                 return jsonReply(200, await ucLoginBySms(state, targetGid, body.mobile, body.smsCode, body.countryCode, body.serviceTicket, body.accountId));
+            } catch (err) {
+                return jsonReply(200, { ok: false, error: formatErr(err) });
+            }
+        }
+
+        if (path === "/api/douyin/send_sms") {
+            try {
+                const body = JSON.parse($request.body || "{}");
+                const targetGid = resolveGameId(body.game || gid);
+                return jsonReply(200, await douyinSendSms(state, targetGid, body.mobile));
+            } catch (err) {
+                return jsonReply(200, { ok: false, error: formatErr(err) });
+            }
+        }
+        if (path === "/api/douyin/login") {
+            try {
+                const body = JSON.parse($request.body || "{}");
+                const targetGid = resolveGameId(body.game || gid);
+                return jsonReply(200, await douyinLoginBySms(state, targetGid, body.mobile, body.smsCode, body.ticket, body.relationId));
             } catch (err) {
                 return jsonReply(200, { ok: false, error: formatErr(err) });
             }
