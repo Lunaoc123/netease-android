@@ -72,13 +72,14 @@
 
 1. 在 **设置 -> MitM** 中生成、安装并前往 iOS `设置 -> 通用 -> 关于本机 -> 证书信任设置` 信任根证书。
 2. 在 **设置 -> 重写 -> 引用 -> `+`** 中添加以下任一订阅链接：
-   - **GitHub**：
+   > **备注**：下载链接已切换为本仓库账号（`Lunaoc123`）；标注「由香港服务器分发」的链接由香港 HKT 节点服务器直接分发。
+   - **GitHub 下载（本仓库 · 海外直连）**：
      ```text
-     https://raw.githubusercontent.com/Naptila/netease-android/main/quantumultx/netease-ios-all-channels.conf
+     https://raw.githubusercontent.com/Lunaoc123/netease-android/main/quantumultx/netease-ios-all-channels.conf
      ```
-   - **国内镜像**：
+   - **海外 CDN 镜像下载（jsDelivr 加速 · 由香港服务器同步分发仓库配置）**：
      ```text
-     https://dl.naptila.cc/netease/quantumultx/netease-ios-all-channels.conf
+     https://cdn.jsdelivr.net/gh/Lunaoc123/netease-android@main/quantumultx/netease-ios-all-channels.conf
      ```
 3. 开启 **MitM** 与 **重写** 总开关。
 
@@ -86,13 +87,14 @@
 
 1. 在 **配置 -> 当前配置 `(i)` -> HTTPS 解密** 中开启开关，生成、安装并在 iOS 证书信任设置中信任 CA 证书。
 2. 在 **配置 -> 模块 -> `+`** 中添加并启用以下任一模块链接：
-   - **GitHub**：
+   > **备注**：下载链接已切换为本仓库账号（`Lunaoc123`）；标注「由香港服务器分发」的链接由香港 HKT 节点服务器直接分发。
+   - **GitHub 下载（本仓库 · 海外直连）**：
      ```text
-     https://raw.githubusercontent.com/Naptila/netease-android/main/shadowrocket/netease-ios-all-channels.sgmodule
+     https://raw.githubusercontent.com/Lunaoc123/netease-android/main/shadowrocket/netease-ios-all-channels.sgmodule
      ```
-   - **国内镜像**：
+   - **海外 CDN 镜像下载（jsDelivr 加速 · 由香港服务器同步分发仓库配置）**：
      ```text
-     https://dl.naptila.cc/netease/shadowrocket/netease-ios-all-channels.sgmodule
+     https://cdn.jsdelivr.net/gh/Lunaoc123/netease-android@main/shadowrocket/netease-ios-all-channels.sgmodule
      ```
 3. 首页 **「全局路由」** 建议设为 **直连**（首次拉取远程模块与脚本缓存后即可全程直连）。
 
@@ -100,13 +102,14 @@
 
 1. 在 **配置 -> 证书管理** 中生成、安装并前往 iOS `设置 -> 通用 -> 关于本机 -> 证书信任设置` 信任 CA 证书，并开启 **MITM** 与 **脚本** 开关。
 2. 在 **配置 -> 插件 -> `+`** 中添加并启用以下任一插件链接：
-   - **GitHub**：
+   > **备注**：下载链接已切换为本仓库账号（`Lunaoc123`）；标注「由香港服务器分发」的链接由香港 HKT 节点服务器直接分发。
+   - **GitHub 下载（本仓库 · 海外直连）**：
      ```text
-     https://raw.githubusercontent.com/Naptila/netease-android/main/loon/netease-ios-all-channels.plugin
+     https://raw.githubusercontent.com/Lunaoc123/netease-android/main/loon/netease-ios-all-channels.plugin
      ```
-   - **国内镜像**：
+   - **海外 CDN 镜像下载（jsDelivr 加速 · 由香港服务器同步分发仓库配置）**：
      ```text
-     https://dl.naptila.cc/netease/loon/netease-ios-all-channels.plugin
+     https://cdn.jsdelivr.net/gh/Lunaoc123/netease-android@main/loon/netease-ios-all-channels.plugin
      ```
 
 ## ProxyPin 配置（免费）
@@ -121,13 +124,22 @@
    2. 开启 **启用 HTTPS 代理** 开关；
    3. 点击 **安装根证书** 安装刚生成的新描述文件，并前往 iOS `设置 -> 通用 -> 关于本机 -> 证书信任设置` 开启完全信任。
 3. 使用 Safari 下载以下任一脚本配置文件（保存到「文件」）：
-   - **GitHub**：
+   > **备注**：下载链接已切换为本仓库账号（`Lunaoc123`）；标注「由香港服务器分发」的链接由香港 HKT 节点服务器直接分发。
+   - **GitHub 下载（本仓库 · 海外直连）**：
      ```text
-     https://raw.githubusercontent.com/Naptila/netease-android/main/proxypin/netease-ios-all-channels.json
+     https://raw.githubusercontent.com/Lunaoc123/netease-android/main/proxypin/netease-ios-all-channels.json
      ```
-   - **国内镜像**：
+   - **香港服务器分发 · 配置文件直链（由香港服务器分发）**：
      ```text
-     https://dl.naptila.cc/netease/proxypin/netease-ios-all-channels.json
+     http://218.250.206.181:8112/netease/proxypin/netease-ios-all-channels.json
+     ```
+   - **GitHub 纯脚本源码（.js）**：
+     ```text
+     https://raw.githubusercontent.com/Lunaoc123/netease-android/main/proxypin/netease-ios-all-channels.js
+     ```
+   - **香港服务器分发 · 纯脚本源码直链（由香港服务器分发）**：
+     ```text
+     http://218.250.206.181:8112/netease/proxypin/netease-ios-all-channels.js
      ```
 4. 在底部 **配置 -> 脚本**（或左上角抽屉菜单 -> **脚本**）中开启 **启用脚本工具**，点击 **导入** 选择刚下载的 `netease-ios-all-channels.json` 并确认该脚本已开启。
 
@@ -155,7 +167,7 @@
 > 代理脚本在开启 HTTPS 解密（MitM）后可以读取并改写命中域名的登录请求。一旦导入被他人篡改、植入窃密代码的恶意脚本，你的渠道账号登录态（Token / Cookie / 会话凭据）可能会被静默外发，从而导致**账号被盗**。使用前请务必注意以下事项：
 
 1. **只从官方唯一可信来源获取规则与脚本**
-   - 本项目仅通过 GitHub 仓库（`https://github.com/Naptila/netease-android` / `https://raw.githubusercontent.com/Naptila/netease-android/...`）与唯一国内镜像（`https://dl.naptila.cc/netease/...`）发布。
+   - 本修改版仅通过 GitHub 仓库（`https://github.com/Lunaoc123/netease-android` / `https://raw.githubusercontent.com/Lunaoc123/netease-android/...`）、jsDelivr CDN 镜像（`https://cdn.jsdelivr.net/gh/Lunaoc123/netease-android@main/...`）以及 ProxyPin 香港服务器分发节点（`http://218.250.206.181:8112/netease/proxypin/...`）分发；原作者官方渠道为 `github.com/Naptila/netease-android` 与 `dl.naptila.cc`。
    - **切勿**导入或购买来自闲鱼、贴吧、小红书、B 站私信、QQ/微信群、网盘或第三方搬运站的「打包版 / 整合版 / 懒人版 / 付费版」配置文件或 `.js` 脚本。
 2. **有条件推荐自行 Fork 托管**
    - 如果有 GitHub 账号且具备一定动手能力，**推荐先 Fork 本项目到自己的仓库**，核对代码无误后将订阅/配置中的 `raw.githubusercontent.com` 链接替换为自己仓库的地址（或托管到自己可控的存储/镜像），后续拉取上游更新前先对比 Diff 再同步，从源头杜绝脚本被他人篡改的风险。
@@ -163,7 +175,7 @@
    - **ProxyPin 用户**：ProxyPin 默认根证书与私钥全网共享且已公开，**严禁直接信任默认证书**；务必先在 `设置 -> HTTPS 代理` 中点击 **「重新生成根证书」** 再安装信任（若已安装默认证书，请先在 iOS `VPN 与设备管理` 中删除旧描述文件）。
    - **Quantumult X / Shadowrocket / Loon 用户**：三者在客户端内点击「生成证书」时均会本机随机生成独立私钥，但**切勿**直接信任他人分享的「懒人整套配置」里自带的 `ca-p12` 证书，请始终使用自己设备本地生成的根证书。
 4. **导入前核对脚本地址与内容**
-   - **Quantumult X / Shadowrocket / Loon**：添加远程订阅后，查看配置中的 `script-path` 或重写脚本链接，确认域名严格为 `raw.githubusercontent.com/Naptila/netease-android/`、`dl.naptila.cc/netease/` 或你自己 Fork 的仓库地址，谨防拼写相似的仿冒域名。
+   - **Quantumult X / Shadowrocket / Loon**：添加远程订阅后，查看配置中的 `script-path` 或重写脚本链接，确认域名严格为 `raw.githubusercontent.com/Lunaoc123/netease-android/`、`cdn.jsdelivr.net/gh/Lunaoc123/` 或你自己仓库的地址，谨防拼写相似的仿冒域名。
    - **ProxyPin（重点警惕）**：ProxyPin 的 `.json` 文件支持**直接内联完整的 `script` 代码**，即使文件名相同，他人发来的文件也可能已被暗中注入盗号逻辑或删除 `remoteUrl`。请务必亲自从上方官方链接或自己 Fork 的仓库下载，不要直接导入别人转发的 `.json` 文件。
    - **核对 MitM 域名**：不要使用附带来源不明脚本、或无故要求开启全局 `*` HTTPS 解密的配置。
 5. **保护敏感凭据，不要外发抓包或配置**
