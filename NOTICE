@@ -1,0 +1,36 @@
+Third-Party Notices and Modification Notice (GPL-3.0 Section 5(a))
+=====================================================================
+
+Original Work
+-------------
+Project : netease-android (iOS设备上利用Mitm登录Android全渠道)
+Author  : Naptila
+Source  : https://github.com/Naptila/netease-android
+Bilibili: https://space.bilibili.com/330170655
+License : GPL-3.0-only (GNU General Public License, Version 3 only)
+
+Modification Notice
+-------------------
+This repository is a modified version of the original work above.
+Modifications were made by Lunaoc123 (with AI-assisted code generation)
+between 2026-12 and the latest commit date of this repository.
+
+Principal modifications in proxypin/netease-ios-all-channels.js (QQ-1321):
+- Liquid-glass cover UI adapted for tablets and phones; top-right author
+  GitHub and Bilibili links; footer credit to the original author.
+- Added channels/adaptations requested for this fork (Douyin channel SMS login,
+  233 Leyuan updates, game/channel compatibility adjustments).
+- Device spoofing options (Xiaomi 15 / Xiaomi 18 profile labels) and device
+  fingerprint handling; SM3 / SM4 (Guomi) protection and field redaction kept.
+- OPPO QR login hardening: checkAuth business-code handling, official Dingxiang
+  dx-captcha slider support for code=101001, login ticket verification.
+- VIVO callback sub-account fetch retry & diagnostics improvements.
+- Self-hosted remote update endpoint configuration via config `remoteUrl`.
+
+License of This Fork
+--------------------
+As a derivative work of GPL-3.0-only software, this modified version is
+distributed under the same GNU General Public License v3.0 (`GPL-3.0-only`).
+The verbatim text of the license is in the `LICENSE` file in this repository.
+Redistributions of source or binaries must retain this notice, the original
+copyright and author attribution, and the license text.

@@ -1,3 +1,52 @@
+# netease-android（Lunaoc123 修改开源版 · ProxyPin 魔改版）
+
+> 本项目是基于原作者 **Naptila** 开源项目的二次修改版本（衍生作品），当前发布版本脚本标识为 **`QQ-1321`**。
+> 协议：**GPL-3.0-only**（GNU General Public License v3.0，协议全文见 [`LICENSE`](LICENSE)，与原版保持一致）。
+
+## 原作者与原项目信息
+
+- **原作者**：**Naptila**
+- **原作者 GitHub 仓库**：https://github.com/Naptila/netease-android
+- **原作者哔哩哔哩**：https://space.bilibili.com/330170655
+- **原项目个人主页**：https://github.com/Naptila
+
+感谢原作者 Naptila 的开源工作。本修改版完整保留原作者署名、GitHub 仓库地址、开源协议与原始说明（原版 README 见本文末尾附录）。
+
+## 本修改版开源内容
+
+- ProxyPin 修改后纯源码脚本：[`proxypin/netease-ios-all-channels.js`](proxypin/netease-ios-all-channels.js)
+  - 直链（可用于 ProxyPin 远程更新）：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/proxypin/netease-ios-all-channels.js`
+  - 文件大小：661,446 字节；SHA-256：`805dd5649e905162b27728ccb84d6d8c75e4fa15e971277491d535d0ca7f0712`
+- ProxyPin 导入配置 JSON：[`proxypin/netease-ios-all-channels.json`](proxypin/netease-ios-all-channels.json)
+  - 仓库内该 JSON 的 `remoteUrl` 已指向本仓库 GitHub Raw 脚本地址，导入后按 GitHub 源做远程更新；如需自建 NAS 更新源可自行修改该项。
+- 修改声明与版权说明：[`NOTICE`](NOTICE)
+- AI 辅助说明与提示词：[`AI_PROMPT.md`](AI_PROMPT.md)
+
+## 本修改版主要改动摘要
+
+1. 液态玻璃风格面板封面，适配平板横屏与手机竖屏；右上角保留原作者 GitHub 与 Bilibili 直达链接。
+2. 面板内增加「问题反馈与交流群」入口（反馈通道、QQ 交流群、抖音交流群），页脚标注原作者与修改说明。
+3. 保留国密 SM3/SM4、全字段脱敏与小米 15 / 小米 18 设备伪装逻辑。
+4. OPPO 扫码登录增强：接入官方 `dx-captcha` 滑块验证（`code=101001`）与登录后票据校验、错误码透传与自动重试保护。
+5. VIVO 网页回调拉取小号重试与失败详情诊断；抖音渠道服、233 乐园等渠道与游戏适配（详见脚本版本说明）。
+6. 自建远程更新与备份机制（默认关闭原作者自动同步，避免远程更新覆盖本修改版内容）。
+
+## AI 提示与稳定性声明
+
+- **部分功能由 AI 生成存在版本不稳定因素**：本修改版包含由 AI 辅助生成或重构的代码，虽然已通过本地模拟器回归、端到端测试与真网滑块代理验证，但渠道方风控和接口随时可能变化，实际稳定性以你的真机环境为准。
+- 详细 AI 提示词示例、使用注意与安全规范请查看 **[`AI_PROMPT.md`](AI_PROMPT.md)**。
+
+## 开源协议（License）
+
+- 原项目采用 **GNU General Public License v3.0**（脚本头标注 `SPDX-License-Identifier: GPL-3.0-only`）。
+- 本修改版作为原项目的衍生作品，**继续采用 GPL-3.0-only 开源协议**发布；完整协议文本原样保存在 [`LICENSE`](LICENSE) 文件中（未做任何删改）。
+- 二次修改部分的著作权与许可同样受 GPL-3.0 约束：你可以自由使用、研究、修改和再分发本修改版，但再分发时必须附带 `LICENSE` 协议全文、保留原作者 Naptila 的署名与本修改说明（[`NOTICE`](NOTICE)），并将你修改后的源代码以相同协议公开。
+- 另请注意原作者在下方原版 README 中关于项目用途与安全提示的说明。
+
+---
+
+## 附录：原作者原版 README（原文保留，其中链接与配置以原版作者发布为准）
+
 # netease-android
 
 > [!WARNING]
@@ -145,3 +194,4 @@
 ## 开源协议
 
 本项目基于 [GNU General Public License v3.0 (GPL-3.0)](LICENSE) 协议开源，完全免费，禁止闭源倒卖。**任何使用或修改本项目代码的衍生作品在分发时，均须保留原始版权与协议声明，并同样以 GPL-3.0 协议完整开源对应源码。**
+
