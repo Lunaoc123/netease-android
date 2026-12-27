@@ -413,6 +413,17 @@
                     package_name: "com.netease.party.kuaishou",
                     sdk_version: "1.5.0.465",
                 },
+                m233: {
+                    app_key: "1239037058",
+                    cp_id: "168061",
+                    login_channel: "233leyuan",
+                    app_channel: "233leyuan",
+                    package_name: "com.netease.party.meta",
+                    version_name: "1.0.313",
+                    version_code: 313,
+                    mpg_sdk_version: "30218",
+                    sdk_version: "3.2.18",
+                },
             },
         },
         ma78: {
