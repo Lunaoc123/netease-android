@@ -14,12 +14,12 @@ const MIRROR_PREFIX = (process.env.MIRROR_BASE_URL || "https://dl.naptila.cc/net
 const R2_KEY_PREFIX = (process.env.R2_KEY_PREFIX || "netease/").replace(/^\/+/, "").replace(/\/+$/, "") + "/";
 
 const ARTIFACTS = [
-    { rel: "shadowrocket/netease-ios-all-channels.js", contentType: "application/javascript; charset=utf-8", rewriteUrls: false },
-    { rel: "shadowrocket/netease-ios-all-channels.sgmodule", contentType: "text/plain; charset=utf-8", rewriteUrls: true },
-    { rel: "quantumultx/netease-ios-all-channels.js", contentType: "application/javascript; charset=utf-8", rewriteUrls: false },
-    { rel: "quantumultx/netease-ios-all-channels.conf", contentType: "text/plain; charset=utf-8", rewriteUrls: true },
-    { rel: "loon/netease-ios-all-channels.js", contentType: "application/javascript; charset=utf-8", rewriteUrls: false },
-    { rel: "loon/netease-ios-all-channels.plugin", contentType: "text/plain; charset=utf-8", rewriteUrls: true },
+    { rel: "shadowrocket/netease-ios-all-channels.js", src: "other-clients/shadowrocket/netease-ios-all-channels.js", contentType: "application/javascript; charset=utf-8", rewriteUrls: false },
+    { rel: "shadowrocket/netease-ios-all-channels.sgmodule", src: "other-clients/shadowrocket/netease-ios-all-channels.sgmodule", contentType: "text/plain; charset=utf-8", rewriteUrls: true },
+    { rel: "quantumultx/netease-ios-all-channels.js", src: "other-clients/quantumultx/netease-ios-all-channels.js", contentType: "application/javascript; charset=utf-8", rewriteUrls: false },
+    { rel: "quantumultx/netease-ios-all-channels.conf", src: "other-clients/quantumultx/netease-ios-all-channels.conf", contentType: "text/plain; charset=utf-8", rewriteUrls: true },
+    { rel: "loon/netease-ios-all-channels.js", src: "other-clients/loon/netease-ios-all-channels.js", contentType: "application/javascript; charset=utf-8", rewriteUrls: false },
+    { rel: "loon/netease-ios-all-channels.plugin", src: "other-clients/loon/netease-ios-all-channels.plugin", contentType: "text/plain; charset=utf-8", rewriteUrls: true },
     { rel: "proxypin/netease-ios-all-channels.js", contentType: "application/javascript; charset=utf-8", rewriteUrls: false },
     { rel: "proxypin/netease-ios-all-channels.json", contentType: "application/json; charset=utf-8", rewriteUrls: true },
 ];
@@ -51,7 +51,7 @@ function buildPayloads() {
     const purgeUrlSet = new Set();
 
     for (const art of ARTIFACTS) {
-        const absPath = path.join(REPO_ROOT, art.rel);
+        const absPath = path.join(REPO_ROOT, art.src || art.rel);
         const raw = fs.readFileSync(absPath, "utf8");
         let content = raw;
 

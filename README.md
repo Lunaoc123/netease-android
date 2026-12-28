@@ -18,17 +18,18 @@
 
 本仓库把四平台脚本、新增条款、参考来源、NAS 服务端源码、AI 提示词与说明文档分别放在独立文件夹中：
 
-| 文件夹 | 内容说明 |
+| 分区 / 文件夹 | 内容说明 |
 | --- | --- |
-| [`proxypin/`](proxypin/) | ProxyPin 魔改脚本（`QQ-1322`）与导入 JSON（`remoteUrl` 已指向 NAS 新域名并内联最新脚本） |
-| [`quantumultx/`](quantumultx/) | Quantumult X 魔改脚本（`QX-1322`）与重写配置 `.conf` |
-| [`shadowrocket/`](shadowrocket/) | Shadowrocket 魔改脚本（`SR-1322`）与模块 `.sgmodule` |
-| [`loon/`](loon/) | Loon 魔改脚本（`LN-1322`）与插件 `.plugin`（含抖音 `requires-body=true` 修复） |
-| [`terms/`](terms/) | **新增条款与声明**：使用条款、免责声明、隐私说明、第三方声明、GPL-3.0 开源补充说明（详见目录内 `README.md`） |
-| [`references/`](references/) | **扫码登录参考项目/链接说明**（`REFERENCE_PROJECTS.md`）与**九游多渠道切换指南**（`UC_MULTI_ACCOUNT_GUIDE.md`） |
-| [`nas-server/`](nas-server/) | 自有 NAS 远程更新中心服务端源代码（`server.js`，含 `/admin` 安全入口与 v2.1 Bug 修复）及 Compose 配置示例 |
-| [`docs/`](docs/) | 四端远程更新/订阅链接汇总（`REMOTE_UPDATE_URLS.md`）与本地测试报告（`TEST_REPORT.md`） |
-| [`ai-prompts/`](ai-prompts/) | AI 辅助开发说明与代表性提示词（`README.md`） |
+| [`proxypin/`](proxypin/) | **ProxyPin 独立专区**：魔改脚本（`QQ-1322`）与导入 JSON（`remoteUrl` 已指向 NAS 新域名并内联最新脚本） |
+| [`other-clients/`](other-clients/) | **Quantumult X / Shadowrocket / Loon 合集专区**（三端统一放在这个独立文件夹下，内部再按平台分子文件夹，互不混杂） |
+| ├─ [`other-clients/quantumultx/`](other-clients/quantumultx/) | Quantumult X 魔改脚本（`QX-1322`）与重写配置 `.conf` |
+| ├─ [`other-clients/shadowrocket/`](other-clients/shadowrocket/) | Shadowrocket 魔改脚本（`SR-1322`）与模块 `.sgmodule` |
+| └─ [`other-clients/loon/`](other-clients/loon/) | Loon 魔改脚本（`LN-1322`）与插件 `.plugin`（含抖音 `requires-body=true` 修复） |
+| [`terms/`](terms/) | **独立条款分区**：使用条款、免责声明、隐私说明、第三方声明、GPL-3.0 开源补充说明（不改变 GPL-3.0 软件许可条款） |
+| [`references/`](references/) | **参考与指南独立分区**：扫码登录参考项目/链接说明（`REFERENCE_PROJECTS.md`）与九游多渠道切换指南（`UC_MULTI_ACCOUNT_GUIDE.md`） |
+| [`nas-server/`](nas-server/) | **NAS 服务端独立分区**：自有 NAS 远程更新中心服务端源代码（`server.js`，含 `/admin` 安全入口与 v2.1 Bug 修复）及 Compose 配置示例 |
+| [`docs/`](docs/) | **文档独立分区**：四端远程更新/订阅链接汇总（`REMOTE_UPDATE_URLS.md`）与本地测试报告（`TEST_REPORT.md`） |
+| [`ai-prompts/`](ai-prompts/) | **AI 提示词独立分区**：AI 辅助开发说明与代表性提示词（`README.md`） |
 
 ## 扫码登录参考来源与九游多渠道切换（速览）
 
@@ -60,11 +61,14 @@
   - 文件大小：664,409 字节；SHA-256：`8abde0b3cd4860030f094ff1d3076707d19c4599ba3e1145daa174bd4aa85816`
 - ProxyPin 导入配置 JSON：[`proxypin/netease-ios-all-channels.json`](proxypin/netease-ios-all-channels.json)
   - 仓库内该 JSON 的 `remoteUrl` 已指向香港服务器 NAS 远程更新地址 `https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`（由香港服务器分发）；内联 `script` 也已同步为最新 `QQ-1322` 源码，即使离线或 GitHub 源拉取较慢也可直接导入。
-- Quantumult X 魔改源码与配置（`QX-1322`）：[`quantumultx/netease-ios-all-channels.js`](quantumultx/netease-ios-all-channels.js) / [`netease-ios-all-channels.conf`](quantumultx/netease-ios-all-channels.conf)
+- Quantumult X 魔改源码与配置（`QX-1322`）：[`other-clients/quantumultx/netease-ios-all-channels.js`](other-clients/quantumultx/netease-ios-all-channels.js) / [`netease-ios-all-channels.conf`](other-clients/quantumultx/netease-ios-all-channels.conf)
+  - GitHub 纯源码直链：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/quantumultx/netease-ios-all-channels.js`
   - 配置内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1322`
-- Shadowrocket 魔改源码与模块（`SR-1322`）：[`shadowrocket/netease-ios-all-channels.js`](shadowrocket/netease-ios-all-channels.js) / [`netease-ios-all-channels.sgmodule`](shadowrocket/netease-ios-all-channels.sgmodule)
+- Shadowrocket 魔改源码与模块（`SR-1322`）：[`other-clients/shadowrocket/netease-ios-all-channels.js`](other-clients/shadowrocket/netease-ios-all-channels.js) / [`netease-ios-all-channels.sgmodule`](other-clients/shadowrocket/netease-ios-all-channels.sgmodule)
+  - GitHub 纯源码直链：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/shadowrocket/netease-ios-all-channels.js`
   - 模块内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1322`
-- Loon 魔改源码与插件（`LN-1322`）：[`loon/netease-ios-all-channels.js`](loon/netease-ios-all-channels.js) / [`netease-ios-all-channels.plugin`](loon/netease-ios-all-channels.plugin)
+- Loon 魔改源码与插件（`LN-1322`）：[`other-clients/loon/netease-ios-all-channels.js`](other-clients/loon/netease-ios-all-channels.js) / [`netease-ios-all-channels.plugin`](other-clients/loon/netease-ios-all-channels.plugin)
+  - GitHub 纯源码直链：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/loon/netease-ios-all-channels.js`
   - 插件内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1322`
   - 本次修复了 Loon 插件对 `/netease-panel/api/douyin/` 请求未开启 `requires-body=true` 导致手机号参数丢失、抖音短信发送与登录失败的问题。
 - 修改声明与版权说明：[`NOTICE`](NOTICE)
@@ -102,6 +106,7 @@
 
 ## AI 提示与稳定性声明
 
+- **脚本内 AI 字样核查说明**：四端脚本源码及配置中均无第三方 AI 品牌名称字样；仅面板底部保留「部分功能由 AI 生成存在版本不稳定因素」提示（按要求完整保留，不删除）。
 - **部分功能由 AI 生成存在版本不稳定因素**：本修改版包含由 AI 辅助生成或重构的代码，虽然已通过本地模拟器回归、端到端测试与真网滑块代理验证，但渠道方风控和接口随时可能变化，实际稳定性以你的真机环境为准。
 - 详细 AI 提示词示例、使用注意与安全规范请查看 **[`ai-prompts/README.md`](ai-prompts/README.md)**。
 

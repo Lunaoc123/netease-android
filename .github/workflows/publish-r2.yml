@@ -24,9 +24,9 @@ jobs:
       - name: Verify JS syntax and dry-run mirror build
         run: |
           node --check .github/workflows/publish-r2.mjs
-          node --check shadowrocket/netease-ios-all-channels.js
-          node --check quantumultx/netease-ios-all-channels.js
-          node --check loon/netease-ios-all-channels.js
+          node --check other-clients/shadowrocket/netease-ios-all-channels.js
+          node --check other-clients/quantumultx/netease-ios-all-channels.js
+          node --check other-clients/loon/netease-ios-all-channels.js
           node --check proxypin/netease-ios-all-channels.js
           node .github/workflows/publish-r2.mjs --dry-run
 

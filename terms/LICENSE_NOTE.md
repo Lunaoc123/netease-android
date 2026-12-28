@@ -1,7 +1,7 @@
 # 开源协议（GPL-3.0）补充说明
 
 1. **许可证全文不变**：本仓库根目录 `LICENSE` 文件为未修改的 GNU General Public License v3.0 全文（`GPL-3.0-only`），与原作者 Naptila 原项目保持一致。
-2. **衍生作品同协议开源**：依据 GPL-3.0 第 5 条（c），本仓库中基于原项目修改的脚本（`proxypin/`、`quantumultx/`、`shadowrocket/`、`loon/`）作为整体继续以 GPL-3.0-only 对外授权。
+2. **衍生作品同协议开源**：依据 GPL-3.0 第 5 条（c），本仓库中基于原项目修改的脚本（`proxypin/` 与 `other-clients/` 下的 `quantumultx/`、`shadowrocket/`、`loon/`）作为整体继续以 GPL-3.0-only 对外授权。
 3. **修改声明**：依据 GPL-3.0 第 5 条（a），修改声明与修改说明记录在根目录 `NOTICE` 及各脚本文件头部/版本标识中（当前脚本版本标识：`QQ-1322`、`QX-1322`、`SR-1322`、`LN-1322`）。
 4. **源代码获取（GPL 对应源代码义务）**：
    - 本仓库全部源代码与构建/服务端辅助代码公开于：`https://github.com/Lunaoc123/netease-android`
