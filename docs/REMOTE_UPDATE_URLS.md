@@ -12,22 +12,22 @@
 
 ## 各平台链接明细
 
-### 1. ProxyPin（当前脚本 `QQ-1330`）
+### 1. ProxyPin（当前脚本 `QQ-1331`）
 - 导入配置（订阅 JSON）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json`
 - 远程更新网址（`remoteUrl`）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`
 - 纯脚本下载（等价路径）：`https://luna.2609026.xyz/script.js`
 
-### 2. Quantumult X（当前脚本 `QX-1330`）
+### 2. Quantumult X（当前脚本 `QX-1331`）
 - 重写订阅（`.conf`）：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1330`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1331`
 
-### 3. Shadowrocket（当前脚本 `SR-1330`）
+### 3. Shadowrocket（当前脚本 `SR-1331`）
 - 模块订阅（`.sgmodule`）：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1330`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1331`
 
-### 4. Loon（当前脚本 `LN-1330`）
+### 4. Loon（当前脚本 `LN-1331`）
 - 插件订阅（`.plugin`）：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1330`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1331`
 - Loon 插件已包含抖音接口 `/netease-panel/api/(?:uc|douyin)/` 的 `requires-body=true` 规则，确保抖音短信登录参数正确传递。
 
 ## 仓库内直连脚本（GitHub Raw 备用）
@@ -36,3 +36,14 @@
 - Quantumult X：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/quantumultx/netease-ios-all-channels.js
 - Shadowrocket：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/shadowrocket/netease-ios-all-channels.js
 - Loon：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/loon/netease-ios-all-channels.js
+
+## 重要更新时「重新获取配置文件」直达链接
+
+当面板顶部出现「重要更新：需重新获取并导入配置文件」常驻横幅时，点击横幅中的「重新获取配置文件」按钮即可跳转到当前平台的配置文件链接（与以下一致）：
+
+- ProxyPin `.json`：https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json
+- Quantumult X `.conf`：https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf
+- Shadowrocket `.sgmodule`：https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule
+- Loon `.plugin`：https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin
+
+远端版本与通知清单（GitHub Raw，面板自动读取，无需手动访问）：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json

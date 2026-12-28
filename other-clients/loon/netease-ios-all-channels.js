@@ -1760,7 +1760,7 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
 
     function loadState() {
         const def = {
-            panelGame: DEFAULT_GAME_ID,
+            dismissedUpdateVersion: "", confirmedConfigVersion: 0, updateCheckCache: null, panelGame: DEFAULT_GAME_ID,
             redirectGame: DEFAULT_GAME_ID,
             qrRemember: false,
             deviceSpoof: "off",
@@ -1808,7 +1808,7 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
                 };
             }
             return {
-                panelGame: resolveGameId(parsed.panelGame),
+                dismissedUpdateVersion: typeof parsed.dismissedUpdateVersion === "string" ? parsed.dismissedUpdateVersion : "", confirmedConfigVersion: Number(parsed.confirmedConfigVersion) || 0, updateCheckCache: (parsed.updateCheckCache && typeof parsed.updateCheckCache === "object") ? parsed.updateCheckCache : null, panelGame: resolveGameId(parsed.panelGame),
                 redirectGame: resolveGameId(parsed.redirectGame),
                 qrRemember: Boolean(parsed.qrRemember),
                 deviceSpoof: normalizeDeviceSpoofMode(parsed.deviceSpoof),
@@ -3914,6 +3914,555 @@ async function pollVivoQr(state, gameId) {
     }
 
     return { status: "scanned", msg: "正在处理扫码登录…" };
+}
+
+
+const OUR_PLATFORM_ID = "loon";
+const SCRIPT_TAG = "LN-1331";
+const SCRIPT_PREFIX = "LN";
+const RELEASE_CONFIG_REQUIRED = false;
+const SCRIPT_DOWNLOAD_URL = "https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js";
+const CONFIG_DOWNLOAD_URL = "https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin";
+const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
+const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
+const SCRIPT_CHANGELOG = [
+    {
+        version: "1331",
+        date: "2026-12-28",
+        configRequired: false,
+        items: [
+            "补回原版型号的账号验活小圆钮：点一下即可刷新并在线检测当前渠道凭据是否有效，失效自动标红",
+            "验活覆盖 4399、哔哩哔哩、华为、荣耀、vivo、OPPO、应用宝(微信/QQ)、九游、快手、233乐园、抖音全部现有渠道，且不会切换你当前选择的登录模式",
+            "新增面板「更新日志」：在页面底部点「更新日志」可随时查看每个版本改了什么",
+            "新增「重要更新通知」：当以后某次更新更换了拦截规则或模块配置、仅靠同步脚本无法生效时，旧面板会自动弹出提醒并提供「重新获取配置文件」直达按钮",
+            "更新检查优先读取 GitHub 更新清单，网络不通时自动改用 NAS 线上脚本核对版本，兼容国内移动网络"
+        ]
+    },
+    {
+        version: "1330",
+        date: "2026-12-28",
+        configRequired: false,
+        items: [
+            "合入作者新版 OPPO 官方出码与四步换票协议，确认后自动换取渠道服票据",
+            "合入作者新版 vivo 加密扫码参数，保留换票重试与失败绝不切官服保护",
+            "保留账号登录（网页）与扫码登录双入口"
+        ]
+    },
+    {
+        version: "1329",
+        date: "2026-12-28",
+        configRequired: false,
+        items: [
+            "四端 vivo 扫码闭环与 Cookie 连续性修复，避免误登官服"
+        ]
+    }
+];
+
+function updParseVerNum(v) {
+    const m = String(v == null ? "" : v).match(/(\d{3,6})/);
+    return m ? parseInt(m[1], 10) || 0 : 0;
+}
+
+function isAllowedUpdateUrl(u) {
+    const s = String(u || "");
+    return s.indexOf("https://luna.2609026.xyz/") === 0 || s.indexOf("https://raw.githubusercontent.com/Lunaoc123/") === 0;
+}
+
+function extractEmbeddedJsonArray(srcText, constName) {
+    if (typeof srcText !== "string" || !srcText) return null;
+    const key = String(constName || "SCRIPT_CHANGELOG");
+    const idx = srcText.indexOf(key);
+    if (idx < 0) return null;
+    const eq = srcText.indexOf("=", idx + key.length);
+    if (eq < 0) return null;
+    const start = srcText.indexOf("[", eq + 1);
+    if (start < 0) return null;
+    let depth = 0, inStr = false, quote = "", esc = false;
+    for (let i = start; i < srcText.length && i < start + 200000; i++) {
+        const ch = srcText[i];
+        if (inStr) {
+            if (esc) { esc = false; continue; }
+            if (ch === "\\") { esc = true; continue; }
+            if (ch === quote) inStr = false;
+            continue;
+        }
+        if (ch === '"' || ch === "'") { inStr = true; quote = ch; continue; }
+        if (ch === "[") depth++;
+        else if (ch === "]") {
+            depth--;
+            if (depth === 0) {
+                try { return JSON.parse(srcText.slice(start, i + 1)); } catch (_) { return null; }
+            }
+        }
+    }
+    return null;
+}
+
+function normalizeChangelogList(list) {
+    if (!Array.isArray(list)) return [];
+    const out = [];
+    for (let i = 0; i < list.length && out.length < 25; i++) {
+        const it = list[i];
+        if (!isPlainObject(it)) continue;
+        const verNum = updParseVerNum(it.version);
+        if (!verNum) continue;
+        const rawItems = Array.isArray(it.items) ? it.items : [];
+        const items = [];
+        for (let j = 0; j < rawItems.length && items.length < 15; j++) {
+            const s = String(rawItems[j] == null ? "" : rawItems[j]).trim();
+            if (s) items.push(s.slice(0, 300));
+        }
+        if (!items.length) continue;
+        out.push({
+            version: verNum,
+            date: String(it.date || "").slice(0, 20),
+            configRequired: Boolean(it.configRequired),
+            items,
+        });
+    }
+    out.sort((a, b) => b.version - a.version);
+    return out;
+}
+
+function mergeChangelogLists(remoteList, localList) {
+    const seen = new Set();
+    const merged = [];
+    const all = (Array.isArray(remoteList) ? remoteList : []).concat(Array.isArray(localList) ? localList : []);
+    all.sort((a, b) => Number(b.version || 0) - Number(a.version || 0));
+    for (const it of all) {
+        const vn = Number(it && it.version) || 0;
+        if (!vn || seen.has(vn)) continue;
+        seen.add(vn);
+        merged.push(it);
+        if (merged.length >= 25) break;
+    }
+    return merged;
+}
+
+function normalizeRemoteManifest(raw) {
+    if (!isPlainObject(raw) || !raw.version) return null;
+    const versions = {};
+    if (isPlainObject(raw.versions)) {
+        for (const k of ["proxypin", "quantumultx", "shadowrocket", "loon"]) {
+            if (raw.versions[k]) versions[k] = String(raw.versions[k]).slice(0, 30);
+        }
+    }
+    const urls = { config: "", script: "" };
+    if (isPlainObject(raw.urls) && isPlainObject(raw.urls[OUR_PLATFORM_ID])) {
+        const u = raw.urls[OUR_PLATFORM_ID];
+        if (isAllowedUpdateUrl(u.config)) urls.config = String(u.config);
+        if (isAllowedUpdateUrl(u.script)) urls.script = String(u.script);
+    }
+    return {
+        version: String(raw.version).slice(0, 20),
+        notifyVersion: String(raw.notifyVersion || raw.version).slice(0, 20),
+        configRequired: Boolean(raw.configRequired),
+        configVersion: String(raw.configVersion || raw.notifyVersion || raw.version).slice(0, 20),
+        summary: String(raw.summary || "").slice(0, 300),
+        updatedAt: String(raw.updatedAt || "").slice(0, 20),
+        versions,
+        urls,
+        changelog: normalizeChangelogList(raw.changelog),
+    };
+}
+
+async function tryFetchManifestUrl(url, headers, timeoutMs) {
+    const sep = url.indexOf("?") >= 0 ? "&" : "?";
+    const full = url + sep + "_t=" + Date.now();
+    const resp = await fetchWithHardTimeout(full, "GET", headers || {}, "", timeoutMs || 4500);
+    if (!resp || Number(resp.statusCode) < 200 || Number(resp.statusCode) >= 300) throw new Error("http_" + (resp && resp.statusCode));
+    const txt = String(resp.body || "");
+    if (txt.length > 300000) throw new Error("too_large");
+    return normalizeRemoteManifest(JSON.parse(txt));
+}
+
+async function fetchNasScriptManifest(timeoutMs) {
+    const url = SCRIPT_DOWNLOAD_URL;
+    const full = url + (url.indexOf("?") >= 0 ? "&" : "?") + "_t=" + Date.now();
+    const resp = await fetchWithHardTimeout(full, "GET", { "Cache-Control": "no-cache", "User-Agent": "Mozilla/5.0 (iPhone) netease-panel-check" }, "", timeoutMs || 6000);
+    if (!resp || Number(resp.statusCode) < 200 || Number(resp.statusCode) >= 300) throw new Error("nas_http");
+    const body = String(resp.body || "");
+    if (body.length < 100000 || body.indexOf("SCRIPT_CHANGELOG") < 0) throw new Error("nas_bad_body");
+    const verRe = new RegExp("脚本版本\\s+" + SCRIPT_PREFIX + "-(\\d+)");
+    const m = verRe.exec(body);
+    if (!m) throw new Error("nas_no_ver");
+    const verNum = parseInt(m[1], 10) || 0;
+    const rcMatch = /const RELEASE_CONFIG_REQUIRED\s*=\s*(true|false)\s*;/.exec(body);
+    const cfgReq = rcMatch ? rcMatch[1] === "true" : false;
+    const logs = normalizeChangelogList(extractEmbeddedJsonArray(body, "SCRIPT_CHANGELOG") || []);
+    const versions = {};
+    versions[OUR_PLATFORM_ID] = SCRIPT_PREFIX + "-" + verNum;
+    return {
+        version: String(verNum),
+        notifyVersion: String(verNum),
+        configRequired: cfgReq,
+        configVersion: String(verNum),
+        summary: "已从 NAS 线上脚本核对到最新版本信息",
+        updatedAt: "",
+        versions,
+        urls: { config: CONFIG_DOWNLOAD_URL, script: SCRIPT_DOWNLOAD_URL },
+        changelog: logs,
+        fromNasScript: true,
+    };
+}
+
+function fetchFirstValidManifest() {
+    const candidates = [
+        tryFetchManifestUrl(REMOTE_MANIFEST_RAW_URL, { "Accept": "application/json", "Cache-Control": "no-cache" }, 4500),
+        tryFetchManifestUrl(REMOTE_MANIFEST_API_URL, { "Accept": "application/vnd.github.raw+json", "User-Agent": "netease-panel-update-check", "Cache-Control": "no-cache" }, 4500),
+        fetchNasScriptManifest(6000),
+    ];
+    return new Promise((resolve) => {
+        let pending = candidates.length;
+        let done = false;
+        for (const p of candidates) {
+            Promise.resolve(p).then((val) => {
+                if (!done && val && val.version) { done = true; resolve(val); }
+            }).catch(() => {}).finally(() => {
+                pending--;
+                if (!done && pending === 0) { done = true; resolve(null); }
+            });
+        }
+    });
+}
+
+function computeUpdateNotice(manifest, state) {
+    const curNum = updParseVerNum(SCRIPT_TAG);
+    const myPlatTag = manifest && manifest.versions && manifest.versions[OUR_PLATFORM_ID]
+        ? String(manifest.versions[OUR_PLATFORM_ID])
+        : String((manifest && manifest.version) || "");
+    const remoteNum = manifest ? (updParseVerNum(myPlatTag) || updParseVerNum(manifest.version)) : 0;
+    const notifyNum = manifest ? (updParseVerNum(manifest.notifyVersion) || remoteNum) : 0;
+    const cfgVer = manifest && manifest.configRequired ? (updParseVerNum(manifest.configVersion || manifest.notifyVersion || manifest.version) || remoteNum) : 0;
+    const dismissedNum = updParseVerNum(state && state.dismissedUpdateVersion);
+    const confirmedCfgVer = Number(state && state.confirmedConfigVersion) || 0;
+
+    const hasNewVersion = Boolean(manifest && remoteNum > curNum);
+    const cfgOutdated = Boolean(manifest && manifest.configRequired && cfgVer > 0 && confirmedCfgVer < cfgVer);
+    const needReimport = cfgOutdated && dismissedNum < cfgVer;
+    const needReimportBanner = cfgOutdated;
+    const showAutoPopup = cfgOutdated && dismissedNum < cfgVer;
+
+    let configUrl = CONFIG_DOWNLOAD_URL;
+    let scriptUrl = SCRIPT_DOWNLOAD_URL;
+    if (manifest && manifest.urls) {
+        if (isAllowedUpdateUrl(manifest.urls.config)) configUrl = manifest.urls.config;
+        if (isAllowedUpdateUrl(manifest.urls.script)) scriptUrl = manifest.urls.script;
+    }
+    if (remoteNum > 0) {
+        configUrl += (configUrl.indexOf("?") >= 0 ? "&" : "?") + "v=" + encodeURIComponent(SCRIPT_PREFIX + "-" + remoteNum);
+    }
+
+    const localLogs = normalizeChangelogList(SCRIPT_CHANGELOG);
+    const remoteLogs = manifest ? manifest.changelog : [];
+    const changelog = mergeChangelogLists(remoteLogs, localLogs);
+
+    return {
+        currentTag: SCRIPT_TAG,
+        currentNum: curNum,
+        platformId: OUR_PLATFORM_ID,
+        remoteTag: remoteNum ? SCRIPT_PREFIX + "-" + remoteNum : "",
+        remoteNum,
+        notifyNum,
+        cfgVer,
+        configRequired: Boolean(manifest && manifest.configRequired),
+        needReimport: Boolean(needReimport),
+        needReimportBanner: Boolean(needReimportBanner),
+        showAutoPopup: Boolean(showAutoPopup),
+        hasNewVersion: Boolean(hasNewVersion),
+        summary: manifest ? String(manifest.summary || "") : "",
+        updatedAt: manifest ? String(manifest.updatedAt || "") : "",
+        configDownloadUrl: configUrl,
+        scriptDownloadUrl: scriptUrl,
+        changelog,
+        dismissedNum,
+    };
+}
+
+async function handleUpdateApi(state, sub, q) {
+    if (sub === "dismiss") {
+        let v = q && q.v;
+        if (!v && q && q.bodyJson) {
+            try { v = JSON.parse(q.bodyJson).version; } catch (_) {}
+        }
+        if (v) state.dismissedUpdateVersion = String(v).slice(0, 30);
+        saveState(state);
+        const info = computeUpdateNotice(state.updateCheckCache && state.updateCheckCache.manifest, state);
+        return Object.assign({ ok: true, remoteOk: Boolean(state.updateCheckCache && state.updateCheckCache.manifest) }, info);
+    }
+    if (sub === "confirm_cfg") {
+        const vn = updParseVerNum((q && q.v) || "") || updParseVerNum(SCRIPT_TAG);
+        state.confirmedConfigVersion = vn;
+        saveState(state);
+        const info = computeUpdateNotice(state.updateCheckCache && state.updateCheckCache.manifest, state);
+        return Object.assign({ ok: true, confirmedConfigVersion: vn, remoteOk: Boolean(state.updateCheckCache && state.updateCheckCache.manifest) }, info);
+    }
+    if (sub === "changelog") {
+        const cachedManifest = state.updateCheckCache && state.updateCheckCache.manifest;
+        return Object.assign({ ok: true, remoteOk: Boolean(cachedManifest) }, computeUpdateNotice(cachedManifest, state));
+    }
+    // sub === "check"
+    const force = Boolean(q && (q.force === "1" || q.force === 1));
+    const cache = isPlainObject(state.updateCheckCache) ? state.updateCheckCache : null;
+    let manifest = cache && isPlainObject(cache.manifest) ? cache.manifest : null;
+    let fromCache = false;
+    if (!force && manifest && Date.now() - Number(cache.at || 0) < 10 * 60 * 1000) {
+        fromCache = true;
+    } else {
+        const fetched = await fetchFirstValidManifest();
+        if (fetched) {
+            manifest = fetched;
+            state.updateCheckCache = { at: Date.now(), manifest: fetched };
+            saveState(state);
+        } else {
+            // Keep old cache as fallback display if present, and back off briefly to avoid hammering.
+            if (cache && isPlainObject(cache.manifest)) state.updateCheckCache = { at: Date.now() - 8 * 60 * 1000, manifest: cache.manifest };
+        }
+    }
+    const info = computeUpdateNotice(manifest, state);
+    return Object.assign({ ok: true, remoteOk: Boolean(manifest), fromCache, checkedAt: Date.now() }, info);
+}
+
+function isNetworkErrMessage(msg) {
+    return /timeout|timed out|fetch_timeout|network|socket|ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|abort|SSL|TLS|dns|连接超时/i.test(String(msg || ""));
+}
+
+function runWithVerifyTimeout(fn, ms) {
+    const tMs = ms || 9500;
+    let timer = null;
+    const reqP = Promise.resolve().then(fn);
+    const toP = new Promise((_, rej) => {
+        timer = setTimeout(() => rej(new Error("__verify_timeout__")), tMs);
+    });
+    return Promise.race([reqP, toP]).then(
+        (v) => { if (timer) clearTimeout(timer); return v; },
+        (e) => { if (timer) clearTimeout(timer); throw e; }
+    );
+}
+
+async function verifyMyAppQqOnline(state, gs, gid, cred, accountId) {
+    const cfg = getChannelCfg(gid, "myapp_qq");
+    const openid = String(cred.openid || "").trim();
+    const qqAppId = String((cfg && cfg.offer_id) || "").trim();
+    if (!cfg || !openid || !cred.atk || !qqAppId) {
+        return { ok: true, status: "expired", channel: "myapp_qq", accountId, message: "QQ 登录凭据不完整，请重新登录" };
+    }
+    const queryOnce = async (atk) => {
+        try {
+            const resp = await fetchWithHardTimeout(
+                "https://graph.qq.com/user/get_user_info?" + encodeForm({
+                    access_token: atk,
+                    oauth_consumer_key: qqAppId,
+                    openid,
+                }),
+                "GET", {}, "", 8000
+            );
+            let json = null;
+            try { json = JSON.parse(resp.body || "{}"); } catch (_) { json = null; }
+            if (resp && Number(resp.statusCode) >= 200 && Number(resp.statusCode) < 300 && json && Number(json.ret) === 0) {
+                return { ok: true, json };
+            }
+            return { ok: false, json, statusCode: resp ? Number(resp.statusCode) : 0 };
+        } catch (e) {
+            return { ok: false, networkError: true, err: e };
+        }
+    };
+    let r1 = await queryOnce(cred.atk);
+    if (!r1.ok && !r1.networkError && cred.rtk && typeof refreshMyAppQqCred === "function") {
+        try {
+            const nr = await runWithVerifyTimeout(() => refreshMyAppQqCred(cfg, cred, state), 9000);
+            if (nr && nr.atk) {
+                r1 = await queryOnce(nr.atk);
+            }
+        } catch (_) {}
+    }
+    if (r1.ok) {
+        const c2 = Object.assign({}, getChannelCred(gs, "myapp_qq") || cred);
+        c2.nick = String(r1.json.nickname || "").trim() || String(c2.nick || "").trim() || openid;
+        c2.updatedAt = Date.now();
+        saveChannelCred(gs, "myapp_qq", c2);
+        saveState(state);
+        return { ok: true, status: "valid", channel: "myapp_qq", accountId: accountId || bucketActiveIdSafe(gs, "myapp_qq"), nick: c2.nick, message: "凭证有效" };
+    }
+    if (r1.networkError) {
+        return { ok: true, status: "network_error", channel: "myapp_qq", accountId, message: "网络连接异常或超时，请检查网络后重试" };
+    }
+    return { ok: true, status: "expired", channel: "myapp_qq", accountId, message: "QQ 授权已过期或失效，请重新登录" };
+}
+
+function bucketActiveIdSafe(gs, ch) {
+    try { return getChannelBucket(gs, ch).activeId || ""; } catch (_) { return ""; }
+}
+
+async function verifyMyAppWxOnline(state, gs, gid, cred, accountId) {
+    const c = String(cred.openid || "").trim();
+    const atk = String(cred.atk || "").trim();
+    if (!c || !atk) return { ok: true, status: "expired", channel: "myapp", accountId, message: "微信登录凭据不完整，请重新登录" };
+    try {
+        const resp = await fetchWithHardTimeout(
+            "https://api.weixin.qq.com/sns/userinfo?" + encodeForm({ access_token: atk, openid: c }),
+            "GET", {}, "", 8000
+        );
+        let json = null;
+        try { json = JSON.parse(resp.body || "{}"); } catch (_) { json = null; }
+        if (resp && Number(resp.statusCode) >= 200 && Number(resp.statusCode) < 300 && json && json.openid && (!json.errcode || Number(json.errcode) === 0)) {
+            const c2 = Object.assign({}, getChannelCred(gs, "myapp") || cred);
+            if (json.nickname) c2.nick = String(json.nickname);
+            c2.updatedAt = Date.now();
+            saveChannelCred(gs, "myapp", c2);
+            saveState(state);
+            return { ok: true, status: "valid", channel: "myapp", accountId, nick: c2.nick || "", message: "凭证有效" };
+        }
+        if (json && json.errcode) {
+            return { ok: true, status: "expired", channel: "myapp", accountId, message: "微信授权已过期（errcode=" + json.errcode + "），请重新登录" };
+        }
+        return { ok: true, status: "network_error", channel: "myapp", accountId, message: "检测服务响应异常（HTTP " + (resp ? resp.statusCode : 0) + "），请稍后重试" };
+    } catch (e) {
+        return { ok: true, status: "network_error", channel: "myapp", accountId, message: "网络连接异常或超时，请稍后重试" };
+    }
+}
+
+async function verifyBiliOnline(state, gs, gid, cred, accountId) {
+    const cfg = getChannelCfg(gid, "bilibili_sdk");
+    if (!cfg || !cred || !cred.accessKey) {
+        return makeVerifyResult("expired", "bilibili_sdk", accountId, "B站登录凭据不完整，请重新登录");
+    }
+    const params = {
+        access_key: String(cred.accessKey),
+        game_id: cfg.bili_game_id,
+        is_gov_ver: "1",
+        timestamp: String(Math.floor(Date.now() / 1000)),
+    };
+    params.sign = biliSign(params, cfg.app_key);
+    let resp;
+    try {
+        resp = await fetchWithHardTimeout(CHANNEL_COMMON.bilibili.autoLoginUrl, "POST", {
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": "Mozilla/5.0 PCGameSDK",
+        }, encodeForm(params), 8000);
+    } catch (_) {
+        return makeVerifyResult("network_error", "bilibili_sdk", accountId, "哔哩哔哩接口网络异常或超时，请稍后重试");
+    }
+    if (Number(resp && resp.statusCode) >= 500) {
+        return makeVerifyResult("network_error", "bilibili_sdk", accountId, "哔哩哔哩服务繁忙（HTTP " + resp.statusCode + "），请稍后重试");
+    }
+    let raw = null;
+    try { raw = JSON.parse(String((resp && resp.body) || "")); } catch (_) { raw = null; }
+    if (!raw || typeof raw !== "object") {
+        return makeVerifyResult("network_error", "bilibili_sdk", accountId, "哔哩哔哩接口响应异常，请稍后重试");
+    }
+    const dataObj = raw.data && typeof raw.data === "object" ? raw.data : raw;
+    const rawCode = raw.code !== undefined ? raw.code : (dataObj.code !== undefined ? dataObj.code : -1);
+    const code = Number(rawCode);
+    if (code === 0 && (raw.uid || dataObj.uid || raw.mid || dataObj.mid || raw.access_key || dataObj.access_key || Object.keys(dataObj).length > 0)) {
+        const c2 = Object.assign({}, getChannelCred(gs, "bilibili_sdk") || cred);
+        const ak2 = dataObj.access_key || dataObj.accessKey || raw.access_key;
+        const uid2 = dataObj.uid || dataObj.mid || raw.uid || raw.mid;
+        const nk2 = dataObj.uname || dataObj.nickname || raw.uname;
+        if (ak2) c2.accessKey = String(ak2);
+        if (uid2) c2.uid = String(uid2);
+        if (!c2.uid && c2.openId) c2.uid = String(c2.openId);
+        if (nk2) c2.nick = String(nk2);
+        c2.updatedAt = Date.now();
+        saveChannelCred(gs, "bilibili_sdk", c2);
+        saveState(state);
+        return makeVerifyResult("valid", "bilibili_sdk", accountId, "凭证有效，已通过在线检测", c2.nick || "");
+    }
+    return makeVerifyResult("expired", "bilibili_sdk", accountId, "B站登录凭证已过期或失效，请重新登录");
+}
+
+function makeVerifyResult(status, channel, accountId, message, nick, extra) {
+    const base = { ok: true, status, channel, accountId: String(accountId || ""), nick: String(nick || ""), message: String(message || "") };
+    return extra ? Object.assign(base, extra) : base;
+}
+
+async function verifyChannelSession(state, gameId, channelId, aidHint) {
+    const gid = resolveGameId(gameId);
+    const ch = String(channelId || "").trim();
+    const cfg = getChannelCfg(gid, ch);
+    if (!cfg) return { ok: false, error: "当前游戏未配置该渠道", channel: ch };
+    const gs = getGameState(state, gid);
+    const bucket = getChannelBucket(gs, ch);
+    const cred = getChannelCred(gs, ch);
+    if (!cred) return { ok: false, error: "该渠道尚未登录", channel: ch };
+    const aidOut = String(bucket.activeId || aidHint || "");
+
+    if (ch === "douyin") {
+        if (cred.session && (cred.uid || cred.userId)) {
+            return makeVerifyResult("local_ok", ch, aidOut, "本地登录凭据已保存（抖音票据在游戏登录时实时验证）", cred.nick);
+        }
+        return makeVerifyResult("expired", ch, aidOut, "本地登录凭据不完整，请重新登录抖音渠道");
+    }
+
+    const runnerMap = {
+        "myapp_qq": () => verifyMyAppQqOnline(state, gs, gid, cred, aidOut),
+        "myapp": () => verifyMyAppWxOnline(state, gs, gid, cred, aidOut),
+        "4399com": () => prepare4399Session(state, gid),
+        "bilibili_sdk": () => verifyBiliOnline(state, gs, gid, cred, aidOut),
+        "huawei": () => prepareHuaweiSession(state, gid, true),
+        "honor_sdk": () => prepareHonorSession(state, gid),
+        "nearme_vivo": () => prepareVivoSession(state, gid),
+        "oppo": () => prepareOppoSession(state, gid),
+        "uc_platform": () => prepareUcSession(state, gid, true),
+        "kuaishou_new": () => prepareKuaishouSession(state, gid, true),
+        "m233": () => prepareM233Session(state, gid, { silent: true }),
+    };
+    const runner = runnerMap[ch];
+    if (!runner) {
+        return makeVerifyResult("local_ok", ch, aidOut, "该渠道暂不支持在线预检，请在游戏中实测", cred.nick);
+    }
+
+    let session = null;
+    try {
+        session = await runWithVerifyTimeout(runner, 9500);
+    } catch (e) {
+        const em = String((e && e.message) || e || "");
+        if (em.indexOf("__verify_timeout__") >= 0 || isNetworkErrMessage(em)) {
+            return makeVerifyResult("network_error", ch, aidOut, "检测超时或网络异常，请检查网络后重试", cred.nick);
+        }
+        return makeVerifyResult("network_error", ch, aidOut, "检测请求异常，请稍后重试", cred.nick);
+    }
+
+    if (ch === "myapp_qq" || ch === "myapp" || ch === "bilibili_sdk") {
+        if (session && session.status) {
+            if (!session.accountId) session.accountId = aidOut;
+            return session;
+        }
+        return makeVerifyResult("network_error", ch, aidOut, "检测未返回有效结果，请稍后重试", cred.nick);
+    }
+    const diag = String((session && session.diag) || "");
+    const latest = getChannelCred(gs, ch) || cred;
+    const nick = String((latest && latest.nick) || cred.nick || "");
+    const liveMap = {
+        "oppo": (d, s) => Boolean(s),
+        "4399com": (d) => d === "rt_ok" || d === "state_ok",
+        "bilibili_sdk": (d) => d === "auto_ok",
+        "huawei": (d) => d === "hw_openid_ok" || d === "hw_sign_ok",
+        "honor_sdk": (d) => d === "cfg_ok" || d === "st_ok",
+        "nearme_vivo": (d) => d === "use_ok",
+        "uc_platform": (d) => d === "rt_ok",
+        "kuaishou_new": (d) => d === "kuaishou_refreshed",
+        "m233": (d) => d === "m233_direct_refresh_ok",
+    };
+    const checker = liveMap[ch];
+    const liveOk = Boolean(session) && Boolean(checker) && checker(diag, session);
+    if (liveOk) {
+        return makeVerifyResult("valid", ch, aidOut, "凭证有效，已通过在线检测", nick, { diag });
+    }
+    if (ch === "bilibili_sdk" && diag === "auto_err") {
+        return makeVerifyResult("network_error", ch, aidOut, "哔哩哔哩接口网络异常，请稍后重试", nick, { diag });
+    }
+    if (ch === "uc_platform" && session && diag === "cached") {
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (latest && Number(latest.sidExpireTime || 0) > nowSec + 60) {
+            return makeVerifyResult("local_ok", ch, aidOut, "本地会话有效期未到期（无需刷新）", nick, { diag });
+        }
+        return makeVerifyResult("expired", ch, aidOut, "会话已到期且在线续期未成功，请重新登录", nick, { diag });
+    }
+    if (ch === "kuaishou_new" && session && diag === "kuaishou_cached" && !cred.refreshToken) {
+        return makeVerifyResult("local_ok", ch, aidOut, "本地凭据已保存（无自动刷新凭据，请进游戏实测）", nick, { diag });
+    }
+    return makeVerifyResult("expired", ch, aidOut, "凭证已过期或在线续期失败，请重新登录", nick, { diag });
 }
 
 async function vivoHandleComplete(state, gid, body) {
@@ -8220,6 +8769,45 @@ select,input{padding:8px 10px;border-radius:8px;border:1px solid var(--border);f
 .tip{font-size:13px;color:var(--muted);margin:8px 0 12px;line-height:1.5}.status{font-size:13px;font-weight:600;margin:6px 0}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:8px 14px;border-radius:999px;font-size:12px;display:none;z-index:120;white-space:nowrap}
 body{background:linear-gradient(155deg,#eef2ff 0%,#f5f3ff 38%,#ecfeff 100%) fixed;color:#111827}.card{background:rgba(255,255,255,.66);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.72);box-shadow:0 18px 42px -24px rgba(79,70,229,.28),inset 0 1px 0 rgba(255,255,255,.8)}.tab{background:rgba(255,255,255,.66);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}.off-btn{background:rgba(248,250,255,.72);backdrop-filter:blur(8px)}.act-bar{background:rgba(79,70,229,.1)}.fb-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px 0 6px}.fb-btn{font-size:12px;font-weight:600;text-decoration:none;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.85);color:#374151;backdrop-filter:blur(10px)}.foot{font-size:11px;color:#6b7280;text-align:center;line-height:1.7;margin-top:6px;padding:0 6px}
+.dacts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.vbtn{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--border,#d0d5dd);background:var(--soft,rgba(120,120,140,.1));color:var(--muted,#667085);display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;flex-shrink:0;transition:all .18s ease;vertical-align:middle}
+.vbtn:active{transform:scale(.94)}
+.vbtn.ok{color:var(--ok,#12a150);border-color:var(--ok,#12a150);background:var(--ok-bg,rgba(18,161,80,.1))}
+.vbtn.exp{color:var(--danger,#d92d20);border-color:var(--danger,#d92d20);background:var(--danger-bg,rgba(217,45,32,.12))}
+.vbtn.spin{color:var(--accent,#2f6bff);border-color:var(--accent,#2f6bff)}
+.vbtn.spin svg{animation:verifySpin .85s linear infinite}
+@keyframes verifySpin{to{transform:rotate(360deg)}}
+.vtag{font-size:11px;font-weight:600;white-space:nowrap;color:var(--muted,#667085)}
+.vtag.ok{color:var(--ok,#12a150)}
+.vtag.exp{color:var(--danger,#d92d20)}
+.vtag.net{color:#d97706}
+.upd-bar{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.log-btn{border:1px solid var(--border,#d0d5dd);background:var(--soft,rgba(120,120,140,.1));color:var(--text,#101828);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;cursor:pointer;line-height:1.5}
+.log-btn:active{opacity:.8}
+.upd-ver-tag{font-size:11px;color:var(--muted,#667085)}
+.upd-banner{margin:10px 0;padding:12px 14px;border-radius:14px;border:1.5px solid var(--accent,#2f6bff);background:var(--accent-bg,rgba(47,107,255,.08));color:var(--text,#101828);text-align:left;font-size:13px;line-height:1.5}
+.upd-banner.imp{border-color:var(--danger,#d92d20);background:var(--danger-bg,rgba(217,45,32,.1))}
+.ub-title{font-weight:700;font-size:14px;margin-bottom:4px}
+.upd-banner.imp .ub-title{color:var(--danger,#d92d20)}
+.ub-desc{color:var(--text,#101828);opacity:.9;font-size:12px;word-break:break-word}
+.ub-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+.ub-btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border,#d0d5dd);background:var(--soft,#fff);color:var(--text,#101828);border-radius:9px;padding:6px 11px;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;line-height:1.3}
+.ub-btn.primary{background:var(--accent,#2f6bff);border-color:var(--accent,#2f6bff);color:#fff}
+.upd-banner.imp .ub-btn.primary{background:var(--danger,#d92d20);border-color:var(--danger,#d92d20);color:#fff}
+.cl-body{text-align:left;max-height:56vh;overflow-y:auto;margin-top:10px;-webkit-overflow-scrolling:touch}
+.cl-entry{border-bottom:1px solid var(--border,#e5e7eb);padding:10px 0}
+.cl-entry:last-child{border-bottom:none}
+.cl-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:700;font-size:14px;color:var(--text,#101828)}
+.cl-date{font-size:11px;font-weight:400;color:var(--muted,#667085)}
+.cl-badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:6px;font-weight:600}
+.cl-badge.new{background:var(--ok-bg,rgba(18,161,80,.12));color:var(--ok,#12a150)}
+.cl-badge.cfg{background:var(--danger-bg,rgba(217,45,32,.14));color:var(--danger,#d92d20)}
+.cl-list{margin:6px 0 0 18px;padding:0;font-size:12.5px;line-height:1.6;color:var(--text,#101828)}
+.cl-list li{margin-bottom:2px}
+.cl-note{font-size:12px;color:var(--muted,#667085);margin-top:8px;text-align:left;line-height:1.5}
+.imp-link-row{display:block;margin:12px 0;padding:10px 12px;border-radius:10px;background:var(--danger,#d92d20);color:#fff;font-weight:700;font-size:14px;text-align:center;text-decoration:none}
+.imp-input{width:100%;box-sizing:border-box;margin-top:6px;padding:7px 8px;border:1px solid var(--border,#d0d5dd);border-radius:8px;font-size:11px;background:var(--soft,#f5f6fa);color:var(--text,#101828)}
+
 </style></head><body>
 <div class="wrap">
   <div class="head">
@@ -8229,12 +8817,14 @@ body{background:linear-gradient(155deg,#eef2ff 0%,#f5f3ff 38%,#ecfeff 100%) fixe
       <a class="gh" href="https://github.com/Naptila/netease-android" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     </div>
   </div>
-  <div class="tabs" id="gameTabs"></div>
+  <div class="tabs" id="gameTabs"></div><div id="updateNoticeBox"></div>
   <div id="list"><div class="card" style="text-align:center;color:var(--muted);font-size:13px">加载中...</div></div>
   <div class="fb-bar"><a class="fb-btn" href="https://wejot.pro/6404nazh" target="_blank" rel="noopener noreferrer">问题反馈</a><a class="fb-btn" href="https://qm.qq.com/q/Ndo1DG5w4M" target="_blank" rel="noopener noreferrer">QQ 交流群</a><a class="fb-btn" href="https://v.douyin.com/group/503373568153" target="_blank" rel="noopener noreferrer">抖音交流群</a></div>
   <div class="card remote-update-card" id="remoteUpdateCard" style="margin-top:10px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.68);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.85);box-shadow:0 4px 18px rgba(0,0,0,.04)"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><span style="font-size:13px;font-weight:600;color:#1f2937">远程更新与订阅</span><a href="https://luna.2609026.xyz/" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#1677ff;text-decoration:none">NAS 更新中心 ↗</a></div><div style="margin-top:6px"><div style="font-size:11px;color:#5b6472;margin-bottom:3px">插件订阅地址（.plugin）</div><div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap"><input type="text" readonly="readonly" value="https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin" onclick="this.select()" style="flex:1 1 180px;min-width:0;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.8);color:#1f2937;box-sizing:border-box"><button type="button" data-url="https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin" onclick="var u=this.getAttribute('data-url');var self=this;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){self.textContent='已复制 ✓'},function(){prompt('请复制地址',u)})}else{prompt('请复制地址',u)}" style="flex:0 0 auto;padding:6px 12px;font-size:12px;border:none;border-radius:8px;background:#1677ff;color:#fff;cursor:pointer">复制</button></div></div><div style="margin-top:6px"><div style="font-size:11px;color:#5b6472;margin-bottom:3px">远程更新脚本地址（script-path）</div><div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap"><input type="text" readonly="readonly" value="https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js" onclick="this.select()" style="flex:1 1 180px;min-width:0;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.8);color:#1f2937;box-sizing:border-box"><button type="button" data-url="https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js" onclick="var u=this.getAttribute('data-url');var self=this;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){self.textContent='已复制 ✓'},function(){prompt('请复制地址',u)})}else{prompt('请复制地址',u)}" style="flex:0 0 auto;padding:6px 12px;font-size:12px;border:none;border-radius:8px;background:#1677ff;color:#fff;cursor:pointer">复制</button></div></div><div style="font-size:11px;color:#6b7280;margin-top:7px">由香港服务器 NAS 分发 · 远程更新已接入新域名 https://luna.2609026.xyz/</div><div style="margin-top:8px;padding-top:7px;border-top:1px dashed rgba(0,0,0,.08)"><div style="font-size:11px;color:#5b6472;margin-bottom:3px">GitHub 备用脚本下载直链（NAS 断线时备用）</div><div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap"><input type="text" readonly="readonly" value="https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/loon/netease-ios-all-channels.js" onclick="this.select()" style="flex:1 1 180px;min-width:0;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.8);color:#1f2937;box-sizing:border-box"><button type="button" data-url="https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/loon/netease-ios-all-channels.js" onclick="var u=this.getAttribute('data-url');var self=this;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){self.textContent='已复制 ✓'},function(){prompt('请复制地址',u)})}else{prompt('请复制地址',u)}" style="flex:0 0 auto;padding:6px 12px;font-size:12px;border:none;border-radius:8px;background:#1677ff;color:#fff;cursor:pointer">复制</button></div><div style="font-size:10px;color:#6b7280;margin-top:5px;line-height:1.5">NAS 断线时可先用上方 .js 直链下载脚本备用；订阅更新仍以上方 NAS 地址为准，NAS 恢复后切回主线路即可。 <a href="https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/loon/netease-ios-all-channels.js" target="_blank" rel="noopener noreferrer" style="color:#1677ff;text-decoration:none">打开备用直链 ↗</a></div></div></div>
-  <div class="foot">脚本版本 LN-1330（部分功能由 AI 生成存在版本不稳定因素） ｜ 切换模式或账号后，划掉游戏后台重开生效；第三方渠道服请点「渠道服秒登(扫码)」。<br>此版本为原作者修改版本 ｜ 原作者：<a href="https://github.com/Naptila/netease-android" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Naptila</a></div>
+  <div class="foot"><div class="upd-bar"><button type="button" class="log-btn" id="openChangelogBtn">更新日志</button><button type="button" class="log-btn" id="checkUpdBtn">检查更新</button><span class="upd-ver-tag" id="updCurVerTag"></span></div>脚本版本 LN-1331（部分功能由 AI 生成存在版本不稳定因素） ｜ 切换模式或账号后，划掉游戏后台重开生效；第三方渠道服请点「渠道服秒登(扫码)」。<br>此版本为原作者修改版本 ｜ 原作者：<a href="https://github.com/Naptila/netease-android" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Naptila</a></div>
 </div>
+<div class="modal" id="changelogModal"><div class="mbox" style="max-width:440px"><div class="title">更新日志</div><div id="clCurLine" style="font-size:12px;color:var(--muted);margin-top:4px"></div><div class="cl-body" id="changelogBody"></div><div class="btns" style="margin-top:14px"><button type="button" class="btn sm" id="closeChangelogBtn">关闭</button></div></div></div>
+<div class="modal" id="impUpdModal"><div class="mbox" style="max-width:440px"><div class="title" style="color:var(--danger)">重要更新通知</div><div class="cl-body" id="impUpdBody"></div><div class="btns" id="impUpdBtns" style="margin-top:14px;flex-wrap:wrap"></div></div></div>
 <div class="modal" id="qrModal"><div class="mbox">
   <div class="title" id="qrTitle">扫码登录</div>
   <div id="qrBox">加载中...</div>
@@ -8272,6 +8862,247 @@ body{background:linear-gradient(155deg,#eef2ff 0%,#f5f3ff 38%,#ecfeff 100%) fixe
 </div></div>
 <div class="toast" id="toast"></div>
 <script>
+var verifyingKey="";
+var verifyState={};
+var lastUpdInfo=null;
+var autoPopupCfgVer=0;
+var manualUpdBusy=false;
+
+function vKey(ch,aid){return (curGame||"")+":"+String(ch||"")+":"+String(aid||"");}
+
+async function verifyChannel(ch,aid,name){
+  var key=vKey(ch,aid);
+  if(verifyingKey===key)return;
+  verifyingKey=key;
+  if(lastState)renderAll(lastState);
+  var shouldRefresh=false;
+  try{
+    var r=await api("verify?ch="+encodeURIComponent(ch)+"&aid="+encodeURIComponent(aid||""));
+    if(r&&r.ok){
+      var resKey=vKey(ch,r.accountId||aid);
+      verifyState[resKey]={status:r.status||"network_error",message:r.message||"",ts:Date.now()};
+      var label=name||ch;
+      if(r.status==="valid"){
+        toast("「"+label+"」"+(r.nick?r.nick+"：":"")+(r.message||"凭证有效"));
+        shouldRefresh=true;
+      }else if(r.status==="local_ok"){
+        toast("「"+label+"」"+(r.message||"本地凭据已保存"));
+      }else if(r.status==="expired"){
+        toast("「"+label+"」"+(r.message||"凭证已过期，请重新登录"));
+      }else{
+        toast("「"+label+"」"+(r.message||"网络异常，请稍后重试"));
+      }
+    }else{
+      toast("验活失败："+String((r&&r.error)||"该渠道尚未登录"));
+    }
+  }catch(e){
+    toast("验活请求异常，请检查网络后重试");
+  }finally{
+    verifyingKey="";
+    if(lastState)renderAll(lastState);
+    if(shouldRefresh)refresh();
+  }
+}
+
+function renderChangelogHtml(items,curNum){
+  if(!Array.isArray(items)||!items.length)return '<div class="cl-note">暂无更新日志。</div>';
+  var h="";
+  for(var i=0;i<items.length;i++){
+    var it=items[i]||{};
+    var vn=Number(it.version)||0;
+    var badges="";
+    if(curNum&&vn>curNum)badges+='<span class="cl-badge new">新版本</span>';
+    if(it.configRequired)badges+='<span class="cl-badge cfg">需重新导入配置</span>';
+    h+='<div class="cl-entry"><div class="cl-head"><span>版本 '+vn+'</span>'+badges+(it.date?'<span class="cl-date">'+esc(it.date)+'</span>':'')+'</div><ul class="cl-list">';
+    var arr=Array.isArray(it.items)?it.items:[];
+    for(var j=0;j<arr.length;j++)h+='<li>'+esc(String(arr[j]))+'</li>';
+    h+='</ul></div>';
+  }
+  return h;
+}
+
+function openModalById(id){var m=document.getElementById(id);if(m)m.classList.add("open");}
+function closeModalById(id){var m=document.getElementById(id);if(m)m.classList.remove("open");}
+
+async function openChangelog(){
+  openModalById("changelogModal");
+  var bodyEl=document.getElementById("changelogBody");
+  var lineEl=document.getElementById("clCurLine");
+  if(lastUpdInfo){
+    if(lineEl)lineEl.textContent="当前版本："+lastUpdInfo.currentTag+(lastUpdInfo.remoteTag?(" · 远端最新："+lastUpdInfo.remoteTag):"");
+    if(bodyEl)bodyEl.innerHTML=renderChangelogHtml(lastUpdInfo.changelog,lastUpdInfo.currentNum);
+  }else{
+    if(lineEl)lineEl.textContent="正在读取本地更新日志...";
+  }
+  try{
+    var r=await api("update/changelog");
+    if(r&&r.ok){
+      lastUpdInfo=r;
+      if(lineEl)lineEl.textContent="当前版本："+r.currentTag+(r.remoteTag?(" · 远端最新："+r.remoteTag):"");
+      if(bodyEl)bodyEl.innerHTML=renderChangelogHtml(r.changelog,r.currentNum);
+    }
+  }catch(e){}
+  try{
+    var r2=await api("update/check");
+    if(r2&&r2.ok){
+      lastUpdInfo=r2;
+      if(document.getElementById("changelogModal")&&document.getElementById("changelogModal").classList.contains("open")){
+        if(lineEl)lineEl.textContent="当前版本："+r2.currentTag+(r2.remoteTag?(" · 远端最新："+r2.remoteTag):"")+(r2.remoteOk?"":"（离线缓存/本地日志）");
+        if(bodyEl)bodyEl.innerHTML=renderChangelogHtml(r2.changelog,r2.currentNum);
+      }
+    }
+  }catch(e){}
+}
+
+function openImpUpdModal(info){
+  info=info||lastUpdInfo;
+  if(!info)return;
+  lastUpdInfo=info;
+  var bodyEl=document.getElementById("impUpdBody");
+  var btnsEl=document.getElementById("impUpdBtns");
+  var desc=info.summary||"本次更新更换了拦截规则或三端模块配置，仅点「同步脚本」不会完全生效，必须重新获取并导入最新配置文件。";
+  var bh='<div style="font-size:13px;line-height:1.6;color:var(--text)">'+esc(desc)+'</div>'
+    +'<div style="font-size:12px;line-height:1.6;color:var(--muted);margin-top:8px">重新导入配置文件不会删除面板里已保存的登录账号。导入后点下方「我已重新导入」即可关闭提醒。</div>'
+    +'<a class="imp-link-row" href="'+esc(info.configDownloadUrl)+'" target="_blank" rel="noopener noreferrer">重新获取配置文件 ↗</a>'
+    +'<div style="font-size:12px;color:var(--muted);margin-top:10px">脚本同步直链（便于核对脚本是否最新）：</div>'
+    +'<input class="imp-input" readonly value="'+esc(info.scriptDownloadUrl)+'" onclick="this.select()"/>';
+  var recentLogs=(info.changelog||[]).slice(0,2);
+  if(recentLogs.length)bh+='<div style="margin-top:10px;font-size:12px;font-weight:700;color:var(--text)">本次更新内容：</div>'+renderChangelogHtml(recentLogs,info.currentNum);
+  if(bodyEl)bodyEl.innerHTML=bh;
+  if(btnsEl){
+    btnsEl.innerHTML='<button type="button" class="btn sm primary" data-ua="confirm_cfg">我已重新导入，不再提醒</button>'
+      +'<button type="button" class="btn sm" data-ua="dismiss_close">稍后提醒</button>';
+  }
+  openModalById("impUpdModal");
+}
+
+function renderUpdateNotice(info,manual){
+  if(!info||!info.ok)return;
+  lastUpdInfo=info;
+  var vt=document.getElementById("updCurVerTag");
+  if(vt)vt.textContent=info.currentTag||"";
+  var box=document.getElementById("updateNoticeBox");
+  if(box){
+    if(info.needReimportBanner){
+      box.innerHTML='<div class="upd-banner imp"><div class="ub-title">⚠ 重要更新：需重新获取并导入配置文件</div>'
+        +'<div class="ub-desc">'+esc(info.summary||"当前版本包含配置变更，仅同步脚本不会完全生效，请重新获取并导入配置文件。")+'</div>'
+        +'<div class="ub-btns"><a class="ub-btn primary" href="'+esc(info.configDownloadUrl)+'" target="_blank" rel="noopener noreferrer">重新获取配置文件 ↗</a>'
+        +'<button type="button" class="ub-btn" data-ua="confirm_cfg">我已重新导入</button>'
+        +'<button type="button" class="ub-btn" data-ua="open_imp">查看详情</button></div></div>';
+    }else if(info.hasNewVersion&&(manual||Number(info.dismissedNum||0)<Number(info.remoteNum||0))){
+      box.innerHTML='<div class="upd-banner"><div class="ub-title">发现新版本 '+esc(info.remoteTag||"")+'</div>'
+        +'<div class="ub-desc">当前 '+esc(info.currentTag||"")+(info.summary?(' · '+esc(info.summary)):" · 更新内容已写入更新日志，可查看详情")+'</div>'
+        +'<div class="ub-btns"><button type="button" class="ub-btn primary" data-ua="open_log">查看更新日志</button>'
+        +'<a class="ub-btn" href="'+esc(info.configDownloadUrl)+'" target="_blank" rel="noopener noreferrer">获取配置文件</a>'
+        +'<button type="button" class="ub-btn" data-ua="dismiss">忽略此版本</button></div></div>';
+    }else{
+      box.innerHTML="";
+    }
+  }
+  if(info.showAutoPopup&&Number(info.cfgVer||0)!==autoPopupCfgVer){
+    autoPopupCfgVer=Number(info.cfgVer||0);
+    openImpUpdModal(info);
+  }
+}
+
+async function manualCheckUpdate(){
+  if(manualUpdBusy)return;
+  manualUpdBusy=true;
+  var btn=document.getElementById("checkUpdBtn");
+  if(btn){btn.disabled=true;btn.textContent="检查中...";}
+  try{
+    var r=await api("update/check?force=1");
+    if(r&&r.ok){
+      if(r.remoteOk){
+        renderUpdateNotice(r,true);
+        if(r.needReimportBanner){
+          openImpUpdModal(r);
+        }else if(r.hasNewVersion){
+          toast("发现新版本 "+(r.remoteTag||"")+"，查看最新更新日志");
+          openChangelog();
+        }else{
+          toast("当前已是最新版本（"+(r.currentTag||"")+"）");
+        }
+      }else{
+        toast("暂时连不上更新服务器，已打开本地更新日志");
+        openChangelog();
+      }
+    }else{
+      toast("检查更新失败，请稍后重试");
+    }
+  }catch(e){
+    toast("检查更新网络异常，请稍后重试");
+  }finally{
+    manualUpdBusy=false;
+    if(btn){btn.disabled=false;btn.textContent="检查更新";}
+  }
+}
+
+async function handleUpdateAction(act){
+  if(!lastUpdInfo)return;
+  if(act==="open_log"){openChangelog();return;}
+  if(act==="open_imp"){openImpUpdModal(lastUpdInfo);return;}
+  if(act==="dismiss"){
+    var v=String(lastUpdInfo.remoteNum||lastUpdInfo.notifyNum||lastUpdInfo.currentNum||"");
+    try{
+      var r=await api("update/dismiss?v="+encodeURIComponent(v));
+      if(r&&r.ok){r.remoteOk=lastUpdInfo.remoteOk;renderUpdateNotice(r,false);toast("已忽略该版本更新提示");}
+    }catch(e){toast("操作失败，请稍后重试");}
+    return;
+  }
+  if(act==="dismiss_close"){
+    closeModalById("impUpdModal");
+    var v2=String(lastUpdInfo.cfgVer||lastUpdInfo.notifyNum||lastUpdInfo.remoteNum||"");
+    try{await api("update/dismiss?v="+encodeURIComponent(v2));}catch(e){}
+    try{var r2=await api("update/changelog");if(r2&&r2.ok){r2.remoteOk=lastUpdInfo.remoteOk;renderUpdateNotice(r2,false);}}catch(e){}
+    return;
+  }
+  if(act==="confirm_cfg"){
+    var cv=String(lastUpdInfo.cfgVer||lastUpdInfo.currentNum||"");
+    try{
+      var r3=await api("update/confirm_cfg?v="+encodeURIComponent(cv));
+      if(r3&&r3.ok){
+        r3.remoteOk=lastUpdInfo.remoteOk;
+        renderUpdateNotice(r3,false);
+        closeModalById("impUpdModal");
+        toast("已记录重新导入确认，本次配置提醒已关闭");
+      }
+    }catch(e){toast("操作失败，请稍后重试");}
+  }
+}
+
+async function autoCheckUpdateOnce(){
+  try{
+    var r=await api("update/check");
+    if(r&&r.ok)renderUpdateNotice(r,false);
+  }catch(e){}
+}
+
+(function bindUpdateUi(){
+  var cBtn=document.getElementById("openChangelogBtn");
+  if(cBtn)cBtn.addEventListener("click",function(){openChangelog();});
+  var ccBtn=document.getElementById("closeChangelogBtn");
+  if(ccBtn)ccBtn.addEventListener("click",function(){closeModalById("changelogModal");});
+  var clM=document.getElementById("changelogModal");
+  if(clM)clM.addEventListener("click",function(e){if(e.target===clM)closeModalById("changelogModal");});
+  var impM=document.getElementById("impUpdModal");
+  if(impM)impM.addEventListener("click",function(e){
+    if(e.target===impM)closeModalById("impUpdModal");
+    var b=e.target&&e.target.closest?e.target.closest("[data-ua]"):null;
+    if(b)handleUpdateAction(b.getAttribute("data-ua"));
+  });
+  var ckBtn=document.getElementById("checkUpdBtn");
+  if(ckBtn)ckBtn.addEventListener("click",function(){manualCheckUpdate();});
+  var nb=document.getElementById("updateNoticeBox");
+  if(nb)nb.addEventListener("click",function(e){
+    var b=e.target&&e.target.closest?e.target.closest("[data-ua]"):null;
+    if(b)handleUpdateAction(b.getAttribute("data-ua"));
+  });
+  var vt=document.getElementById("updCurVerTag");
+  if(vt)vt.textContent="";
+  setTimeout(function(){autoCheckUpdateOnce();},1500);
+})();
+
 // Minimal pure-JS QR Code (Byte mode, ECC-L, Versions 1..14, up to 458 UTF-8 bytes)
 const QR=(()=>{
 const EXP=new Uint8Array(512),LOG=new Uint8Array(256);
@@ -8445,7 +9276,14 @@ function renderAll(st){
       }else{
         addBtn='<button type="button" class="sm primary" data-act="qr" data-id="'+esc(selCh.id)+'" data-name="'+esc(selCh.name)+'">'+addLabel+'</button>';
       }
-      html+='<div class="detail"><div class="dhead"><div class="dtitle">'+esc(selCh.name)+'</div>'+addBtn+'</div>';
+      var __vAcct=accts.find(a=>a.id===selCh.activeAccountId)||accts[0],__vAid=__vAcct?__vAcct.id:"",__vKey=(curGame||"")+":"+selCh.id+":"+__vAid,__vSt=verifyState[__vKey],__vCls="vbtn",__vTag="";
+if(__vSt&&__vSt.status==="valid"){__vCls+=" ok";__vTag='<span class="vtag ok">有效</span>';}
+else if(__vSt&&__vSt.status==="local_ok"){__vCls+=" ok";__vTag='<span class="vtag ok">已保存</span>';}
+else if(__vSt&&__vSt.status==="expired"){__vCls+=" exp";__vTag='<span class="vtag exp">已过期</span>';}
+else if(__vSt&&__vSt.status==="network_error"){__vTag='<span class="vtag net">网络异常</span>';}
+if(accts.length>0&&verifyingKey===__vKey)__vCls+=" spin";
+var __vBtnHtml=accts.length>0?('<button type="button" class="'+__vCls+'" data-act="verify" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(__vAid)+'" data-name="'+esc(selCh.name)+'" title="检测并刷新当前凭据是否有效" aria-label="验活"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>'):"";
+html+='<div class="detail"><div class="dhead"><div class="dtitle">'+esc(selCh.name)+'</div><div class="dacts">'+__vTag+__vBtnHtml+addBtn+'</div></div>';
       if(selCh.id==="oppo"||selCh.id==="nearme_vivo"){const _srcDoc=selCh.id==="oppo"?"https://github.com/Lunaoc123/netease-android/tree/main/references/oppo-vivo-qr/oppo-qr":"https://github.com/Lunaoc123/netease-android/tree/main/references/oppo-vivo-qr/vivo-qr";html+='<div style="margin:4px 0 6px;font-size:10px;color:#6b7280;line-height:1.5">参考来源：KKeygen/idv-login 等开源实现 <a href="'+_srcDoc+'" target="_blank" rel="noopener noreferrer" style="color:#1677ff;text-decoration:underline">查看来源与说明 ↗</a></div>';}
       if(accts.length===0){
         html+='<div class="dempty">暂无已存账号 · '+esc(selCh.desc)+'</div>';
@@ -8490,6 +9328,7 @@ document.getElementById("list").addEventListener("click",e=>{
   else if(act==="focus_ch"){if(id){curSelCh=id;renderAll(lastState);}}
   else if(act==="pick_acct")selectAccount(b.dataset.ch,b.dataset.aid);
   else if(act==="del_acct")removeAccount(b.dataset.ch,b.dataset.aid);
+  else if(act==="verify")verifyChannel(b.dataset.ch,b.dataset.aid,b.dataset.name||b.dataset.ch);
   else if(act==="qr")openQr(id,b.dataset.name||id);
   else if(act==="spoof")setSpoof(id);
   else if(act==="sms"||act==="uc")openUc(id||"uc_platform",b.dataset.name||"");
@@ -8620,6 +9459,10 @@ document.getElementById("ucAccts").addEventListener("click",e=>{
   const b=e.target.closest("button[data-aid]");if(b)ucSubmit(b.dataset.aid);
 });
 refresh();
+
+
+
+
 </script></body></html>`;
     }
 
@@ -9190,6 +10033,21 @@ function buildOppoQrLoginHtml(dev, gameId) {
                 return jsonReply(200, await douyinLoginBySms(state, targetGid, body.mobile, body.smsCode, body.ticket, body.relationId));
             } catch (err) {
                 return jsonReply(200, { ok: false, error: formatErr(err) });
+            }
+        }
+
+        if (path === "/api/verify") {
+            try {
+                return jsonReply(200, await verifyChannelSession(state, gid, q.ch || "", q.aid || ""));
+            } catch (errV) {
+                return jsonReply(200, { ok: false, error: formatErr(errV) });
+            }
+        }
+        if (path === "/api/update/check" || path === "/api/update/dismiss" || path === "/api/update/confirm_cfg" || path === "/api/update/changelog") {
+            try {
+                return jsonReply(200, await handleUpdateApi(state, path.slice("/api/update/".length), q));
+            } catch (errU) {
+                return jsonReply(200, { ok: false, error: formatErr(errU) });
             }
         }
 
