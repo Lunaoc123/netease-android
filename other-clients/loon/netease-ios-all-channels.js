@@ -1,4 +1,4 @@
-// 脚本版本 LN-1335
+// 脚本版本 LN-1336
 /**
  * NetEase iOS Multi-Game & Multi-Channel Switcher + Universal MPay QR Login (Loon)
  * SPDX-License-Identifier: GPL-3.0-only
@@ -49,7 +49,7 @@
     const PANEL_PATH = "/netease-panel";
     const PANEL_BASE = "https://mgbsdk.matrix.netease.com" + PANEL_PATH;
     const DEFAULT_GAME_ID = "ma75";
-    const SCRIPT_VERSION = "1335";
+    const SCRIPT_VERSION = "1336";
     const PLATFORM_ID = "loon";
     const PLATFORM_LABEL = "Loon";
     const VERSION_CHECK_ENDPOINTS = [
@@ -1155,7 +1155,7 @@
         );
     }
 
-    function loadState() {
+    function __loadStateRaw() {
         const def = {
             panelGame: DEFAULT_GAME_ID,
             redirectGame: DEFAULT_GAME_ID,
@@ -1221,7 +1221,7 @@
         }
     }
 
-    function saveState(state) {
+    function __saveStateRaw(state) {
         if (!hasPersistentStore()) return false;
         try {
             return Boolean($persistentStore.write(JSON.stringify(state), STATE_KEY));
@@ -1290,7 +1290,7 @@
         }
     }
 
-    function fetchDirect(url, method, headers, body) {
+    function __fetchDirectRaw(url, method, headers, body) {
         return new Promise((resolve, reject) => {
             if (typeof $httpClient !== "object" || !$httpClient) {
                 reject(new Error("httpClient_unavailable"));
@@ -1307,7 +1307,7 @@
             const opts = {
                 url,
                 headers: h,
-                timeout: 15000,
+                timeout: 9000,
                 "auto-redirect": false,
                 "auto-cookie": false,
             };
@@ -2648,122 +2648,234 @@
         const gs = getGameState(state, gid);
         const p = gs.pendingQr.nearme_vivo;
         if (!cfg || !p || !p.scanCodeNum) return { status: "expired", msg: "请先生成二维码" };
+        const sessId = "v:" + String(p.scanCodeNum);
+        const lockToken = "V" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
+        const saveNow = async (releaseLock) => {
+            const snapP = JSON.parse(JSON.stringify(p));
+            if (snapP.exchangingAt && !releaseLock) { snapP.exchangingAt = Date.now(); p.exchangingAt = snapP.exchangingAt; snapP.lockOwner = lockToken; p.lockOwner = lockToken; }
+            const r = await __atomicQrMutate(state, gid, "nearme_vivo", sessId, (curP) => {
+                for (const k of Object.keys(curP)) {
+                    if (k === "exchangingAt" || k === "lockOwner") { if (!releaseLock) continue; }
+                    if (!Object.prototype.hasOwnProperty.call(snapP, k)) delete curP[k];
+                }
+                Object.assign(curP, snapP);
+                if (releaseLock) { delete curP.exchangingAt; delete curP.lockOwner; }
+                return { saved: true };
+            });
+            return Boolean(r && r.ok);
+        };
+        const acquireLock = async () => {
+            let busy = false;
+            const acq = await __atomicQrMutate(state, gid, "nearme_vivo", sessId, (curP) => {
+                if (curP.exchangingAt && Date.now() - Number(curP.exchangingAt) < 45000 && curP.lockOwner !== lockToken) {
+                    busy = true;
+                    return false;
+                }
+                curP.exchangingAt = Date.now();
+                curP.lockOwner = lockToken;
+                p.exchangingAt = curP.exchangingAt;
+                p.lockOwner = lockToken;
+                return { ok: true };
+            });
+            if (busy) return "busy";
+            if (!acq || !acq.ok) return "stale";
+            return "ok";
+        };
+        const dropSession = async (msg, codeTag) => {
+            __markQrDeleted(state, gid, "nearme_vivo", sessId);
+            if (gs.pendingQr.nearme_vivo && __qrSessId(gs.pendingQr.nearme_vivo) === sessId) delete gs.pendingQr.nearme_vivo;
+            await __atomicQrMutate(state, gid, "nearme_vivo", sessId, (curP, latest) => {
+                if (latest.games && latest.games[gid] && latest.games[gid].pendingQr) delete latest.games[gid].pendingQr.nearme_vivo;
+                return { deleted: true };
+            });
+            return { status: "expired", msg, code: codeTag || "expired" };
+        };
 
-        if (p.stage !== "confirm") {
-            const res = await vivoPassportSafePost("/pass/QRCode/login/checkQRCodeState", { scanCodeNum: p.scanCodeNum }, p.cookies || {});
+        if (p.stage !== "confirm" && p.stage !== "exchange") {
+            let res = null;
+            try {
+                res = await vivoPassportSafePost("/pass/QRCode/login/checkQRCodeState", { scanCodeNum: p.scanCodeNum }, p.cookies || {});
+            } catch (errS) {
+                return { status: "pending", code: "retry", msg: "网络波动，正在重试查询 vivo 扫码状态…" };
+            }
             const d = res && res.data;
-            p.cookies = res.cookies || p.cookies || {};
+            p.cookies = (res && res.cookies) || p.cookies || {};
             const code = d && d.code !== undefined ? Number(d.code) : -1;
-            if (code === 15015) return { status: "pending" };
+            if (code === 15015) {
+                if (res && res.cookies) { try { await saveNow(false); } catch (_) {} }
+                return { status: "pending", msg: "等待扫码确认..." };
+            }
             if (code === 15016) {
-                delete gs.pendingQr.nearme_vivo;
-                saveState(state);
-                return { status: "expired", msg: "二维码已过期，请重新生成" };
+                return await dropSession("二维码已过期，请重新生成", "expired");
             }
             if (code === 0) {
                 p.stage = "confirm";
                 if (d.data && d.data.nickName) p.nickName = String(d.data.nickName);
                 if (d.data && d.data.openid) p.openId = String(d.data.openid);
-                saveState(state);
-                return { status: "scanned" };
+                await saveNow(false);
+                return { status: "scanned", msg: "已扫码，请在手机上确认..." };
             }
-            delete gs.pendingQr.nearme_vivo;
-            saveState(state);
-            return { status: "error", msg: "VIVO 扫码状态查询失败：" + ((d && d.msg) || ("code=" + code)) };
+            return { status: "pending", code: "retry", msg: "扫码状态同步中：" + ((d && d.msg) || ("code=" + code)) };
         }
 
-        const cRes = await vivoPassportSafePost("/pass/QRCode/login/checkUserConfirm", {
-            scanCodeNum: p.scanCodeNum,
-            rememberMe: true,
-            clientId: "67",
-        }, p.cookies || {});
-        const cd = cRes && cRes.data;
-        let cookies = cRes.cookies || p.cookies || {};
-        const cCode = cd && cd.code !== undefined ? Number(cd.code) : -1;
-        if (cCode === 15021) {
-            p.cookies = cookies;
-            saveState(state);
-            return { status: "scanned" };
-        }
-        if (cCode === 15016 || cCode === 15022) {
-            delete gs.pendingQr.nearme_vivo;
-            saveState(state);
-            return { status: "expired", msg: cCode === 15022 ? "已在手机端取消登录，请重新生成二维码" : "二维码已过期，请重新生成" };
-        }
-        if (cCode !== 0) {
-            delete gs.pendingQr.nearme_vivo;
-            saveState(state);
-            return { status: "error", msg: "VIVO 扫码确认失败：" + ((cd && cd.msg) || ("code=" + cCode)) };
-        }
+        let holdsLock = false;
+        if (p.stage !== "exchange") {
+            const lk = await acquireLock();
+            if (lk === "busy") return { status: "scanned", code: "retry", msg: "正在确认 vivo 登录状态，请稍候…" };
+            if (lk !== "ok") return { status: "pending", code: "stale", msg: "扫码会话已刷新，请扫最新二维码…" };
+            holdsLock = true;
 
-        let authOpenId = p.openId || (cd && cd.data && cd.data.openid ? String(cd.data.openid) : "");
-        let info = await vivoFetchSubAccounts(cfg, cookies);
-        if (info.cookies) cookies = info.cookies;
-
-        if (!info.ok || !Array.isArray(info.data && info.data.subAccounts) || info.data.subAccounts.length === 0) {
+            let cRes = null;
             try {
-                const ar = await fetchDirect(VIVO_QR.authUrl, "GET", {
-                    Referer: VIVO_QR.baseUrl + "/",
-                    "User-Agent": CHANNEL_COMMON.vivo.ua,
-                    Cookie: serializeCookies(cookies),
-                });
-                cookies = mergeSetCookies(cookies, ar.headers);
-                const loc = getHeader(ar.headers, "Location");
-                if (loc && loc.indexOf("openid=") !== -1) {
-                    const q = parseQuery(loc.split("?")[1] || "");
-                    if (q.openid) authOpenId = String(q.openid);
+                cRes = await vivoPassportSafePost("/pass/QRCode/login/checkUserConfirm", {
+                    scanCodeNum: p.scanCodeNum,
+                    rememberMe: true,
+                    clientId: "67",
+                }, p.cookies || {});
+            } catch (errC) {
+                await saveNow(true);
+                return { status: "scanned", code: "retry", msg: "网络波动，正在重试确认 vivo 登录状态…" };
+            }
+            const cd = cRes && cRes.data;
+            let cookies = (cRes && cRes.cookies) || p.cookies || {};
+            p.cookies = cookies;
+            const cCode = cd && cd.code !== undefined ? Number(cd.code) : -1;
+            if (cCode === 15021) {
+                await saveNow(true);
+                return { status: "scanned", msg: "已扫码，请在手机上确认..." };
+            }
+            if (cCode === 15016 || cCode === 15022) {
+                return await dropSession(cCode === 15022 ? "已在手机端取消登录，请重新生成二维码" : "二维码已过期，请重新生成", cCode === 15022 ? "canceled" : "expired");
+            }
+            if (cCode !== 0) {
+                p.confirmTries = (Number(p.confirmTries) || 0) + 1;
+                if (p.confirmTries >= 3) {
+                    p.stage = "exchange";
+                    p.cookies = cookies;
+                    await saveNow(false);
+                } else {
+                    await saveNow(true);
+                    return { status: "scanned", code: "retry", msg: "确认状态同步中：" + ((cd && cd.msg) || ("code=" + cCode)) };
+                }
+            } else {
+                p.stage = "exchange";
+                p.cookies = cookies;
+                if (cd && cd.data && cd.data.openid && !p.openId) p.openId = String(cd.data.openid);
+                await saveNow(false);
+            }
+        }
+
+        if (!holdsLock) {
+            const lk2 = await acquireLock();
+            if (lk2 === "busy") return { status: "pending", code: "busy", msg: "登录换票处理中，请稍候…" };
+            if (lk2 !== "ok") return { status: "pending", code: "stale", msg: "扫码会话已刷新，请扫最新二维码…" };
+            holdsLock = true;
+            try {
+                const latestSt = await loadState();
+                const lg = latestSt && latestSt.games && latestSt.games[gid];
+                const lp = lg && lg.pendingQr && lg.pendingQr.nearme_vivo;
+                if (lp && String(lp.scanCodeNum) === String(p.scanCodeNum) && lp.stage === "exchange") {
+                    for (const k of ["cookies", "openId", "confirmTries", "exFail", "stage"]) {
+                        if (lp[k] !== undefined && (k !== "cookies" || Object.keys(p.cookies || {}).length === 0)) p[k] = lp[k];
+                    }
                 }
             } catch (_) {}
-            info = await vivoFetchSubAccountsWithRetry(cfg, cookies);
-            if (info.cookies) cookies = info.cookies;
         }
 
-        if (!info.ok || !Array.isArray(info.data && info.data.subAccounts) || info.data.subAccounts.length === 0) {
-            delete gs.pendingQr.nearme_vivo;
-            saveState(state);
-            return {
-                status: "error",
-                msg: "VIVO 扫码成功但拉取小号失败 (code=" + info.code + (info.msg ? " " + info.msg : "") + ", ck=" + Object.keys(cookies).join(",") + ")",
-            };
-        }
-        const subs = info.data.subAccounts.map((s) => ({
-            subOpenId: String(s.subOpenId || ""),
-            nickName: String(s.nickName || "默认帐号"),
-        })).filter((s) => s.subOpenId);
-        if (subs.length === 0) {
-            delete gs.pendingQr.nearme_vivo;
-            saveState(state);
-            return { status: "error", msg: "未找到可用的 VIVO 小号" };
-        }
-
-        const openId = String(info.data.openId || authOpenId);
-        const prev = findChannelCredById(gs, "nearme_vivo", openId) || {};
-        const chosen = subs.find((s) => s.subOpenId === prev.subOpenId) || subs[0];
-        let useRes = { ok: false, openToken: "", cookies };
-        try {
-            useRes = await vivoUseSubAccount(cfg, cookies, chosen.subOpenId);
-            if (!useRes.ok) {
-                await vivoSleep(300);
-                useRes = await vivoUseSubAccount(cfg, useRes.cookies || cookies, chosen.subOpenId);
+        let cookies = p.cookies || {};
+        let authOpenId = p.openId || "";
+        const pullSubsOnce = async () => {
+            let info = null;
+            try { info = await vivoFetchSubAccounts(cfg, cookies); } catch (_) { info = { ok: false, cookies, code: "ERR", msg: "network" }; }
+            if (info && info.cookies) cookies = info.cookies;
+            if (!info || !info.ok || !Array.isArray(info.data && info.data.subAccounts) || info.data.subAccounts.length === 0) {
+                try {
+                    const ar = await fetchDirect(VIVO_QR.authUrl, "GET", {
+                        Referer: VIVO_QR.baseUrl + "/",
+                        "User-Agent": CHANNEL_COMMON.vivo.ua,
+                        Cookie: serializeCookies(cookies),
+                    });
+                    cookies = mergeSetCookies(cookies, ar.headers);
+                    const loc = getHeader(ar.headers, "Location");
+                    if (loc && loc.indexOf("openid=") !== -1) {
+                        const q = parseQuery(loc.split("?")[1] || "");
+                        if (q.openid) authOpenId = String(q.openid);
+                    }
+                } catch (_) {}
+                try {
+                    info = await vivoFetchSubAccountsWithRetry(cfg, cookies);
+                    if (info && info.cookies) cookies = info.cookies;
+                } catch (_) { info = null; }
             }
-        } catch (_) {}
-        cookies = useRes.cookies || cookies;
-
-        const cred = {
-            openId,
-            nick: String(info.data.nickName || p.nickName || "") + "-" + chosen.nickName,
-            subOpenId: chosen.subOpenId,
-            openToken: useRes.ok ? useRes.openToken : "",
-            subAccounts: subs,
-            cookies,
-            updatedAt: Date.now(),
+            return info;
         };
-        saveChannelCred(gs, "nearme_vivo", cred);
-        gs.activeMode = "nearme_vivo";
-        delete gs.pendingQr.nearme_vivo;
-        saveState(state);
-        notify((game ? game.name : gid) + " VIVO 扫码登录成功", cred.nick, "共 " + subs.length + " 个小号，可在面板切换");
-        return { status: "ok", nick: cred.nick };
+
+        try {
+            let info = await pullSubsOnce();
+            p.cookies = cookies;
+            if (!info || !info.ok || !Array.isArray(info.data && info.data.subAccounts) || info.data.subAccounts.length === 0) {
+                p.exFail = (Number(p.exFail) || 0) + 1;
+                await saveNow(true);
+                return { status: "pending", code: "retry", msg: "正在拉取 vivo 小号列表（第" + p.exFail + "次自动重试）…" };
+            }
+
+            const subs = info.data.subAccounts.map((s) => ({
+                subOpenId: String(s.subOpenId || ""),
+                nickName: String(s.nickName || "默认帐号"),
+            })).filter((s) => s.subOpenId);
+            if (subs.length === 0) {
+                p.exFail = (Number(p.exFail) || 0) + 1;
+                await saveNow(true);
+                return { status: "pending", code: "retry", msg: "正在同步可用 vivo 小号，自动重试中…" };
+            }
+
+            const openId = String(info.data.openId || authOpenId || p.openId || "");
+            const prev = findChannelCredById(gs, "nearme_vivo", openId) || {};
+            const chosen = subs.find((s) => s.subOpenId === prev.subOpenId) || subs[0];
+            let useRes = { ok: false, openToken: "", cookies };
+            try {
+                useRes = await vivoUseSubAccount(cfg, cookies, chosen.subOpenId);
+                if (!useRes || !useRes.ok || !useRes.openToken) {
+                    await vivoSleep(300);
+                    useRes = await vivoUseSubAccount(cfg, (useRes && useRes.cookies) || cookies, chosen.subOpenId);
+                }
+            } catch (_) { useRes = { ok: false, cookies }; }
+            cookies = (useRes && useRes.cookies) || cookies;
+            p.cookies = cookies;
+            p.openId = openId;
+
+            if (!useRes || !useRes.ok || !useRes.openToken) {
+                p.exFail = (Number(p.exFail) || 0) + 1;
+                await saveNow(true);
+                return { status: "pending", code: "retry", msg: "正在获取登录令牌（第" + p.exFail + "次自动重试），无需重新扫码…" };
+            }
+
+            const cred = {
+                openId,
+                nick: String(info.data.nickName || p.nickName || "") + "-" + chosen.nickName,
+                subOpenId: chosen.subOpenId,
+                openToken: String(useRes.openToken),
+                subAccounts: subs,
+                cookies,
+                updatedAt: Date.now(),
+            };
+            saveChannelCred(gs, "nearme_vivo", cred);
+            gs.activeMode = "nearme_vivo";
+            __markQrDeleted(state, gid, "nearme_vivo", sessId);
+            if (gs.pendingQr.nearme_vivo && __qrSessId(gs.pendingQr.nearme_vivo) === sessId) delete gs.pendingQr.nearme_vivo;
+            saveState(state);
+            await __atomicQrMutate(state, gid, "nearme_vivo", sessId, (curP, latest) => {
+                if (latest.games && latest.games[gid] && latest.games[gid].pendingQr) delete latest.games[gid].pendingQr.nearme_vivo;
+                return { done: true };
+            });
+            if (typeof flushStateFile === "function") await flushStateFile();
+            notify((game ? game.name : gid) + " VIVO 扫码登录成功", cred.nick, "共 " + subs.length + " 个小号，可在面板切换");
+            return { status: "ok", nick: cred.nick };
+        } catch (errE) {
+            p.cookies = cookies;
+            try { await saveNow(true); } catch (_) {}
+            return { status: "pending", code: "retry", msg: "登录换票自动恢复中，请稍候…" };
+        }
     }
 
     async function prepareVivoSession(state, gameId, forceRefresh) {
@@ -3561,20 +3673,89 @@
         const gs = getGameState(state, gid);
         const p = gs.pendingQr.oppo;
         if (!cfg || !p || !p.qid || !p.aesKey) return { status: "expired", msg: "请先生成二维码" };
+        const sessId = "q:" + String(p.qid);
+        const lockToken = "L" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
+        const saveNow = async (releaseLock) => {
+            const snapP = JSON.parse(JSON.stringify(p));
+            if (snapP.exchangingAt && !releaseLock) snapP.exchangingAt = Date.now();
+            if (snapP.exchangingAt && !releaseLock) { p.exchangingAt = snapP.exchangingAt; p.lockOwner = lockToken; snapP.lockOwner = lockToken; }
+            const r = await __atomicQrMutate(state, gid, "oppo", sessId, (curP) => {
+                for (const k of Object.keys(curP)) {
+                    if (k === "exchangingAt" || k === "lockOwner") { if (!releaseLock) continue; }
+                    if (!Object.prototype.hasOwnProperty.call(snapP, k)) delete curP[k];
+                }
+                Object.assign(curP, snapP);
+                if (releaseLock) { delete curP.exchangingAt; delete curP.lockOwner; }
+                return { saved: true };
+            });
+            return Boolean(r && r.ok);
+        };
+        const dropSession = async (msg, codeTag) => {
+            __markQrDeleted(state, gid, "oppo", sessId);
+            if (gs.pendingQr.oppo && __qrSessId(gs.pendingQr.oppo) === sessId) delete gs.pendingQr.oppo;
+            await __atomicQrMutate(state, gid, "oppo", sessId, (curP, latest) => {
+                if (latest.games && latest.games[gid] && latest.games[gid].pendingQr) delete latest.games[gid].pendingQr.oppo;
+                return { deleted: true };
+            });
+            return { status: "expired", msg, code: codeTag || "expired" };
+        };
 
-        const stRes = await oppoIdentityV1Post(p, "/identity/v1/authn/scan-code/check-qrcode", { qid: p.qid });
-        if (!stRes || Number(stRes.code) !== 200 || !isPlainObject(stRes.data)) {
-            return { status: "error", msg: "OPPO 扫码状态查询失败：" + oppoExtractErr(stRes, "未知错误") };
+        let stRes = null;
+        if (!p.loginRes) {
+            try {
+                stRes = await oppoIdentityV1Post(p, "/identity/v1/authn/scan-code/check-qrcode", { qid: p.qid });
+            } catch (errQ) {
+                return { status: "pending", code: "retry", msg: "网络波动，正在自动重试查询扫码状态…" };
+            }
+            if (!stRes || Number(stRes.code) !== 200 || !isPlainObject(stRes.data)) {
+                return { status: "pending", code: "retry", msg: "扫码状态查询重试中：" + oppoExtractErr(stRes, "网络异常") };
+            }
         }
-        const st = String(stRes.data.qrCodeStatus || "");
-        if (st === "INITIAL") return { status: "pending" };
-        if (st === "SCANNED") return { status: "scanned" };
-        if (st === "EXPIRED" || st === "INVALID" || st === "CANCELED_LOGIN" || st === "CANCELED_AUTHORIZE") {
-            delete gs.pendingQr.oppo;
-            saveState(state);
-            return { status: "expired", msg: st.indexOf("CANCELED") === 0 ? "已取消扫码登录" : "二维码已过期，请重新生成" };
+        const st = stRes && stRes.data ? String(stRes.data.qrCodeStatus || "") : (p.loginRes ? "CONFIRMED" : "");
+
+        if (!p.loginRes) {
+            if (st === "INITIAL") {
+                if (p.processToken || p.ticket) {
+                    delete p.processToken;
+                    delete p.ticket;
+                    await saveNow(false);
+                }
+                return { status: "pending" };
+            }
+            if (st === "SCANNED") return { status: "scanned", msg: "已扫码，请在手机上确认登录..." };
+            if (st === "EXPIRED" || st === "INVALID" || st === "CANCELED_LOGIN" || st === "CANCELED_AUTHORIZE") {
+                const canceled = st.indexOf("CANCELED") === 0;
+                return await dropSession(canceled ? "已取消扫码登录" : "二维码已过期，请重新生成", canceled ? "canceled" : "expired");
+            }
+            if (st !== "CONFIRMED") {
+                return { status: "pending", code: "retry", msg: "等待扫码状态更新…" };
+            }
+
         }
-        if (st !== "CONFIRMED") return { status: "pending", code: st };
+
+        let lockBusy = false;
+        const snapLocalP = JSON.parse(JSON.stringify(p));
+        const acq = await __atomicQrMutate(state, gid, "oppo", sessId, (curP) => {
+            if (curP.exchangingAt && Date.now() - Number(curP.exchangingAt) < 45000 && curP.lockOwner !== lockToken) {
+                lockBusy = true;
+                return false;
+            }
+            for (const k of ["processToken", "ticket", "loginRes"]) {
+                if (curP[k] !== undefined) snapLocalP[k] = curP[k];
+            }
+            for (const k of Object.keys(curP)) {
+                if (!Object.prototype.hasOwnProperty.call(snapLocalP, k)) delete curP[k];
+            }
+            Object.assign(curP, snapLocalP);
+            curP.exchangingAt = Date.now();
+            curP.lockOwner = lockToken;
+            for (const k of ["processToken", "ticket", "loginRes", "exchangingAt", "lockOwner"]) {
+                if (curP[k] !== undefined) p[k] = curP[k];
+            }
+            return { ok: true };
+        });
+        if (lockBusy) return { status: "pending", code: "busy", msg: "登录处理中，请稍候…" };
+        if (!acq || !acq.ok) return { status: "pending", code: "stale", msg: "二维码会话已刷新，请扫最新二维码…" };
 
         const oc = CHANNEL_COMMON.oppo;
         const sdkHeaders = {
@@ -3594,60 +3775,110 @@
             }),
         };
 
-        let checkRes = await oppoIdentityV1Post(p, "/identity/v1/authn/check", {
-            accountId: p.qid,
-            sceneId: OPPO_ID_V1.sceneWeb,
-            fromRegisterPage: false,
-            deviceToken: "{}",
-        }, { "X-Validation-Method": "scan" });
-        if (!checkRes || Number(checkRes.code) !== 200 || !checkRes.data || !checkRes.data.processToken) {
-            const retryRes = await oppoIdentityV1Post(p, "/identity/v1/authn/check", {
-                accountId: p.qid,
-                sceneId: OPPO_ID_V1.sceneAndroidSdk,
-                fromRegisterPage: false,
-                deviceToken: "{}",
-            }, Object.assign({ "X-Validation-Method": "scan" }, sdkHeaders));
-            if (retryRes && Number(retryRes.code) === 200 && retryRes.data && retryRes.data.processToken) {
-                checkRes = retryRes;
-            } else {
-                delete gs.pendingQr.oppo;
-                saveState(state);
-                return { status: "error", msg: "OPPO 扫码校验失败 [check]: " + oppoExtractErr(checkRes, "无 processToken") };
+        try {
+            if (!p.loginRes && !p.processToken) {
+                let checkRes = null;
+                try {
+                    checkRes = await oppoIdentityV1Post(p, "/identity/v1/authn/check", {
+                        accountId: p.qid,
+                        sceneId: OPPO_ID_V1.sceneWeb,
+                        fromRegisterPage: false,
+                        deviceToken: "{}",
+                    }, { "X-Validation-Method": "scan" });
+                } catch (_) { checkRes = null; }
+                if (!checkRes || Number(checkRes.code) !== 200 || !checkRes.data || !checkRes.data.processToken) {
+                    try {
+                        const retryRes = await oppoIdentityV1Post(p, "/identity/v1/authn/check", {
+                            accountId: p.qid,
+                            sceneId: OPPO_ID_V1.sceneAndroidSdk,
+                            fromRegisterPage: false,
+                            deviceToken: "{}",
+                        }, Object.assign({ "X-Validation-Method": "scan" }, sdkHeaders));
+                        if (retryRes && Number(retryRes.code) === 200 && retryRes.data && retryRes.data.processToken) {
+                            checkRes = retryRes;
+                        }
+                    } catch (_) {}
+                }
+                if (checkRes && Number(checkRes.code) === 200 && checkRes.data && checkRes.data.processToken) {
+                    p.processToken = String(checkRes.data.processToken);
+                    p.checkFails = 0;
+                    p.valFails = 0;
+                    await saveNow(false);
+                } else {
+                    p.checkFails = (Number(p.checkFails) || 0) + 1;
+                    await saveNow(true);
+                    return { status: "pending", code: "retry", msg: "正在确认扫码授权，自动重试中（第" + p.checkFails + "次）…" };
+                }
             }
-        }
-        const processToken = String(checkRes.data.processToken);
 
-        const valRes = await oppoIdentityV1Post(p, "/identity/v1/authn/validate", {
-            validateParam: {},
-            processToken,
-        }, { "X-Validation-Method": "scan" });
-        if (!valRes || Number(valRes.code) !== 200 || !valRes.data || !valRes.data.ticket) {
-            delete gs.pendingQr.oppo;
-            saveState(state);
-            return { status: "error", msg: "OPPO 扫码确认失败 [validate]: " + oppoExtractErr(valRes, "无 ticket") };
-        }
-        const ticket = String(valRes.data.ticket);
+            if (!p.loginRes && !p.ticket) {
+                let valRes = null;
+                try {
+                    valRes = await oppoIdentityV1Post(p, "/identity/v1/authn/validate", {
+                        validateParam: {},
+                        processToken: p.processToken,
+                    }, { "X-Validation-Method": "scan" });
+                } catch (_) { valRes = null; }
+                if (valRes && Number(valRes.code) === 200 && valRes.data && valRes.data.ticket) {
+                    p.ticket = String(valRes.data.ticket);
+                    p.valFails = 0;
+                    p.loginFails = 0;
+                    await saveNow(false);
+                } else {
+                    p.valFails = (Number(p.valFails) || 0) + 1;
+                    if (p.valFails >= 2) {
+                        delete p.processToken;
+                        delete p.ticket;
+                        p.valFails = 0;
+                    }
+                    await saveNow(true);
+                    return { status: "pending", code: "retry", msg: "正在刷新授权凭证，自动恢复中…" };
+                }
+            }
 
-        const loginRes = await oppoIdentityV1Post(p, "/identity/v1/authn/login", {
-            packages: [oc.pkgHost],
-            processToken,
-            ticket,
-        }, sdkHeaders);
-        if (!loginRes || Number(loginRes.code) !== 200 || !isPlainObject(loginRes.data)) {
-            delete gs.pendingQr.oppo;
-            saveState(state);
-            return { status: "error", msg: "OPPO 扫码换票失败 [login]: " + oppoExtractErr(loginRes, "无数据") };
+            if (!p.loginRes) {
+                let loginRes = null;
+                try {
+                    loginRes = await oppoIdentityV1Post(p, "/identity/v1/authn/login", {
+                        packages: [oc.pkgHost],
+                        processToken: p.processToken,
+                        ticket: p.ticket,
+                    }, sdkHeaders);
+                } catch (_) { loginRes = null; }
+                if (loginRes && Number(loginRes.code) === 200 && isPlainObject(loginRes.data)
+                    && isPlainObject(loginRes.data.accountToken) && loginRes.data.accountToken.idToken && loginRes.data.ssoid) {
+                    p.loginRes = loginRes.data;
+                    p.loginFails = 0;
+                    await saveNow(false);
+                } else {
+                    p.loginFails = (Number(p.loginFails) || 0) + 1;
+                    delete p.ticket;
+                    if (p.loginFails >= 2) delete p.processToken;
+                    await saveNow(true);
+                    return { status: "pending", code: "retry", msg: "登录换票重试中（第" + p.loginFails + "次），无需重新扫码…" };
+                }
+            }
+
+            const lr = p.loginRes;
+            try {
+                const done = await completeOppoWebLogin(state, gid, lr);
+                __markQrDeleted(state, gid, "oppo", sessId);
+                if (gs.pendingQr.oppo && __qrSessId(gs.pendingQr.oppo) === sessId) delete gs.pendingQr.oppo;
+                await __atomicQrMutate(state, gid, "oppo", sessId, (curP, latest) => {
+                    if (latest.games && latest.games[gid] && latest.games[gid].pendingQr) delete latest.games[gid].pendingQr.oppo;
+                    return { done: true };
+                });
+                return { status: "ok", nick: done && done.nick ? done.nick : (lr.ssoid || "") };
+            } catch (errW) {
+                p.webFails = (Number(p.webFails) || 0) + 1;
+                await saveNow(true);
+                const m = String((errW && errW.message) || errW || "授权换票失败");
+                return { status: "pending", code: "retry", msg: "已确认扫码，正在恢复登录会话（" + m.slice(0, 36) + "）…" };
+            }
+        } catch (errAll) {
+            try { await saveNow(true); } catch (_) {}
+            return { status: "pending", code: "retry", msg: "登录流程自动恢复中，请稍候…" };
         }
-        const lr = loginRes.data;
-        if (!isPlainObject(lr.accountToken) || !lr.accountToken.idToken || !lr.ssoid) {
-            delete gs.pendingQr.oppo;
-            saveState(state);
-            return { status: "error", msg: "OPPO 扫码返回字段异常: keys=" + Object.keys(lr).join(",") };
-        }
-        const done = await completeOppoWebLogin(state, gid, lr);
-        delete gs.pendingQr.oppo;
-        saveState(state);
-        return { status: "ok", nick: done.nick };
     }
 
     async function prepareOppoSession(state, gameId) {
@@ -8940,7 +9171,7 @@ const DEVICE_SPOOF_PROFILES = {
         0x18,0xf0,0x7d,0xec,0x3a,0xdc,0x4d,0x20,0x79,0xee,0x5f,0x3e,0xd7,0xcb,0x39,0x48,
     ];
     const OUR_PLATFORM_ID = "loon";
-    const SCRIPT_TAG = "LN-1335";
+    const SCRIPT_TAG = "LN-1336";
     const SCRIPT_PREFIX = "LN";
     const RELEASE_CONFIG_REQUIRED = false;
     const NAS_REMOTE_UPDATE_URL = "https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js";
@@ -8950,7 +9181,20 @@ const DEVICE_SPOOF_PROFILES = {
     const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
     const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
     const SCRIPT_CHANGELOG = [
-{
+  {
+    "version": "1336",
+    "date": "2026-12-29",
+    "configRequired": false,
+    "items": [
+      "修复 OPPO、vivo 扫码登录易卡住、报错中断与反复重扫问题：请求超时与 Cookie 响应头解析兼容加固，扫码状态/确认接口网络波动自动重试，不再因网络抖动误删二维码会话。",
+      "OPPO 换票按 check/validate/login 断点落盘并加防重入保护，中途失败自动断点续换无需重扫；已确认扫码拿到登录令牌后，即使二维码过期也继续完成授权登录。",
+      "vivo 确认成功立即落盘进入换票阶段，拉取小号或获取 openToken 失败自动重试，杜绝空 openToken 假成功；仅明确过期或手机取消才停止轮询并显示真实原因。",
+      "修复并发请求携带旧会话快照覆盖新扫码状态的问题：状态统一合并落盘保护，慢请求不会把刚生成的二维码、已切换的登录模式和已保存账号回滚。",
+      "扫码弹窗统一单飞轮询与超时保护，切去系统「设置」扫码再切回面板自动恢复轮询；补全网页登录兜底入口与小号下拉切换事件，完整保留液态玻璃面板外观与全部二改功能。",
+      "本次为纯 JS 脚本更新（拦截规则与三端模块匹配规则不变），configRequired=false，更新脚本即可生效，无需重新导入配置文件。"
+    ]
+  },
+  {
     "version": "1335",
     "date": "2026-12-28",
     "configRequired": false,
@@ -9903,6 +10147,400 @@ const DEVICE_SPOOF_PROFILES = {
     return m ? parseInt(m[1], 10) || 0 : 0;
 }
     // ===== 二改扩展模块结束 =====
+
+
+    function __canonJson(v) {
+        if (v === undefined) return "undefined";
+        if (v === null || typeof v !== "object") return JSON.stringify(v);
+        if (Array.isArray(v)) return "[" + v.map(__canonJson).join(",") + "]";
+        const keys = Object.keys(v).sort();
+        const parts = [];
+        for (const k of keys) {
+            if (v[k] === undefined) continue;
+            parts.push(JSON.stringify(k) + ":" + __canonJson(v[k]));
+        }
+        return "{" + parts.join(",") + "}";
+    }
+    function __qrSessId(v) {
+        if (!v || typeof v !== "object") return "";
+        if (v.qid) return "q:" + String(v.qid);
+        if (v.scanCodeNum) return "v:" + String(v.scanCodeNum);
+        return "";
+    }
+    function __qrCreatedAt(v) {
+        if (!v || typeof v !== "object") return 0;
+        return Number(v.createdAt || v.ts || 0) || 0;
+    }
+    function __itemIdOf(it) {
+        if (!it || typeof it !== "object") return "";
+        return it.id !== undefined && it.id !== null ? String(it.id) : __canonJson(it.cred);
+    }
+    function __snapGameCore(g) {
+        g = g || {};
+        const pq = {};
+        const pqIds = {};
+        const sgpq = (g.pendingQr && typeof g.pendingQr === "object") ? g.pendingQr : {};
+        for (const ch of Object.keys(sgpq)) {
+            if (sgpq[ch] === undefined) continue;
+            pq[ch] = __canonJson(sgpq[ch]);
+            pqIds[ch] = __qrSessId(sgpq[ch]);
+        }
+        const accIds = {};
+        const accActive = {};
+        const accs = (g.accounts && typeof g.accounts === "object") ? g.accounts : {};
+        for (const ch of Object.keys(accs)) {
+            const b = accs[ch];
+            if (!b || !Array.isArray(b.list)) continue;
+            accIds[ch] = b.list.map(__itemIdOf);
+            accActive[ch] = b.activeId || "";
+        }
+        return {
+            activeMode: g.activeMode || "ios",
+            pq,
+            pqIds,
+            accIds,
+            accActive,
+        };
+    }
+    function __snapshotStateCore(st) {
+        st = st || {};
+        const gs = {};
+        const games = (st.games && typeof st.games === "object") ? st.games : {};
+        for (const gid of Object.keys(games)) gs[gid] = __snapGameCore(games[gid]);
+        return {
+            panelGame: st.panelGame,
+            deviceSpoof: st.deviceSpoof,
+            qrRemember: Boolean(st.qrRemember),
+            cacheClearedAt: Number(st.cacheClearedAt) || 0,
+            games: gs,
+        };
+    }
+    function __attachBaseSnap(st) {
+        try {
+            Object.defineProperty(st, "__baseSnap", {
+                value: __snapshotStateCore(st),
+                enumerable: false,
+                writable: true,
+                configurable: true,
+            });
+        } catch (_) {}
+        return st;
+    }
+    function __markQrDeleted(state, gid, ch, sessId) {
+        if (!state || typeof state !== "object") return;
+        try {
+            let d = state.__deletedQrIds;
+            if (!d || typeof d !== "object") {
+                d = {};
+                Object.defineProperty(state, "__deletedQrIds", { value: d, enumerable: false, writable: true, configurable: true });
+            }
+            if (!d[gid]) d[gid] = {};
+            d[gid][ch] = String(sessId || "");
+        } catch (_) {}
+    }
+    function __mergeAccountBucket(bgB, sgB, snapIds, snapActive, sgCredsFallback, bgCredsFallback) {
+        const bgList = (bgB && Array.isArray(bgB.list)) ? bgB.list : [];
+        const sgList = (sgB && Array.isArray(sgB.list)) ? sgB.list : [];
+        const removedIds = [];
+        if (Array.isArray(snapIds)) {
+            for (const id of snapIds) {
+                const still = sgList.some((it) => __itemIdOf(it) === id);
+                if (!still) removedIds.push(id);
+            }
+        }
+        const byId = {};
+        const order = [];
+        const put = (it) => {
+            if (!it || typeof it !== "object") return;
+            const id = __itemIdOf(it);
+            if (removedIds.indexOf(id) !== -1) return;
+            if (!Object.prototype.hasOwnProperty.call(byId, id)) order.push(id);
+            byId[id] = it;
+        };
+        for (const it of sgList) put(it);
+        for (const it of bgList) {
+            const id = __itemIdOf(it);
+            if (!Object.prototype.hasOwnProperty.call(byId, id)) put(it);
+        }
+        const mergedList = order.map((id) => byId[id]);
+        if (mergedList.length === 0) return { empty: true, list: [], activeId: "", cred: undefined };
+        const sgActive = (sgB && sgB.activeId) || "";
+        const bgActive = (bgB && bgB.activeId) || "";
+        let chosen = sgActive;
+        if (snapActive !== undefined && sgActive === snapActive && bgActive) chosen = bgActive;
+        if (!byId[chosen]) chosen = __itemIdOf(mergedList[0]);
+        const activeItem = byId[chosen] || mergedList[0];
+        return {
+            empty: false,
+            list: mergedList,
+            activeId: chosen,
+            cred: activeItem && activeItem.cred !== undefined ? activeItem.cred : (sgCredsFallback !== undefined ? sgCredsFallback : bgCredsFallback),
+        };
+    }
+    function __mergeGameState(bg, sg, snapG, clearCut, stateExplicitlyClearedCache, delMap) {
+        bg = bg || {};
+        sg = sg || {};
+        const mg = Object.assign({}, bg, sg);
+        // activeMode: 本请求未改 -> 保留最新落盘值
+        if (snapG && (sg.activeMode || "ios") === snapG.activeMode && bg.activeMode) mg.activeMode = bg.activeMode;
+        else mg.activeMode = sg.activeMode || bg.activeMode || "ios";
+
+        // devices: 合并设备配置，避免并发请求丢 ensureOppoDevice 写入
+        mg.devices = Object.assign({}, isPlainObject(bg.devices) ? bg.devices : {}, isPlainObject(sg.devices) ? sg.devices : {});
+
+        // accounts / creds 桶合并（新增账号不丢，显式删除生效）
+        const bgAcc = isPlainObject(bg.accounts) ? bg.accounts : {};
+        const sgAcc = isPlainObject(sg.accounts) ? sg.accounts : {};
+        const bgCreds = isPlainObject(bg.creds) ? bg.creds : {};
+        const sgCreds = isPlainObject(sg.creds) ? sg.creds : {};
+        const chSet = {};
+        for (const ch of Object.keys(bgAcc)) chSet[ch] = 1;
+        for (const ch of Object.keys(sgAcc)) chSet[ch] = 1;
+        const mergedAcc = Object.assign({}, bgAcc, sgAcc);
+        const mergedCreds = Object.assign({}, bgCreds, sgCreds);
+        for (const ch of Object.keys(chSet)) {
+            const snapIds = (snapG && Array.isArray(snapG.accIds[ch])) ? snapG.accIds[ch] : undefined;
+            const snapActive = (snapG && snapG.accActive) ? snapG.accActive[ch] : undefined;
+            const mb = __mergeAccountBucket(bgAcc[ch], sgAcc[ch], snapIds, snapActive, sgCreds[ch], bgCreds[ch]);
+            if (mb.empty) {
+                if (!bgAcc[ch] && !sgAcc[ch]) {
+                    if (sgCreds[ch] === undefined) delete mergedCreds[ch];
+                    continue;
+                }
+                delete mergedAcc[ch];
+                delete mergedCreds[ch];
+            } else {
+                mergedAcc[ch] = { activeId: mb.activeId, list: mb.list };
+                mergedCreds[ch] = mb.cred;
+            }
+        }
+        mg.accounts = mergedAcc;
+        mg.creds = mergedCreds;
+
+        // pendingQr 合并
+        const sgpq = isPlainObject(sg.pendingQr) ? sg.pendingQr : {};
+        const bgpq = isPlainObject(bg.pendingQr) ? bg.pendingQr : {};
+        const mgPq = {};
+        const pqChSet = {};
+        for (const ch of Object.keys(sgpq)) pqChSet[ch] = 1;
+        for (const ch of Object.keys(bgpq)) pqChSet[ch] = 1;
+        if (stateExplicitlyClearedCache) {
+            // 本请求主动清缓存：仅保留清缓存动作发生之后由并发请求新建、且未超过 clearCut 的会话
+            for (const ch of Object.keys(bgpq)) {
+                const bgV = bgpq[ch];
+                const createdAt = __qrCreatedAt(bgV);
+                const wasInSnap = snapG && Object.prototype.hasOwnProperty.call(snapG.pq, ch);
+                if (!wasInSnap && (clearCut <= 0 || createdAt > clearCut)) mgPq[ch] = bgV;
+            }
+        } else {
+            for (const ch of Object.keys(pqChSet)) {
+                const sgV = sgpq[ch];
+                const bgV = bgpq[ch];
+                const delEntry = delMap && Object.prototype.hasOwnProperty.call(delMap, ch) ? delMap[ch] : undefined;
+                const hasDelMark = delEntry !== undefined;
+                const hasSnapCh = Boolean(snapG && Object.prototype.hasOwnProperty.call(snapG.pq, ch));
+                const stateTouched = snapG ? (__canonJson(sgV) !== (hasSnapCh ? snapG.pq[ch] : "undefined")) : true;
+
+                if (hasDelMark) {
+                    // 显式删除：若落盘里已经是另一个新二维码会话，则不删新会话
+                    const bgId = __qrSessId(bgV);
+                    if (bgV !== undefined && bgId && delEntry && bgId !== delEntry) {
+                        mgPq[ch] = bgV;
+                    }
+                    continue;
+                }
+                if (!stateTouched) {
+                    // 本请求未改：完全采用最新落盘（新二维码不丢、已删除不复活）
+                    if (bgV !== undefined) mgPq[ch] = bgV;
+                    else if (!bg || !Object.keys(bg).length) mgPq[ch] = sgV;
+                    continue;
+                }
+                if (sgV === undefined) {
+                    if (bgV === undefined) continue;
+                    // 代码路径直接 delete 但未打标：仅当落盘仍是加载时的同一会话才删，否则保留新会话
+                    if (!snapG || !hasSnapCh || (__qrSessId(bgV) && __qrSessId(bgV) === snapG.pqIds[ch])) continue;
+                    mgPq[ch] = bgV;
+                    continue;
+                }
+                // state 主动写入/更新了该会话
+                if (clearCut > 0) {
+                    const ca = __qrCreatedAt(sgV);
+                    if (ca > 0 && ca <= clearCut) continue; // 清缓存前的旧会话不复活
+                }
+                mgPq[ch] = sgV;
+            }
+        }
+        mg.pendingQr = mgPq;
+        return mg;
+    }
+    function __mergeStateOnSave(state, latest) {
+        const st = (state && typeof state === "object") ? state : {};
+        const base = (latest && typeof latest === "object") ? latest : null;
+        const out = base ? Object.assign({}, base, st) : Object.assign({}, st);
+        try { delete out.__baseSnap; delete out.__deletedQrIds; } catch (_) {}
+
+        const snap = st.__baseSnap && typeof st.__baseSnap === "object" ? st.__baseSnap : null;
+        const baseClearAt = base ? (Number(base.cacheClearedAt) || 0) : 0;
+        const stateClearAt = Number(st.cacheClearedAt) || 0;
+        const snapClearAt = snap ? (Number(snap.cacheClearedAt) || 0) : 0;
+        const stateExplicitlyClearedCache = stateClearAt > snapClearAt;
+        const clearCut = Math.max(baseClearAt, stateExplicitlyClearedCache ? stateClearAt : 0);
+        out.cacheClearedAt = Math.max(baseClearAt, stateClearAt);
+
+        if (snap) {
+            if (state.panelGame === snap.panelGame && base && base.panelGame) out.panelGame = base.panelGame;
+            if (state.deviceSpoof === snap.deviceSpoof && base && base.deviceSpoof !== undefined) out.deviceSpoof = base.deviceSpoof;
+            if (Boolean(state.qrRemember) === snap.qrRemember && base) out.qrRemember = Boolean(base.qrRemember);
+        }
+
+        const bgGames = (base && isPlainObject(base.games)) ? base.games : {};
+        const sgGames = isPlainObject(st.games) ? st.games : {};
+        const mergedGames = Object.assign({}, bgGames, sgGames);
+        const gids = {};
+        for (const g of Object.keys(bgGames)) gids[g] = 1;
+        for (const g of Object.keys(sgGames)) gids[g] = 1;
+        for (const gid of Object.keys(gids)) {
+            const bg = bgGames[gid];
+            const sg = sgGames[gid];
+            if (sg && !bg) {
+                if (clearCut > 0) {
+                    // 清缓存后新建的游戏桶也过滤掉清缓存前的残留二维码
+                    mergedGames[gid] = __mergeGameState(null, sg, null, clearCut, false, (st.__deletedQrIds && st.__deletedQrIds[gid]) || null);
+                } else {
+                    mergedGames[gid] = sg;
+                }
+            } else if (!sg && bg) {
+                mergedGames[gid] = bg;
+            } else if (sg && bg) {
+                const snapG = snap && snap.games ? snap.games[gid] : undefined;
+                const delMap = st.__deletedQrIds && st.__deletedQrIds[gid] ? st.__deletedQrIds[gid] : null;
+                mergedGames[gid] = __mergeGameState(bg, sg, snapG || null, clearCut, stateExplicitlyClearedCache, delMap);
+            }
+        }
+        out.games = mergedGames;
+        return out;
+    }
+    // 原子会话操作：仅在落盘最新状态中该渠道 pendingQr 仍是 sessId 对应会话时执行 fn 并立即落盘。
+    // QX/SR/LN 同步 KV 读-改-写无 await 交错；PP 串入 _pendingFileWrite 队列（task 内部严禁调用 loadState/saveState/flushStateFile 防自锁）。
+    async function __atomicQrMutate(state, gid, ch, sessId, fn) {
+        if (typeof __loadStateRaw === "function" && typeof __saveStateRaw === "function") {
+            let latest = null;
+            try { latest = __loadStateRaw(); } catch (_) {}
+            if (!latest || typeof latest !== "object") latest = JSON.parse(JSON.stringify(state || {}));
+            const curP = latest.games && latest.games[gid] && latest.games[gid].pendingQr && latest.games[gid].pendingQr[ch];
+            if (!curP || __qrSessId(curP) !== sessId) return { ok: false, mismatch: true };
+            const r = fn(curP, latest);
+            if (r === false) return { ok: false, kept: true };
+            try { __saveStateRaw(latest); } catch (_) {}
+            try {
+                if (state && state.games && state.games[gid] && state.games[gid].pendingQr) {
+                    state.games[gid].pendingQr = (latest.games[gid] && latest.games[gid].pendingQr) ? latest.games[gid].pendingQr : state.games[gid].pendingQr;
+                }
+            } catch (_) {}
+            return Object.assign({ ok: true }, (r && typeof r === "object") ? r : {});
+        }
+        let out = { ok: false };
+        const task = async () => {
+            try {
+                const raw = await __readPpStateFileRaw();
+                let latest = null;
+                if (raw) { try { latest = parseState(raw); } catch (_) {} }
+                if (!latest || typeof latest !== "object") latest = JSON.parse(JSON.stringify(state || {}));
+                const curP = latest.games && latest.games[gid] && latest.games[gid].pendingQr && latest.games[gid].pendingQr[ch];
+                if (!curP || __qrSessId(curP) !== sessId) { out = { ok: false, mismatch: true }; return; }
+                const r = fn(curP, latest);
+                if (r === false) { out = { ok: false, kept: true }; return; }
+                const outRaw = JSON.stringify(latest);
+                try { globalThis.__NETEASE_LAST_STATE_RAW = outRaw; } catch (_) {}
+                await writeStateFile(outRaw);
+                try {
+                    if (state && state.games && state.games[gid]) {
+                        state.games[gid].pendingQr = (latest.games[gid] && latest.games[gid].pendingQr) ? latest.games[gid].pendingQr : {};
+                    }
+                } catch (_) {}
+                out = Object.assign({ ok: true }, (r && typeof r === "object") ? r : {});
+            } catch (e) {
+                out = { ok: false, err: String((e && e.message) || e) };
+            }
+        };
+        _pendingFileWrite = (_pendingFileWrite || Promise.resolve()).then(task, task);
+        await flushStateFile();
+        return out;
+    }
+
+async function fetchDirect(url, method, headers, body, extraOpts) {
+        const timeoutMs = 9500;
+        const inner = __fetchDirectRaw(url, method, headers, body, extraOpts);
+        inner.catch(() => {});
+        let timer = null;
+        const timeoutP = new Promise((_, reject) => {
+            timer = setTimeout(() => {
+                const hm = /^https?:\/\/([^/?#]+)/i.exec(String(url || ""));
+                const host = hm ? hm[1] : "";
+                reject(new Error("http_timeout_" + timeoutMs + "ms" + (host ? " (" + host + ")" : "")));
+            }, timeoutMs);
+        });
+        try {
+            return await Promise.race([inner, timeoutP]);
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
+    }
+
+    function loadState() {
+        return __attachBaseSnap(__loadStateRaw());
+    }
+    function saveState(state) {
+        try {
+            let latest = null;
+            try { latest = __loadStateRaw(); } catch (_) {}
+            const merged = __mergeStateOnSave(state, latest);
+            return Boolean(__saveStateRaw(merged));
+        } catch (_) {
+            try { return Boolean(__saveStateRaw(state)); } catch (__) { return false; }
+        }
+    }
+
+
+    function __qrAnchorCount1336(h, a) {
+        var c = 0, i = 0;
+        while ((i = h.indexOf(a, i)) !== -1) { c++; i += a.length; }
+        return c;
+    }
+    function __qrSliceBetween1336(h, startA, endA, newCode) {
+        var sc = __qrAnchorCount1336(h, startA);
+        var ec = __qrAnchorCount1336(h, endA);
+        if (sc !== 1 || ec !== 1) throw new Error("1336 front anchor count mismatch: " + startA + " (" + sc + ") / " + endA + " (" + ec + ")");
+        var s = h.indexOf(startA);
+        var e = h.indexOf(endA, s + startA.length);
+        if (e <= s) throw new Error("1336 front anchor order mismatch: " + startA);
+        var body = newCode.endsWith("\n") ? newCode : (newCode + "\n");
+        return h.slice(0, s) + body + h.slice(e);
+    }
+    function __patchFrontHtml1336(html) {
+        var h = String(html || "");
+        var hasAsyncApi = __qrAnchorCount1336(h, "async function api(p,opt){") === 1;
+        var hasFnApi = !hasAsyncApi && __qrAnchorCount1336(h, "function api(p,opt){") === 1;
+        if (hasFnApi === hasAsyncApi) throw new Error("1336 api anchor missing or ambiguous");
+        h = __qrSliceBetween1336(h, hasFnApi ? "function api(p,opt){" : "async function api(p,opt){", "function renderAll(st){", "async function api(p,opt){\n  const rel=PANEL_PREFIX+\"/api/\"+withGame(p);\n  const method=String((opt&&opt.method)||\"GET\").toUpperCase();\n  const isQr=p.indexOf(\"qr/\")===0;\n  const isPost=method!==\"GET\";\n  const timeoutMs=isQr?48000:(isPost?25000:15000);\n  const inflight=window.__apiInflightGet1336||(window.__apiInflightGet1336={});\n  const key=method+\" \"+rel;\n  if(!isPost&&!isQr&&inflight[key])return inflight[key];\n  const runP=(async function(){\n    let ac=null,timer=null;\n    try{\n      const o=Object.assign({},opt||{});\n      if(typeof AbortController!==\"undefined\"){\n        ac=new AbortController();\n        o.signal=ac.signal;\n        if(opt&&opt.signal){try{opt.signal.addEventListener(\"abort\",function(){try{ac.abort();}catch(e){}});}catch(e){}}\n      }\n      const work=(async function(){\n        const r=await fetch(rel,o);\n        const t=await r.text();\n        let parsed=null;\n        try{parsed=JSON.parse(t);}catch(e){throw new Error(\"面板响应格式异常，请稍后重试\");}\n        return parsed;\n      })();\n      work.catch(function(){});\n      const guard=new Promise(function(_,rej){\n        timer=setTimeout(function(){\n          if(ac){try{ac.abort();}catch(e){}}\n          const err=new Error(\"连接面板超时，请稍后重试\");err.clientTimeout=true;rej(err);\n        },timeoutMs);\n      });\n      const parsed=await Promise.race([work,guard]);\n      if(typeof setConnBadge===\"function\"){try{setConnBadge(true);}catch(e){}}\n      return parsed;\n    }catch(e){\n      if(e&&e.clientTimeout)throw new Error(\"连接面板超时，正在自动恢复\");\n      const msg=String(e&&e.message||e||\"\");\n      if(e&&e.name===\"AbortError\")throw new Error(\"请求已取消或超时，正在重试\");\n      if(/Load failed|NetworkError|Failed to fetch|network/i.test(msg))throw new Error(\"网络连接波动，正在自动恢复\");\n      throw new Error(msg?msg.slice(0,60):\"请求失败，请稍后重试\");\n    }finally{\n      if(timer)clearTimeout(timer);\n    }\n  })();\n  if(!isPost&&!isQr){\n    inflight[key]=runP;\n    const clearK=function(){if(inflight[key]===runP)delete inflight[key];};\n    runP.then(clearK,clearK);\n  }\n  return runP;\n}\n");
+        var openEnd = __qrAnchorCount1336(h, "function openHuaweiWeb(){") === 1 ? "function openHuaweiWeb(){" : "async function pollLoop(";
+        h = __qrSliceBetween1336(h, "async function openQr(ch,name", openEnd, "async function openQr(ch,name,isAuto,webWin){\n  var prevExp=isAuto?(qrS1336().expCnt||0):0;\n  closeQr();\n  var st=qrS1336();\n  st.expCnt=prevExp;st.recFail=0;st.netFail=0;st.done=false;st.ch=ch;st.name=name||ch;st.lastResume=0;\n  window.__qrAutoExp={};\n  activeQrCh=ch;try{qrMeta={ch:ch,name:name||ch};}catch(e){}try{qrGen=st.gen;}catch(e){}\n  var gen=st.gen;\n  const closeWin=function(){if(webWin){try{webWin.close();}catch(e){}}};\n  document.getElementById(\"qrTitle\").textContent=curGameName+\" · \"+(name||ch);\n  document.getElementById(\"qrBox\").innerHTML=\"正在获取二维码...\";\n  document.getElementById(\"qrBox\").style.display=\"\";\n  document.getElementById(\"qrStatus\").textContent=\"初始化中...\";\n  document.getElementById(\"qrTip\").textContent=\"\";\n  document.getElementById(\"qrWebBtn\").style.display=\"none\";\n  var _gb=document.getElementById(\"qrGrantBtn\");if(_gb){_gb.disabled=false;_gb.style.display=\"none\";}\n  var _mrb0=document.getElementById(\"qrManualRefreshBtn\");if(_mrb0)_mrb0.style.display=\"\";\n  document.getElementById(\"qrModal\").classList.add(\"open\");\n  try{\n    const r=await api(\"qr/start?ch=\"+encodeURIComponent(ch));\n    if(gen!==qrS1336().gen||activeQrCh!==ch){closeWin();return;}\n    if(!r||!r.ok){\n      closeWin();\n      document.getElementById(\"qrStatus\").textContent=\"二维码生成失败：\"+((r&&(r.error||r.msg))||\"未知错误\");\n      document.getElementById(\"qrBox\").innerHTML=\"\";\n      if(r&&r.webUrl){const wb=document.getElementById(\"qrWebBtn\");if(wb){wb.href=r.webUrl;wb.textContent=r.webLabel||\"网页登录\";if(String(r.webUrl).indexOf(\"http\")===0)wb.setAttribute(\"target\",\"_blank\");else wb.removeAttribute(\"target\");wb.style.display=\"inline-flex\";}}\n      var _mrbE=document.getElementById(\"qrManualRefreshBtn\");if(_mrbE)_mrbE.style.display=\"inline-block\";\n      st.done=true;\n      return;\n    }\n    if(r.kind===\"img\")document.getElementById(\"qrBox\").innerHTML='<img src=\"'+r.qrImg+'\" alt=\"扫码登录二维码\">';\n    else document.getElementById(\"qrBox\").innerHTML=QR.renderSvg(r.qrText);\n    document.getElementById(\"qrTip\").textContent=r.tip||\"\";\n    document.getElementById(\"qrStatus\").textContent=\"等待扫码确认...\";\n    if(r.webUrl){const wb=document.getElementById(\"qrWebBtn\");wb.href=r.webUrl;wb.textContent=r.webLabel||\"本机网页登录\";if(String(r.webUrl).indexOf(\"http\")===0)wb.setAttribute(\"target\",\"_blank\");else wb.removeAttribute(\"target\");wb.style.display=\"inline-flex\";}\n    if(webWin){if(r.webUrl){try{webWin.location.href=new URL(r.webUrl,location.origin).href;}catch(e){closeWin();}}else closeWin();}\n    var _mrb2=document.getElementById(\"qrManualRefreshBtn\");if(_mrb2)_mrb2.style.display=\"inline-block\";\n    pollLoop();\n  }catch(e){\n    closeWin();\n    if(gen!==qrS1336().gen||activeQrCh!==ch)return;\n    document.getElementById(\"qrStatus\").textContent=\"获取二维码异常：\"+String(e&&e.message||e).slice(0,60)+\"，请点击「刷新二维码」重试\";\n    var _mrbC=document.getElementById(\"qrManualRefreshBtn\");if(_mrbC)_mrbC.style.display=\"inline-block\";\n    st.done=true;\n  }\n}\n");
+        var pollEnd = __qrAnchorCount1336(h, "function openOppo(){") === 1 ? "function openOppo(){" : "let ucCdTimer=";
+        h = __qrSliceBetween1336(h, "async function pollLoop(", pollEnd, "function qrS1336(){\n  if(!window.__qrS1336)window.__qrS1336={gen:0,seq:0,done:false,running:false,timer:null,expCnt:0,recFail:0,netFail:0,lastResume:0,ch:null,name:\"\"};\n  return window.__qrS1336;\n}\nfunction __qrSched1336(fn,ms,gen,ch){\n  var st=qrS1336();\n  if(st.timer)clearTimeout(st.timer);\n  var t=setTimeout(function(){\n    if(st.timer===t)st.timer=null;\n    if(pollTimer===t)pollTimer=null;\n    var cur=qrS1336();\n    if(cur.gen!==gen||activeQrCh!==ch)return;\n    try{fn();}catch(e){}\n  },ms);\n  st.timer=t;pollTimer=t;\n  return t;\n}\nasync function pollLoop(){\n  if(!activeQrCh)return;\n  var st=qrS1336();\n  if(st.done||st.running)return;\n  const ch=activeQrCh;\n  const gen=st.gen;\n  const seq=++st.seq;\n  st.running=true;polling=true;\n  try{\n    const r=await api(\"qr/poll?ch=\"+encodeURIComponent(ch));\n    if(activeQrCh!==ch||st.gen!==gen||st.seq!==seq||st.done)return;\n    if(r&&r.status===\"need_grant\"){\n      st.done=true;\n      var _qb2=document.getElementById(\"qrBox\");if(_qb2)_qb2.style.display=\"none\";\n      document.getElementById(\"qrWebBtn\").style.display=\"none\";\n      document.getElementById(\"qrStatus\").textContent=r.msg||\"该账号尚未授权此游戏，请点击「确认授权」继续\";\n      if(r.tip)document.getElementById(\"qrTip\").textContent=r.tip;\n      var _gb2=document.getElementById(\"qrGrantBtn\");if(_gb2){_gb2.disabled=false;_gb2.style.display=\"inline-block\";}\n      return;\n    }\n    if(r&&r.status===\"ok\"){\n      st.done=true;\n      try{curSelCh=ch;}catch(e){}\n      document.getElementById(\"qrStatus\").textContent=\"登录成功：\"+(r.nick||\"\");\n      if(typeof toast===\"function\"){try{toast(\"登录成功，请重新登录 \"+curGameName);}catch(e){}}\n      setTimeout(function(){if(qrS1336().gen===gen&&activeQrCh===ch){closeQr();if(typeof refresh===\"function\")refresh();}},900);\n      return;\n    }\n    if(r&&r.status===\"expired\"){\n      var mExp=String(r.msg||\"\");\n      var isCancel=r.code===\"canceled\"||mExp.indexOf(\"取消\")>=0;\n      if(!isCancel&&(st.expCnt||0)<1){\n        st.expCnt=(st.expCnt||0)+1;\n        document.getElementById(\"qrStatus\").textContent=\"二维码已过期，正在自动换新…\";\n        __qrSched1336(function(){openQr(ch,st.name||ch,true);},800,gen,ch);\n        return;\n      }\n      st.done=true;\n      document.getElementById(\"qrStatus\").textContent=(mExp||\"二维码已过期\")+(mExp.indexOf(\"刷新二维码\")>=0?\"\":\"（请点击「刷新二维码」）\");\n      var _mrbe=document.getElementById(\"qrManualRefreshBtn\");if(_mrbe)_mrbe.style.display=\"inline-block\";\n      return;\n    }\n    if(r&&r.status===\"error\"){\n      var isRetry=(r.code===\"retry\"||r.recoverable===true);\n      if(isRetry){\n        st.recFail=(st.recFail||0)+1;\n        if(st.recFail<=12){\n          document.getElementById(\"qrStatus\").textContent=r.msg||\"正在自动恢复登录…\";\n          __qrSched1336(pollLoop,2200,gen,ch);\n          return;\n        }\n      }\n      st.done=true;\n      document.getElementById(\"qrStatus\").textContent=(r.msg||r.error||\"登录失败\")+\"（请点击「刷新二维码」重试）\";\n      var _mrber=document.getElementById(\"qrManualRefreshBtn\");if(_mrber)_mrber.style.display=\"inline-block\";\n      return;\n    }\n    if(r&&r.status===\"scanned\"){\n      st.recFail=0;st.netFail=0;\n      document.getElementById(\"qrStatus\").textContent=r.msg||\"已扫码，请在手机上确认...\";\n      __qrSched1336(pollLoop,1500,gen,ch);\n      return;\n    }\n    st.recFail=0;st.netFail=0;\n    if(r&&r.msg)document.getElementById(\"qrStatus\").textContent=r.msg;\n    else{\n      var curTxt=document.getElementById(\"qrStatus\").textContent||\"\";\n      if(curTxt.indexOf(\"等待扫码\")!==0&&curTxt.indexOf(\"已扫码\")!==0&&curTxt.indexOf(\"登录成功\")!==0)document.getElementById(\"qrStatus\").textContent=\"等待扫码确认...\";\n    }\n    __qrSched1336(pollLoop,(ch===\"myapp\"||ch===\"myapp_qq\")?1200:1500,gen,ch);\n  }catch(e){\n    if(activeQrCh!==ch||st.gen!==gen||st.seq!==seq||st.done)return;\n    st.netFail=(st.netFail||0)+1;\n    document.getElementById(\"qrStatus\").textContent=String(e&&e.message||\"网络波动\").slice(0,36)+\"（自动重试中，第\"+st.netFail+\"次）\";\n    __qrSched1336(pollLoop,Math.min(4000,1500+st.netFail*400),gen,ch);\n  }finally{\n    if(st.seq===seq){st.running=false;polling=false;}\n  }\n}\nfunction closeQr(){\n  var _gb3=document.getElementById(\"qrGrantBtn\");if(_gb3)_gb3.style.display=\"none\";\n  var _qb3=document.getElementById(\"qrBox\");if(_qb3)_qb3.style.display=\"\";\n  var st=qrS1336();\n  st.gen++;try{qrGen=st.gen;}catch(e){}\n  st.seq++;st.done=true;st.active=null;st.ch=null;st.running=false;\n  if(st.timer){clearTimeout(st.timer);st.timer=null;}\n  activeQrCh=null;polling=false;\n  if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}\n  document.getElementById(\"qrModal\").classList.remove(\"open\");\n}\nfunction resumeQrPoll(){\n  if(!activeQrCh)return;\n  if(typeof document!==\"undefined\"&&document.hidden)return;\n  var st=qrS1336();\n  if(st.done)return;\n  var now=Date.now();\n  if(now-st.lastResume<400)return;\n  st.lastResume=now;\n  if(st.timer){clearTimeout(st.timer);st.timer=null;}\n  if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}\n  st.seq++;st.running=false;polling=false;\n  pollLoop();\n}\nif(typeof window!==\"undefined\"&&!window.__qrResumeBound1336){\n  window.__qrResumeBound1336=true;\n  var __qrResumeEvt1336=function(){setTimeout(function(){try{resumeQrPoll();}catch(e){}},250);};\n  if(typeof document!==\"undefined\")document.addEventListener(\"visibilitychange\",function(){if(!document.hidden)__qrResumeEvt1336();});\n  window.addEventListener(\"pageshow\",__qrResumeEvt1336);\n  window.addEventListener(\"focus\",__qrResumeEvt1336);\n}\n");
+        h = __qrSliceBetween1336(h, "async function confirmQrGrant(){", "function qrManualRefresh(){", "async function confirmQrGrant(){\n  var ch=activeQrCh;if(!ch)return;\n  var st=qrS1336();var gen=st.gen;\n  var gb=document.getElementById(\"qrGrantBtn\");if(gb)gb.disabled=true;\n  try{\n    var r=await api(\"qr/poll?ch=\"+encodeURIComponent(ch)+\"&confirm=1\");\n    if(activeQrCh!==ch||st.gen!==gen)return;\n    if(r&&r.status===\"ok\"){\n      st.done=true;\n      try{curSelCh=ch;}catch(e){}\n      document.getElementById(\"qrStatus\").textContent=\"登录成功：\"+(r.nick||\"\");\n      if(typeof toast===\"function\")toast(\"登录成功，请重新登录 \"+curGameName);\n      setTimeout(function(){if(st.gen===gen){closeQr();if(typeof refresh===\"function\")refresh();}},900);\n    }else if(r&&r.status===\"expired\"){\n      st.done=true;\n      document.getElementById(\"qrStatus\").textContent=(r.msg||\"登录已过期\")+\"（请点击「刷新二维码」）\";\n      if(gb){gb.disabled=true;gb.style.display=\"none\";}\n      var _mrbG=document.getElementById(\"qrManualRefreshBtn\");if(_mrbG)_mrbG.style.display=\"inline-block\";\n    }else{\n      document.getElementById(\"qrStatus\").textContent=(r&&(r.msg||r.error))||\"授权未完成，正在重试…\";\n      if(gb)gb.disabled=false;\n      st.done=false;st.running=false;polling=false;\n      __qrSched1336(pollLoop,2000,gen,ch);\n    }\n  }catch(e){\n    if(activeQrCh!==ch||st.gen!==gen)return;\n    if(gb)gb.disabled=false;\n    document.getElementById(\"qrStatus\").textContent=\"请求异常：\"+String(e&&e.message||e).slice(0,40);\n    st.done=false;st.running=false;polling=false;\n    __qrSched1336(pollLoop,2500,gen,ch);\n  }\n}\n");
+        h = __qrSliceBetween1336(h, "function qrManualRefresh(){", "let m233Cap=null", "function qrManualRefresh(){if(activeQrCh){window.__qrAutoExp={};openQr(activeQrCh,curGameName||activeQrCh,false);}}\n");
+        var ucOld = '  else if(s.dataset.act==="oppo_sub")selectOppoSub(s.value);\n});';
+        var ucNew = '  else if(s.dataset.act==="oppo_sub")selectOppoSub(s.value);\n  else if(s.dataset.act==="uc_sub"){if(typeof selectUcSub==="function")selectUcSub(s.value);}\n});';
+        if (__qrAnchorCount1336(h, ucOld) !== 1) throw new Error("1336 uc_sub change anchor not found uniquely");
+        h = h.replace(ucOld, ucNew);
+        return h;
+    }
+    const __renderPanelHtmlOrig1336 = renderPanelHtml;
+    renderPanelHtml = function() {
+        return __patchFrontHtml1336(__renderPanelHtmlOrig1336.apply(this, arguments));
+    };
+
+
 
     main().catch((err) => {
         const msg = formatErr(err);

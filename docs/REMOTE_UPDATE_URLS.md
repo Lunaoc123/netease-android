@@ -12,22 +12,22 @@
 
 ## 各平台链接明细
 
-### 1. ProxyPin（当前脚本 `QQ-1335`）
+### 1. ProxyPin（当前脚本 `QQ-1336`）
 - 导入配置（订阅 JSON）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json`
 - 远程更新网址（`remoteUrl`）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`
 - 纯脚本下载（等价路径）：`https://luna.2609026.xyz/script.js`
 
-### 2. Quantumult X（当前脚本 `QX-1335`）
+### 2. Quantumult X（当前脚本 `QX-1336`）
 - 重写订阅（`.conf`）：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1335`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1336`
 
-### 3. Shadowrocket（当前脚本 `SR-1335`）
+### 3. Shadowrocket（当前脚本 `SR-1336`）
 - 模块订阅（`.sgmodule`）：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1335`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1336`
 
-### 4. Loon（当前脚本 `LN-1335`）
+### 4. Loon（当前脚本 `LN-1336`）
 - 插件订阅（`.plugin`）：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1335`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1336`
 - Loon 插件已包含抖音接口 `/netease-panel/api/(?:uc|m233|douyin)/` 的 `requires-body=true` 规则，确保九游、233乐园与抖音短信登录参数正确传递。
 
 ## 仓库内直连脚本（GitHub Raw 备用）
@@ -48,8 +48,9 @@
 
 远端版本与通知清单（GitHub Raw，面板自动读取，无需手动访问）：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json
 
-## 当前版本说明（`1335`）
+## 当前版本说明（`1336`）
 
-- 恢复 QQ-1333 液态玻璃面板外观与卡片布局（紫粉/渐变毛玻璃、内嵌设备伪装三按钮、交流群与问题反馈卡、游戏登录诊断折叠卡、三端远程更新订阅卡、清除网页缓存、验活圆钮、更新日志），保留作者 v2.1.4 完整未改动的 OPPO/vivo 原版二维码后端与国密、设备伪装、抖音、清除缓存后端。
-- 本次为纯 JS 更新（拦截规则与三端配置规则与 1334 一致），`configRequired: false`，旧版面板直接「同步脚本」即可升级到 1335 液态玻璃面板，不会弹出强制重新导入配置提示。
-- 重要更新弹窗首段为「原作者改掉」，下方红色链接与更新链接直达 NAS `/netease/dl/<平台>.js` 强制附件下载路由，点击直接下载保存 `.js` 脚本文件，不再打开纯文本页面。
+- 修复 OPPO、vivo 扫码卡顿与失败：基于持久化状态的原子锁与 `pendingQr` 会话校验防止并发慢请求抹掉二维码或回滚登录模式；网络波动与超时自动重试不再误删二维码会话；OPPO 换票与授权断点落盘、vivo 确认结果先落盘后进入 exchange 换票（绝不保存空 `openToken`），中断后自动续传。
+- 前端扫码轮询支持切回面板自动续上轮询（`visibilitychange`/`pageshow`/`focus` 单飞防抖）、`Headers` 响应头多 `Set-Cookie` 与 `Location` 解析加固、上游请求硬超时防卡死脚本预算。
+- 完整保留 QQ-1333 液态玻璃面板外观与全部二改功能（国密 SM3/SM4 QQ UA、小米 15/18 设备伪装、抖音渠道、清除网页缓存保账号、验活圆钮、反馈群卡、诊断卡），OPPO/vivo 官方出码与加密协议函数保持作者 v2.1.4 原版未改。
+- 本次为纯 JS 更新（拦截规则与三端配置规则与 1334/1335 一致），`configRequired: false`（`configVersion: "1334"`），旧版面板直接「同步脚本」即可升级，不会弹出重新导入配置提示。

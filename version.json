@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "1335",
-  "notifyVersion": "1335",
+  "version": "1336",
+  "notifyVersion": "1336",
   "configVersion": "1334",
   "configRequired": false,
-  "updatedAt": "2026-12-28",
-  "summary": "原作者改掉",
+  "updatedAt": "2026-12-29",
+  "summary": "修复 OPPO、vivo 扫码卡顿与失败：网络波动自动重试不误删会话、换票断点续传、切回面板自动续上轮询（保留液态玻璃与二改功能）",
   "versions": {
-    "proxypin": "QQ-1335",
-    "quantumultx": "QX-1335",
-    "shadowrocket": "SR-1335",
-    "loon": "LN-1335"
+    "proxypin": "QQ-1336",
+    "quantumultx": "QX-1336",
+    "shadowrocket": "SR-1336",
+    "loon": "LN-1336"
   },
   "urls": {
     "proxypin": {
@@ -31,6 +31,19 @@
     }
   },
   "changelog": [
+    {
+      "version": "1336",
+      "date": "2026-12-29",
+      "configRequired": false,
+      "items": [
+        "修复 OPPO、vivo 扫码登录易卡住、报错中断与反复重扫问题：请求超时与 Cookie 响应头解析兼容加固，扫码状态/确认接口网络波动自动重试，不再因网络抖动误删二维码会话。",
+        "OPPO 换票按 check/validate/login 断点落盘并加防重入保护，中途失败自动断点续换无需重扫；已确认扫码拿到登录令牌后，即使二维码过期也继续完成授权登录。",
+        "vivo 确认成功立即落盘进入换票阶段，拉取小号或获取 openToken 失败自动重试，杜绝空 openToken 假成功；仅明确过期或手机取消才停止轮询并显示真实原因。",
+        "修复并发请求携带旧会话快照覆盖新扫码状态的问题：状态统一合并落盘保护，慢请求不会把刚生成的二维码、已切换的登录模式和已保存账号回滚。",
+        "扫码弹窗统一单飞轮询与超时保护，切去系统「设置」扫码再切回面板自动恢复轮询；补全网页登录兜底入口与小号下拉切换事件，完整保留液态玻璃面板外观与全部二改功能。",
+        "本次为纯 JS 脚本更新（拦截规则与三端模块匹配规则不变），configRequired=false，更新脚本即可生效，无需重新导入配置文件。"
+      ]
+    },
     {
       "version": "1335",
       "date": "2026-12-28",
