@@ -45,7 +45,7 @@
 
 ---
 
-## 二、NAS 远程更新中心检查与 v2.1 修复（`nas-server/server.js`）
+## 二、NAS 远程更新中心检查与 v2.1 修复（`NAS 服务端目录server.js`）
 
 ### 本地隔离集成测试结果
 
@@ -68,7 +68,7 @@
 ### 线上部署状态如实记录
 
 - 线上四个平台当前实际分发脚本仍为 `QQ-1322` / `QX-1322` / `SR-1322` / `LN-1322`，公网实测 SHA-256 与上表完全一致，`MODE=custom`、`SYNC_UPSTREAM=false`。
-- 新版 `nas-server/server.js` 已写入 NAS 宿主机映射路径，并已在本机集成测试全部通过；**由于测试环境浏览器重启后飞牛 NAS 访问码验证未通过，尚未执行 Docker 容器重启，故线上运行的服务端进程目前仍为旧代码**。在飞牛 Docker 中重启容器 `proxypin-nas-mirror` 后即可加载上述 v2.1 服务端修复（脚本文件与分发内容不受影响）。
+- 新版 `NAS 服务端目录server.js` 已写入 NAS 宿主机映射路径，并已在本机集成测试全部通过；**由于测试环境浏览器重启后飞牛 NAS 访问码验证未通过，尚未执行 Docker 容器重启，故线上运行的服务端进程目前仍为旧代码**。在飞牛 Docker 中重启容器 `proxypin-nas-mirror` 后即可加载上述 v2.1 服务端修复（脚本文件与分发内容不受影响）。
 
 ## 追加复核（5 轮完整复测与下载链接核验）
 
@@ -87,7 +87,7 @@
 ### 1. 目录分区调整说明
 - `proxypin/`：**ProxyPin 独立专区**（脚本与导入 JSON）。
 - `other-clients/`：**Quantumult X / Shadowrocket / Loon 合集独立文件夹**，内部再按平台分 `quantumultx/`、`shadowrocket/`、`loon/` 子文件夹，互不混杂。
-- `terms/`、`references/`、`nas-server/`、`docs/`、`ai-prompts/` 继续各自独立分区。
+- `terms/`、`references/`、`NAS 服务端目录`、`docs/`、`ai-prompts/` 继续各自独立分区。
 - 四端脚本本体一字节未改：配置中的 `script-path` 与 `remoteUrl` 均指向 NAS 新域名 `https://luna.2609026.xyz/...`，不依赖 GitHub 目录路径。
 
 ### 2. AI 字样扫描结论（四端脚本与配置）

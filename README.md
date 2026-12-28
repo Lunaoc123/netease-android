@@ -16,7 +16,7 @@
 
 ## 仓库目录结构（按模块分文件夹整理）
 
-本仓库把四平台脚本、新增条款、参考来源、NAS 服务端源码、AI 提示词与说明文档分别放在独立文件夹中：
+本仓库把四平台脚本、新增条款、参考来源、AI 提示词与说明文档分别放在独立文件夹中：
 
 | 分区 / 文件夹 | 内容说明 |
 | --- | --- |
@@ -27,7 +27,6 @@
 | └─ [`other-clients/loon/`](other-clients/loon/) | Loon 魔改脚本（`LN-1322`）与插件 `.plugin`（含抖音 `requires-body=true` 修复） |
 | [`terms/`](terms/) | **独立条款分区**：使用条款、免责声明、隐私说明、第三方声明、GPL-3.0 开源补充说明（不改变 GPL-3.0 软件许可条款） |
 | [`references/`](references/) | **参考与指南独立分区**：扫码登录参考项目/链接说明（`REFERENCE_PROJECTS.md`）与九游多渠道切换指南（`UC_MULTI_ACCOUNT_GUIDE.md`） |
-| [`nas-server/`](nas-server/) | **NAS 服务端独立分区**：自有 NAS 远程更新中心服务端源代码（`server.js`，含 `/admin` 安全入口与 v2.1 Bug 修复）及 Compose 配置示例 |
 | [`docs/`](docs/) | **文档独立分区**：四端远程更新/订阅链接汇总（`REMOTE_UPDATE_URLS.md`）与本地测试报告（`TEST_REPORT.md`） |
 | [`ai-prompts/`](ai-prompts/) | **AI 提示词独立分区**：AI 辅助开发说明与代表性提示词（`README.md`） |
 
