@@ -1,27 +1,55 @@
 {
   "schema": 1,
-  "version": "1333",
-  "notifyVersion": "1333",
-  "configVersion": "1333",
-  "configRequired": false,
+  "version": "1334",
+  "notifyVersion": "1334",
+  "configVersion": "1334",
+  "configRequired": true,
   "updatedAt": "2026-12-28",
-  "summary": "面板新增清除网页缓存功能（只清缓存、保留已保存账号），并上线两个独立的 NAS 网络查询与 CDN/IP 查询工具面板",
+  "summary": "【重要更新：需重新获取并导入配置文件】脚本已升级至作者最新原版 v2.1.4，OPPO/vivo 完整采用原版二维码（未做任何修改），修复旧版 OPPO 扫码异常与 vivo 进官服问题；保留国密 QQ UA、设备伪装、抖音渠道、液态玻璃、验活圆钮与清除缓存。因拦截规则与三端配置已变更，仅点「同步脚本」无法完全生效，请点击下方按钮重新获取并导入配置文件！",
   "versions": {
-    "proxypin": "QQ-1333",
-    "quantumultx": "QX-1333",
-    "shadowrocket": "SR-1333",
-    "loon": "LN-1333"
+    "proxypin": "QQ-1334",
+    "quantumultx": "QX-1334",
+    "shadowrocket": "SR-1334",
+    "loon": "LN-1334"
+  },
+  "urls": {
+    "proxypin": {
+      "config": "https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json",
+      "script": "https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js"
+    },
+    "quantumultx": {
+      "config": "https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf",
+      "script": "https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js"
+    },
+    "shadowrocket": {
+      "config": "https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule",
+      "script": "https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js"
+    },
+    "loon": {
+      "config": "https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin",
+      "script": "https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js"
+    }
   },
   "changelog": [
+    {
+      "version": "1334",
+      "date": "2026-12-28",
+      "configRequired": true,
+      "items": [
+        "全面更新至作者最新原版 v2.1.4 内核：合入官方九游游戏小号分页拉取与一键免短信切小号、长效凭证自动续期、233 乐园官方 App 手机号短信+拼图滑块验证与双 Token 自动续期、全渠道凭证在线验活与手动续期、荣耀未授权弹窗确认、深色主题与页脚检查更新加速",
+        "OPPO、vivo 渠道二维码登录完整采用作者 v2.1.4 原版完整实现（函数与协议参数未经任何修改，函数级 SHA-256 与原版逐一比对一致）：点「登录」优先弹出官方二维码，弹窗底部保留「本机网页登录」备用入口；移除旧版自研 OPPO/vivo 桥接拦截与面板域名偏移，恢复官方 mgbsdk.matrix.netease.com 面板通道，修复此前 OPPO 扫码无法登录问题",
+        "同步合入作者 v2.1.2～v2.1.4 修复：ProxyPin 环境检查更新与加载更新日志卡死超时修复（含前端 8 秒超时与防重复请求）、ProxyPin 配置 remoteUrl 按原版去除版本号查询参数防内置拉取命中旧缓存、脚本升级后旧更新日志缓存自动失效",
+        "保留全部二改功能：国密 SM3/SM4 加密与应用宝 QQ 授权 UA 保护、设备伪装（小米型号覆盖 SDK/UA/uni_sauth 字段）、抖音渠道服短信登录、液态玻璃界面与平板适配、右上角抖音群直达链接（已去除作者 GitHub 与 Bilibili 快捷按钮）、「清除网页缓存」按钮（只清缓存保留已存账号）与在线验活刷新圆钮",
+        "【重要：需重新获取并导入配置文件】本次配置同步更新：① ProxyPin 拦截正则恢复作者 v2.1.4 官方域段（移除旧版自研 vivo 桥与多余域段），并为官方域段兼容带 ?game= 等查询串链接（保留官方 OPPO 扫码桥）；② QX/SR 拦截正则与原版一致，内嵌远程脚本地址更新为 1334 版本参数防旧缓存；③ Loon 插件内嵌脚本地址更新，抖音接口组保留 requires-body=true 确保手机号与验证码参数完整传递。仅点「同步脚本」不会更新上述抓包规则与模块配置，请点击「重新获取配置文件」下载并重新导入四端最新配置"
+      ]
+    },
     {
       "version": "1333",
       "date": "2026-12-28",
       "configRequired": false,
       "items": [
         "新增面板底部「清除网页缓存」按钮：一键清理浏览器网页缓存（Cache Storage）、远程更新检查缓存与临时扫码会话残留",
-        "清除缓存只清临时缓存，已保存的账号、登录凭据、当前登录模式、设备伪装设置和已忽略更新记录全部保留，清理后自动刷新面板数据",
-        "同步上线两个独立的网络工具网页（各自独立文件与链接，不合并）：NAS 网络查询面板、CDN 网络面板（含 IP 归属查询）",
-        "本次为纯脚本功能更新，未改动拦截规则与三端配置文件，直接在面板点「同步脚本」即可生效"
+        "清除缓存只清临时缓存，已保存的账号、登录凭据、当前登录模式、设备伪装设置和已忽略更新记录全部保留"
       ]
     },
     {
@@ -29,29 +57,8 @@
       "date": "2026-12-28",
       "configRequired": false,
       "items": [
-        "补回原版型号的账号验活小圆钮：点一下即可刷新并在线检测当前渠道凭据是否有效，失效自动标红",
-        "验活覆盖 4399、哔哩哔哩、华为、荣耀、vivo、OPPO、应用宝(微信/QQ)、九游、快手、233乐园、抖音全部现有渠道，且不会切换你当前选择的登录模式",
-        "新增面板「更新日志」：在页面底部点「更新日志」可随时查看每个版本改了什么",
-        "新增「重要更新通知」：当以后某次更新更换了拦截规则或模块配置、仅靠同步脚本无法生效时，旧面板会自动弹出提醒并提供「重新获取配置文件」直达按钮",
-        "更新检查优先读取 GitHub 更新清单，网络不通时自动改用 NAS 线上脚本核对版本，兼容国内移动网络"
-      ]
-    },
-    {
-      "version": "1330",
-      "date": "2026-12-28",
-      "configRequired": false,
-      "items": [
-        "合入作者新版 OPPO 官方出码与四步换票协议，确认后自动换取渠道服票据",
-        "合入作者新版 vivo 加密扫码参数，保留换票重试与失败绝不切官服保护",
-        "保留账号登录（网页）与扫码登录双入口"
-      ]
-    },
-    {
-      "version": "1329",
-      "date": "2026-12-28",
-      "configRequired": false,
-      "items": [
-        "四端 vivo 扫码闭环与 Cookie 连续性修复，避免误登官服"
+        "恢复验活小圆钮、面板内更新日志与 version.json 重要更新通知机制",
+        "接入自有 NAS 与 GitHub 远程更新通道"
       ]
     }
   ]

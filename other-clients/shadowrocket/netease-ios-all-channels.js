@@ -1,3 +1,4 @@
+// 脚本版本 SR-1334
 /**
  * NetEase iOS Multi-Game & Multi-Channel Switcher + Universal MPay QR Login (Shadowrocket)
  * SPDX-License-Identifier: GPL-3.0-only
@@ -12,13 +13,13 @@
  *        4. bilibili_sdk  - B站渠道服 (扫码登录 + auto.login 自动续期)
  *        5. huawei        - 华为渠道服 (扫码/本机网页登录 + ST 实时签发 gameAuthSign)
  *        6. honor_sdk     - 荣耀渠道服 (扫码/本机网页登录 + configLogin / ST 续期)
- *        7. nearme_vivo   - VIVO 渠道服 (Safari 登录捕获 Cookie + 小号选择)
- *        8. oppo          - OPPO 渠道服 (Safari 登录 OPPO 欢太账号 + 小号选择)
+ *        7. nearme_vivo   - VIVO 渠道服 (扫码/网页登录 + 小号选择)
+ *        8. oppo          - OPPO 渠道服 (扫码/网页登录 + 小号选择)
  *        9. myapp         - 应用宝（微信）渠道服 (微信扫码 + refresh_token 续期)
  *       10. myapp_qq      - 应用宝（QQ）渠道服 (QQ 扫码/一键授权)
- *       11. uc_platform   - 九游渠道服 (控制台短信验证码登录 + refreshLogin 自动续期 + 多账号选择)
+ *       11. uc_platform   - 九游渠道服 (短信登录 + serviceTicket 续期 + 小号切换)
  *       12. kuaishou_new  - 快手渠道服 (Safari 网页授权 + 自动续期)
- *       13. m233          - 233 乐园渠道服 (Safari 网页授权 + 自动续期)
+ *       13. m233          - 233 乐园渠道服 (控制台短信验证码登录 + 双 Token 自动续期)
  *   B. Zero-Official-Account QR Auto-Bridge:
  *      - Active automatically for any game whose current mode is a logged-in third-party channel;
  *        automatically disabled in `official` and `ios` modes (normal QR scan).
@@ -47,6 +48,15 @@
     const PANEL_PATH = "/netease-panel";
     const PANEL_BASE = "https://mgbsdk.matrix.netease.com" + PANEL_PATH;
     const DEFAULT_GAME_ID = "ma75";
+    const SCRIPT_VERSION = "1334";
+    const PLATFORM_ID = "shadowrocket";
+    const PLATFORM_LABEL = "Shadowrocket";
+    const VERSION_CHECK_ENDPOINTS = [
+        { label: "NAS 国内加速源", url: "https://luna.2609026.xyz/netease/version.json", headers: { Accept: "application/json", "Cache-Control": "no-cache" } },
+        { label: "GitHub Raw", url: "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json", headers: { Accept: "application/json", "Cache-Control": "no-cache" } },
+        { label: "GitHub API", url: "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main", headers: { Accept: "application/vnd.github.raw+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "netease-android-custom/1334" } }
+    ];
+    const UPDATE_CHECK_TTL_MS = 6 * 60 * 60 * 1000;
 
     const CHANNEL_COMMON = {
         m4399: {
@@ -167,7 +177,18 @@
             channel: "m233",
             defaultLoginChannel: "233leyuan",
             defaultAppChannel: "allysdk.233leyuan",
-            authPageUrl: "https://app-external.233she.cn/proxy/authorization",
+            appApiBaseUrl: "https://api.233lyly.com",
+            pathAppSendSms: "/auth/v1/sms/phone/login/with/length",
+            pathAppPhoneLogin: "/auth/v1/phone/login",
+            pathAppTokenRenew: "/auth/v1/double/token/renew",
+            pathCaptchaCreate: "/verification/captcha/create",
+            pathCaptchaVerify: "/verification/captcha/verify",
+            captchaBizCode: "ly_login_1wd65k6j",
+            captchaType: "blockPuzzle",
+            appVersionCode: "4918769",
+            ssoBaseUrl: "https://sso.233lyly.com",
+            pathEmpowerCheck: "/sso/sdk/empower/v2/check",
+            pathEmpowerToken: "/sso/sdk/empower/v2/auth/token",
             combineBaseUrl: "https://combine.233lyly.com/",
             pathSsoCheck: "combine/auth/v2/account/sso/check",
             pathAccountCheck: "combine/auth/v2/account/check",
@@ -470,16 +491,16 @@
         { id: "official", name: "网易官服安卓", shortName: "官服安卓", desc: "官服安卓登录，支持原生扫码登录", auth: "none" },
         { id: "4399com", name: "4399 渠道服", shortName: "4399", desc: "Safari 网页授权", auth: "redirect" },
         { id: "bilibili_sdk", name: "B 站渠道服", shortName: "B站", desc: "B站 App 扫码登录", auth: "qr" },
-        { id: "huawei", name: "华为渠道服", shortName: "华为", desc: "华为扫码或本机网页登录", auth: "qr_web" },
-        { id: "honor_sdk", name: "荣耀渠道服", shortName: "荣耀", desc: "荣耀扫码或本机网页登录", auth: "qr_web" },
-        { id: "nearme_vivo", name: "VIVO 渠道服", shortName: "VIVO", desc: "Safari 登录 VIVO 账号 + 支持切换小号", auth: "redirect" },
-        { id: "oppo", name: "OPPO 渠道服", shortName: "OPPO", desc: "Safari 登录 OPPO 欢太账号 + 支持切换小号", auth: "redirect" },
+        { id: "huawei", name: "华为渠道服", shortName: "华为", desc: "扫码或网页登录华为账号", auth: "qr_web" },
+        { id: "honor_sdk", name: "荣耀渠道服", shortName: "荣耀", desc: "扫码或网页登录荣耀账号", auth: "qr_web" },
+        { id: "nearme_vivo", name: "VIVO 渠道服", shortName: "VIVO", desc: "扫码或网页登录 VIVO 账号 · 支持切换小号", auth: "redirect" },
+        { id: "oppo", name: "OPPO 渠道服", shortName: "OPPO", desc: "扫码或网页登录 OPPO 欢太账号 · 支持切换小号", auth: "redirect" },
         { id: "myapp", name: "应用宝（微信）", shortName: "微信", desc: "微信扫码授权", auth: "qr_img" },
         { id: "myapp_qq", name: "应用宝（QQ）", shortName: "QQ", desc: "QQ 扫码或本机 QQ 授权", auth: "qr_web" },
-        { id: "uc_platform", name: "九游渠道服", shortName: "九游", desc: "手机号短信验证码登录", auth: "sms" },
+        { id: "uc_platform", name: "九游渠道服", shortName: "九游", desc: "手机号短信验证码登录 · 支持切换小号", auth: "sms" },
         { id: "kuaishou_new", name: "快手渠道服", shortName: "快手", desc: "Safari 网页授权登录", auth: "redirect" },
-        { id: "m233", name: "233 乐园渠道服", shortName: "233乐园", desc: "Safari 网页授权登录", auth: "redirect" },
-            { id: "douyin", name: "抖音渠道服", shortName: "抖音", desc: "抖音服绑定的网易手机账号短信验证码登录", auth: "douyin_sms" },
+        { id: "m233", name: "233 乐园渠道服", shortName: "233乐园", desc: "手机号短信验证码登录", auth: "sms" },
+        { id: "douyin", name: "抖音渠道服", shortName: "抖音", desc: "抖音服绑定的网易手机账号短信验证码登录", auth: "douyin_sms" },
     ];
 
     const MPAY_QR_CV = "c3.15.0";
@@ -873,7 +894,13 @@
         if (typeof xml !== "string") return "";
         const re = new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">", "i");
         const m = re.exec(xml);
-        return m ? m[1].trim() : "";
+        if (!m) return "";
+        return m[1].trim()
+            .replace(/&lt;/g, "<")
+            .replace(/&gt;/g, ">")
+            .replace(/&quot;/g, "\"")
+            .replace(/&apos;/g, "'")
+            .replace(/&amp;/g, "&");
     }
 
     function parseCookieString(cookieStr) {
@@ -952,636 +979,6 @@
         return MODES.filter((m) => m.auth === "none" || Boolean(getChannelCfg(gameId, m.id)));
     }
 
-    // ── QQ-1321 魔改移植：国密 SM3/SM4、设备伪装、抖音渠道服（基于 Naptila 原版扩展，GPL-3.0-only） ──
-const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
-    const SM3_IV = [0x7380166f, 0x4914b2b9, 0x172442d7, 0xda8a0600, 0xa96f30bc, 0x163138aa, 0xe38dee4d, 0xb0fb0e4e];
-    function sm3Rotl(x, n) { n &= 31; return ((x << n) | (x >>> (32 - n))) >>> 0; }
-    function sm3Bytes(msgBytes) {
-        const m = Array.prototype.slice.call(msgBytes);
-        const bitLen = m.length * 8;
-        m.push(0x80);
-        while (m.length % 64 !== 56) m.push(0);
-        const hi = Math.floor(bitLen / 0x100000000), lo = bitLen >>> 0;
-        for (let i = 3; i >= 0; i--) m.push((hi >>> (i * 8)) & 0xff);
-        for (let i = 3; i >= 0; i--) m.push((lo >>> (i * 8)) & 0xff);
-        const V = SM3_IV.slice(), W = new Array(68), W1 = new Array(64);
-        const P0 = (x) => (x ^ sm3Rotl(x, 9) ^ sm3Rotl(x, 17)) >>> 0;
-        const P1 = (x) => (x ^ sm3Rotl(x, 15) ^ sm3Rotl(x, 23)) >>> 0;
-        for (let off = 0; off < m.length; off += 64) {
-            for (let i = 0; i < 16; i++) {
-                const j = off + i * 4;
-                W[i] = ((m[j] << 24) | (m[j + 1] << 16) | (m[j + 2] << 8) | m[j + 3]) >>> 0;
-            }
-            for (let i = 16; i < 68; i++) W[i] = (P1((W[i - 16] ^ W[i - 9] ^ sm3Rotl(W[i - 3], 15)) >>> 0) ^ sm3Rotl(W[i - 13], 7) ^ W[i - 6]) >>> 0;
-            for (let i = 0; i < 64; i++) W1[i] = (W[i] ^ W[i + 4]) >>> 0;
-            let [A, B, C, D, E, F, G, H] = V;
-            for (let j = 0; j < 64; j++) {
-                const Tj = j < 16 ? 0x79cc4519 : 0x7a879d8a;
-                const A12 = sm3Rotl(A, 12);
-                const SS1 = sm3Rotl((((A12 + E) >>> 0) + sm3Rotl(Tj, j % 32)) >>> 0, 7);
-                const SS2 = (SS1 ^ A12) >>> 0;
-                const FF = j < 16 ? (A ^ B ^ C) : ((A & B) | (A & C) | (B & C));
-                const GG = j < 16 ? (E ^ F ^ G) : ((E & F) | ((~E) & G));
-                const TT1 = ((((FF >>> 0) + D) >>> 0) + SS2 + W1[j]) >>> 0;
-                const TT2 = ((((GG >>> 0) + H) >>> 0) + SS1 + W[j]) >>> 0;
-                D = C; C = sm3Rotl(B, 9); B = A; A = TT1;
-                H = G; G = sm3Rotl(F, 19); F = E; E = P0(TT2);
-            }
-            V[0] = (V[0] ^ A) >>> 0; V[1] = (V[1] ^ B) >>> 0; V[2] = (V[2] ^ C) >>> 0; V[3] = (V[3] ^ D) >>> 0;
-            V[4] = (V[4] ^ E) >>> 0; V[5] = (V[5] ^ F) >>> 0; V[6] = (V[6] ^ G) >>> 0; V[7] = (V[7] ^ H) >>> 0;
-        }
-        const out = [];
-        for (let i = 0; i < 8; i++) {
-            const x = V[i];
-            out.push((x >>> 24) & 0xff, (x >>> 16) & 0xff, (x >>> 8) & 0xff, x & 0xff);
-        }
-        return out;
-    }
-    function hmacSm3Raw(keyBytes, msgBytes) {
-        let kb = Array.prototype.slice.call(keyBytes);
-        if (kb.length > 64) kb = sm3Bytes(kb);
-        while (kb.length < 64) kb.push(0);
-        const ipad = kb.map((x) => x ^ 0x36);
-        const opad = kb.map((x) => x ^ 0x5c);
-        return sm3Bytes(opad.concat(sm3Bytes(ipad.concat(Array.prototype.slice.call(msgBytes)))));
-    }
-    const SM4_SBOX = [
-        0xd6,0x90,0xe9,0xfe,0xcc,0xe1,0x3d,0xb7,0x16,0xb6,0x14,0xc2,0x28,0xfb,0x2c,0x05,
-        0x2b,0x67,0x9a,0x76,0x2a,0xbe,0x04,0xc3,0xaa,0x44,0x13,0x26,0x49,0x86,0x06,0x99,
-        0x9c,0x42,0x50,0xf4,0x91,0xef,0x98,0x7a,0x33,0x54,0x0b,0x43,0xed,0xcf,0xac,0x62,
-        0xe4,0xb3,0x1c,0xa9,0xc9,0x08,0xe8,0x95,0x80,0xdf,0x94,0xfa,0x75,0x8f,0x3f,0xa6,
-        0x47,0x07,0xa7,0xfc,0xf3,0x73,0x17,0xba,0x83,0x59,0x3c,0x19,0xe6,0x85,0x4f,0xa8,
-        0x68,0x6b,0x81,0xb2,0x71,0x64,0xda,0x8b,0xf8,0xeb,0x0f,0x4b,0x70,0x56,0x9d,0x35,
-        0x1e,0x24,0x0e,0x5e,0x63,0x58,0xd1,0xa2,0x25,0x22,0x7c,0x3b,0x01,0x21,0x78,0x87,
-        0xd4,0x00,0x46,0x57,0x9f,0xd3,0x27,0x52,0x4c,0x36,0x02,0xe7,0xa0,0xc4,0xc8,0x9e,
-        0xea,0xbf,0x8a,0xd2,0x40,0xc7,0x38,0xb5,0xa3,0xf7,0xf2,0xce,0xf9,0x61,0x15,0xa1,
-        0xe0,0xae,0x5d,0xa4,0x9b,0x34,0x1a,0x55,0xad,0x93,0x32,0x30,0xf5,0x8c,0xb1,0xe3,
-        0x1d,0xf6,0xe2,0x2e,0x82,0x66,0xca,0x60,0xc0,0x29,0x23,0xab,0x0d,0x53,0x4e,0x6f,
-        0xd5,0xdb,0x37,0x45,0xde,0xfd,0x8e,0x2f,0x03,0xff,0x6a,0x72,0x6d,0x6c,0x5b,0x51,
-        0x8d,0x1b,0xaf,0x92,0xbb,0xdd,0xbc,0x7f,0x11,0xd9,0x5c,0x41,0x1f,0x10,0x5a,0xd8,
-        0x0a,0xc1,0x31,0x88,0xa5,0xcd,0x7b,0xbd,0x2d,0x74,0xd0,0x12,0xb8,0xe5,0xb4,0xb0,
-        0x89,0x69,0x97,0x4a,0x0c,0x96,0x77,0x7e,0x65,0xb9,0xf1,0x09,0xc5,0x6e,0xc6,0x84,
-        0x18,0xf0,0x7d,0xec,0x3a,0xdc,0x4d,0x20,0x79,0xee,0x5f,0x3e,0xd7,0xcb,0x39,0x48,
-    ];
-    const SM4_FK = [0xa3b1bac6, 0x56aa3350, 0x677d9197, 0xb27022dc];
-    const SM4_CK = [];
-    for (let i = 0; i < 32; i++) {
-        let w = 0;
-        for (let j = 0; j < 4; j++) w = (w << 8) | (((4 * i + j) * 7) & 0xff);
-        SM4_CK.push(w >>> 0);
-    }
-    function sm4Tau(a) {
-        return ((SM4_SBOX[(a >>> 24) & 0xff] << 24) | (SM4_SBOX[(a >>> 16) & 0xff] << 16) | (SM4_SBOX[(a >>> 8) & 0xff] << 8) | SM4_SBOX[a & 0xff]) >>> 0;
-    }
-    function sm4L(b) { return (b ^ sm3Rotl(b, 2) ^ sm3Rotl(b, 10) ^ sm3Rotl(b, 18) ^ sm3Rotl(b, 24)) >>> 0; }
-    function sm4Lp(b) { return (b ^ sm3Rotl(b, 13) ^ sm3Rotl(b, 23)) >>> 0; }
-    function sm4ExpandKey(key) {
-        const K = SM4_FK.map((k, i) => ((k ^ ((key[i * 4] << 24) | (key[i * 4 + 1] << 16) | (key[i * 4 + 2] << 8) | key[i * 4 + 3])) >>> 0));
-        const rk = new Array(32);
-        for (let i = 0; i < 32; i++) {
-            const t = (K[i + 1] ^ K[i + 2] ^ K[i + 3] ^ SM4_CK[i]) >>> 0;
-            K[i + 4] = (K[i] ^ sm4Lp(sm4Tau(t))) >>> 0;
-            rk[i] = K[i + 4];
-        }
-        return rk;
-    }
-    function sm4DecryptBlock(inp, rk) {
-        const X = new Array(36);
-        for (let i = 0; i < 4; i++) X[i] = ((inp[i * 4] << 24) | (inp[i * 4 + 1] << 16) | (inp[i * 4 + 2] << 8) | inp[i * 4 + 3]) >>> 0;
-        for (let i = 0; i < 32; i++) {
-            const t = (X[i + 1] ^ X[i + 2] ^ X[i + 3] ^ rk[i]) >>> 0;
-            X[i + 4] = (X[i] ^ sm4L(sm4Tau(t))) >>> 0;
-        }
-        const out = new Uint8Array(16);
-        for (let i = 0; i < 4; i++) {
-            const v = X[35 - i];
-            out[i * 4] = (v >>> 24) & 0xff; out[i * 4 + 1] = (v >>> 16) & 0xff; out[i * 4 + 2] = (v >>> 8) & 0xff; out[i * 4 + 3] = v & 0xff;
-        }
-        return out;
-    }
-    function sm4CbcDecrypt(cipherBytes, key, iv) {
-        if (cipherBytes.length === 0 || cipherBytes.length % 16 !== 0) throw new Error("sm4_bad_len");
-        const rk = sm4ExpandKey(key).slice().reverse();
-        const out = new Uint8Array(cipherBytes.length);
-        let prev = iv;
-        for (let off = 0; off < cipherBytes.length; off += 16) {
-            const cur = cipherBytes.subarray(off, off + 16);
-            const dec = sm4DecryptBlock(cur, rk);
-            for (let i = 0; i < 16; i++) out[off + i] = dec[i] ^ prev[i];
-            prev = cur;
-        }
-        const padLen = out[out.length - 1];
-        if (padLen < 1 || padLen > 16 || padLen > out.length) throw new Error("sm4_bad_pad");
-        for (let i = out.length - padLen; i < out.length; i++) {
-            if (out[i] !== padLen) throw new Error("sm4_bad_pad");
-        }
-        return out.subarray(0, out.length - padLen);
-    }
-    function decryptUaConst(encB64) {
-        const raw = base64DecodeBytes(encB64);
-        if (raw.length < 49 || raw[0] !== 2) throw new Error("ua_blob_bad");
-        const seed = utf8ToBytes(QQ_UA_SM_KEY_PARTS.join(""));
-        const keyMat = sm3Bytes(seed.concat(utf8ToBytes("|sm4-key")));
-        const key = new Uint8Array(keyMat.slice(0, 16));
-        const macKey = sm3Bytes(seed.concat(utf8ToBytes("|hmac-sm3")));
-        const iv = raw.subarray(1, 17);
-        const ct = raw.subarray(17, raw.length - 32);
-        const mac = raw.subarray(raw.length - 32);
-        const macInput = Array.prototype.slice.call(iv).concat(Array.prototype.slice.call(ct));
-        const expected = hmacSm3Raw(macKey, macInput);
-        let diff = 0;
-        for (let i = 0; i < 32; i++) diff |= (mac[i] ^ expected[i]);
-        if (diff !== 0) throw new Error("ua_blob_mac_bad");
-        return bytesToUtf8(sm4CbcDecrypt(ct, key, iv));
-    }
-
-    const DEVICE_SPOOF_PROFILES = {
-        mi15: {
-            id: "mi15", label: "小米 15",
-            brand: "Xiaomi", manufacturer: "Xiaomi",
-            model: "Xiaomi 15", modelCode: "24129PN74C",
-            device: "dada", product: "dada", board: "sun", hardware: "qcom",
-            androidVersion: "15", sdkInt: 35, buildId: "AQ3A.250101.001",
-            width: 1200, height: 2670, density: 3,
-            romVersion: "HyperOS 2.0.101.0.VOCCNXM",
-            ua: "Mozilla/5.0 (Linux; Android 15; Xiaomi 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
-        },
-        mi18: {
-            id: "mi18", label: "小米 18",
-            brand: "Xiaomi", manufacturer: "Xiaomi",
-            model: "Xiaomi 18", modelCode: "26128PN74C",
-            device: "dada2", product: "dada2", board: "sun2", hardware: "qcom",
-            androidVersion: "17", sdkInt: 37, buildId: "CP2A.260801.001",
-            width: 1200, height: 2670, density: 3,
-            romVersion: "HyperOS 4.0.101.0.VOCCNXM",
-            ua: "Mozilla/5.0 (Linux; Android 17; Xiaomi 18) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
-        },
-    };
-
-    function normalizeDeviceSpoofMode(v) {
-        const s = String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-        if (s === "mi15" || s === "xiaomi15" || s === "15") return "mi15";
-        if (s === "mi18" || s === "xiaomi18" || s === "18") return "mi18";
-        return "off";
-    }
-
-    function getDeviceSpoofProfile(state) {
-        const mode = normalizeDeviceSpoofMode(state && state.deviceSpoof);
-        return mode === "off" ? null : (DEVICE_SPOOF_PROFILES[mode] || null);
-    }
-
-    function ensureSpoofDeviceIds(state, gameId, profile) {
-        const gs = getGameState(state, gameId);
-        if (!isPlainObject(gs.spoofDevices)) gs.spoofDevices = {};
-        let ids = gs.spoofDevices[profile.id];
-        if (!isPlainObject(ids) || !ids.udid || !ids.deviceid) {
-            const mac = [];
-            for (let i = 0; i < 6; i++) mac.push(randomHex(2).toUpperCase());
-            mac[0] = ((parseInt(mac[0], 16) & 0xfe) | 0x02).toString(16).toUpperCase().padStart(2, "0");
-            ids = {
-                udid: randomHex(32),
-                deviceid: randomHex(32),
-                device_uuid: randomUuid(),
-                androidId: randomHex(16),
-                oaid: randomUuid(),
-                vaid: randomHex(32),
-                imei: "86" + randomDigits(13),
-                mac: mac.join(":"),
-                serial: randomHex(12).toUpperCase(),
-                onlyId: randomHex(16),
-                createdAt: Date.now(),
-            };
-            gs.spoofDevices[profile.id] = ids;
-            saveState(state);
-        }
-        return ids;
-    }
-
-    function sanitizeSpoofText(v, profile) {
-        if (v === undefined || v === null) return v;
-        let s = String(v);
-        if (!/iPhone|iPad|iPod|\biOS\b|iPhone OS|Mac OS X|CFNetwork|Darwin|Mobile\/15E148|\bApple\b/i.test(s)) return s;
-        s = s.replace(/iPhone OS\s*[\d._]+/gi, "Android " + profile.androidVersion)
-             .replace(/\biOS\b(\s*[|/:;\s]\s*)\d+(?:[._]\d+)*/g, "Android$1" + profile.androidVersion)
-             .replace(/iPhone(?:\s*\d+(?:[,.]\d+|%2C\d+)?)?(?:\s*Pro(?:\s*Max)?)?/gi, profile.model)
-             .replace(/iPad(?:\s*\d+(?:[,.]\d+)?)?(?:\s*Pro)?/gi, profile.model)
-             .replace(/iPod(?:\s*\d+(?:[,.]\d+)?)?/gi, profile.model)
-             .replace(/\biOS\b/g, "Android")
-             .replace(/\bCFNetwork\b/gi, "okhttp")
-             .replace(/\bDarwin\b/gi, "Linux")
-             .replace(/Mac OS X/gi, "Android " + profile.androidVersion)
-             .replace(/Mobile\/15E148/g, "Mobile")
-             .replace(/\bApple\b/g, profile.brand);
-        return s;
-    }
-
-    function applySpoofFields(obj, profile, ids, force) {
-        if (!isPlainObject(obj)) return obj;
-        const setExisting = (keys, value) => {
-            for (const k of keys) {
-                if (Object.prototype.hasOwnProperty.call(obj, k)) obj[k] = value;
-            }
-        };
-        setExisting(["brand", "deviceBrand", "device_brand", "deviceManufacturer", "device_manufacturer", "devicevendor", "brandName", "brand_name"], profile.brand);
-        setExisting(["manufacturer"], profile.manufacturer);
-        setExisting(["model", "deviceModel", "device_model", "phoneType", "phone_type", "phoneModel", "phone_model", "devicemodel", "marketName", "market_name", "modelName", "model_name"], profile.model);
-        setExisting(["androidVersion", "android_version", "osVersion", "os_version", "osversion", "systemVersion"], profile.androidVersion);
-        setExisting(["os", "osType", "os_type", "os_name", "osName"], "android");
-        setExisting(["sdkInt", "sdk_int", "apiLevel", "api_level", "osVersionCode"], profile.sdkInt);
-        setExisting(["buildId", "build_id", "romBuildDisplay"], profile.buildId);
-        setExisting(["product", "deviceProduct", "device_product"], profile.product);
-        setExisting(["device", "deviceName", "device_name", "codename"], profile.device);
-        setExisting(["board"], profile.board);
-        setExisting(["hardware"], profile.hardware);
-        for (const dk of ["deviceType", "device_type"]) {
-            if (Object.prototype.hasOwnProperty.call(obj, dk) && /iphone|ipad|ipod|apple|ios/i.test(String(obj[dk] || ""))) obj[dk] = "phone";
-        }
-        setExisting(["udid", "sdk_udid", "android_id", "androidId"], ids.udid);
-        setExisting(["deviceid", "device_id", "deviceId"], ids.deviceid);
-        setExisting(["oaid"], ids.oaid);
-        setExisting(["vaid"], ids.vaid);
-        setExisting(["imei"], ids.imei);
-        setExisting(["mac"], ids.mac);
-        setExisting(["serial", "serialNum"], ids.serial);
-        setExisting(["width", "wd", "displayWidth", "screenWidth"], profile.width);
-        setExisting(["height", "ht", "displayHeight", "screenHeight"], profile.height);
-        setExisting(["density", "dpi"], profile.density);
-        if (force) {
-            obj.brand = profile.brand;
-            obj.manufacturer = profile.manufacturer;
-            obj.model = profile.model;
-            obj.os = "android";
-            obj.osType = "android";
-            obj.platform = "ad";
-            obj.os_version = profile.androidVersion;
-            obj.android_version = profile.androidVersion;
-            obj.sdkInt = profile.sdkInt;
-            obj.buildId = profile.buildId;
-            obj.deviceid = ids.deviceid;
-            obj.udid = ids.udid;
-            obj.sdk_udid = ids.udid;
-            obj.mac = ids.mac;
-            obj.imei = ids.imei;
-            obj.oaid = ids.oaid;
-            obj.vaid = ids.vaid;
-            obj.resolution = profile.width + "*" + profile.height;
-            obj.density = String(profile.density);
-            obj.product = profile.product;
-            obj.device = profile.device;
-            obj.board = profile.board;
-            obj.hardware = profile.hardware;
-        }
-        return obj;
-    }
-
-    function sanitizeSpoofValue(v, profile, ids, depth, seen) {
-        if (typeof v !== "string") return v;
-        const trimmed = v.trim();
-        if ((trimmed.charAt(0) === "{" && trimmed.charAt(trimmed.length - 1) === "}") ||
-            (trimmed.charAt(0) === "[" && trimmed.charAt(trimmed.length - 1) === "]")) {
-            try {
-                const parsed = JSON.parse(v);
-                applySpoofDeep(parsed, profile, ids, depth, seen);
-                return JSON.stringify(parsed);
-            } catch (_) {}
-        }
-        return sanitizeSpoofText(v, profile);
-    }
-
-    function applySpoofDeep(obj, profile, ids, depth, seen) {
-        if (!obj || typeof obj !== "object" || depth > 6) return obj;
-        if (seen.has(obj)) return obj;
-        seen.add(obj);
-        if (Array.isArray(obj)) {
-            for (let i = 0; i < obj.length; i++) {
-                if (obj[i] && typeof obj[i] === "object") applySpoofDeep(obj[i], profile, ids, depth + 1, seen);
-                else if (typeof obj[i] === "string") obj[i] = sanitizeSpoofValue(obj[i], profile, ids, depth + 1, seen);
-            }
-            return obj;
-        }
-        if (isPlainObject(obj)) applySpoofFields(obj, profile, ids, false);
-        const skip = { aim_info: 1, hostid: 1, sessionid: 1, sdkuid: 1, username: 1, sdk_version: 1, sign: 1, signature: 1, session: 1, token: 1, atk: 1, openid: 1, access_key: 1 };
-        for (const k of Object.keys(obj)) {
-            if (skip[k] || k === "aim_info") continue;
-            const v = obj[k];
-            if (v && typeof v === "object") {
-                if (!isPlainObject(v) && !Array.isArray(v)) continue;
-                applySpoofDeep(v, profile, ids, depth + 1, seen);
-            } else if (typeof v === "string") {
-                obj[k] = sanitizeSpoofValue(v, profile, ids, depth + 1, seen);
-            }
-        }
-        return obj;
-    }
-
-    function applyDeviceSpoofToPayload(payload, state, gameId) {
-        const profile = getDeviceSpoofProfile(state);
-        if (!profile || !isPlainObject(payload)) return null;
-        const ids = ensureSpoofDeviceIds(state, gameId, profile);
-        const keepIds = {};
-        for (const dk of ["udid", "sdk_udid", "deviceid", "device_id", "deviceId"]) {
-            if (Object.prototype.hasOwnProperty.call(payload, dk) && payload[dk] !== undefined && payload[dk] !== null && payload[dk] !== "") keepIds[dk] = payload[dk];
-        }
-        applySpoofFields(payload, profile, ids, false);
-        if (isPlainObject(payload.aim_info)) {
-            applySpoofFields(payload.aim_info, profile, ids, true);
-        } else if (typeof payload.aim_info === "string" && payload.aim_info) {
-            let aimObj = null, encoded = false, b64 = false;
-            try { aimObj = JSON.parse(payload.aim_info); } catch (_) {}
-            if (!isPlainObject(aimObj)) {
-                try {
-                    const dec = decodeURIComponent(payload.aim_info);
-                    if (dec.trim().charAt(0) === "{") { aimObj = JSON.parse(dec); encoded = true; }
-                } catch (_) {}
-            }
-            if (!isPlainObject(aimObj) && /^[A-Za-z0-9+/]{20,}={0,2}$/.test(payload.aim_info)) {
-                try {
-                    const dec = base64DecodeUtf8(payload.aim_info);
-                    if (dec.trim().charAt(0) === "{") { aimObj = JSON.parse(dec); b64 = true; }
-                } catch (_) {}
-            }
-            if (isPlainObject(aimObj)) {
-                applySpoofFields(aimObj, profile, ids, true);
-                const aimJson = JSON.stringify(aimObj);
-                payload.aim_info = b64 ? base64EncodeUtf8(aimJson) : (encoded ? encodeURIComponent(aimJson) : aimJson);
-            }
-        }
-        applySpoofDeep(payload, profile, ids, 0, new WeakSet());
-        for (const dk of Object.keys(keepIds)) payload[dk] = keepIds[dk];
-        if (typeof payload.sdklog === "string") payload.sdklog = sanitizeSpoofText(payload.sdklog, profile);
-        if (typeof payload.sdk_log === "string") payload.sdk_log = sanitizeSpoofText(payload.sdk_log, profile);
-        if (!Object.prototype.hasOwnProperty.call(payload, "os_version") && !Object.prototype.hasOwnProperty.call(payload, "android_version")) {
-            payload.os_version = profile.androidVersion;
-        }
-        return profile;
-    }
-
-    function getQqAuthUa(state) {
-        const profile = getDeviceSpoofProfile(state);
-        if (profile) return profile.ua;
-        return decryptUaConst(CHANNEL_COMMON.myapp._qqUaEnc);
-    }
-
-    function applyDeviceSpoofUserAgent(headers, profile, ids) {
-        if (!isPlainObject(headers) || !profile) return;
-        const safeIds = ids || { udid: "", deviceid: "", oaid: "", vaid: "", imei: "", mac: "", serial: "" };
-        const k = findHeaderKey(headers, "User-Agent");
-        if (k) headers[k] = profile.ua;
-        else headers["User-Agent"] = profile.ua;
-        for (const hn of ["Sec-CH-UA-Platform", "sec-ch-ua-platform"]) {
-            const hk = findHeaderKey(headers, hn);
-            if (hk) headers[hk] = '"Android"';
-        }
-        const hm = findHeaderKey(headers, "Sec-CH-UA-Model");
-        if (hm) headers[hm] = '"' + profile.model + '"';
-        for (const k2 of Object.keys(headers)) {
-            const low = k2.toLowerCase();
-            if (low === "content-length" || low === "x-client-sign" || low === "x-gas-timestamp" || low === "x-gas-nonce" || low === "host" || low === "authorization") continue;
-            let v = headers[k2];
-            if (typeof v !== "string") continue;
-            if (low === "x-device-model" || low === "x-phone-model") { headers[k2] = profile.model; continue; }
-            if (low === "x-device-brand") { headers[k2] = profile.brand; continue; }
-            const trimmed = v.trim();
-            if ((trimmed.charAt(0) === "{" && trimmed.charAt(trimmed.length - 1) === "}") || (trimmed.charAt(0) === "[" && trimmed.charAt(trimmed.length - 1) === "]")) {
-                try {
-                    const j = JSON.parse(v);
-                    applySpoofDeep(j, profile, safeIds, 0, new WeakSet());
-                    headers[k2] = JSON.stringify(j);
-                    continue;
-                } catch (_) {}
-            }
-            headers[k2] = sanitizeSpoofText(v, profile);
-        }
-    }
-
-    const DOUYIN_MPay_PKG = {
-        ma75: "com.netease.sky",
-        g66: "com.netease.mrzh",
-        h55: "com.netease.dwrg",
-        g37: "com.netease.onmyoji",
-        u5: "com.netease.party",
-        ma78: "com.netease.pes",
-    };
-
-    function douyinMpayDevice(state, gameId) {
-        const gs = getGameState(state, gameId);
-        let dev = gs.devices.douyinMpay;
-        const devId = isPlainObject(dev) && dev.deviceId ? String(dev.deviceId) : "amawwlhytlrc6kox-d";
-        const nativeUdid = devId.replace(/-d$/, "");
-        if (!isPlainObject(dev) || dev.deviceId !== devId || dev.deviceUdid !== nativeUdid) {
-            dev = { deviceId: devId, deviceUdid: nativeUdid };
-            gs.devices.douyinMpay = dev;
-            saveState(state);
-        }
-        return dev;
-    }
-
-    function douyinMpayPackage(gameId) {
-        const gid = resolveGameId(gameId);
-        return DOUYIN_MPay_PKG[gid] || "com.netease.dwrg";
-    }
-
-    async function douyinMpayPost(gameId, dev, apiPath, formObj, extraQs) {
-        const pkgName = douyinMpayPackage(gameId);
-        const qs = {
-            game_id: resolveGameId(gameId),
-            jf_game_id: resolveGameId(gameId),
-            gv: "261620155",
-            gvn: "2026.0611.0155",
-            cv: "a5.15.0",
-            sv: "34",
-            app_type: "games",
-            app_mode: "2",
-            lang: "zh",
-            device_udid: dev.deviceUdid,
-            device_id: dev.deviceId,
-            mcount_app_key: "EEkEEXLymcNjM42yLY3Bn6AO15aGy4yq",
-            mcount_transaction_id: randomHex(32) + "-1",
-            transid: randomHex(32),
-            sc: "0",
-            app_channel: "netease",
-            pkg_channel: "netease",
-        };
-        const qStr = Object.keys(qs).map((k) => quoteStrict(k) + "=" + quoteStrict(qs[k])).join("&");
-        const url = "https://service.mkey.163.com/mpay" + apiPath + "?" + qStr + (extraQs ? "&" + extraQs : "");
-        const bodyObj = Object.assign({ cv: "a5.15.0" }, formObj || {});
-        const headers = {
-            "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": pkgName + "/261620155 NeteaseMobileGame/a5.15.0 (Pixel 7;34)",
-            "Accept-Language": "zh-cn",
-        };
-        const r = await fetchDirect(url, "POST", headers, encodeForm(bodyObj), 15000);
-        let j = null;
-        try { j = JSON.parse(r && r.body ? String(r.body) : ""); } catch (_) {}
-        if (!isPlainObject(j)) {
-            throw new Error("MPay 接口响应异常（HTTP " + (r ? (r.statusCode || r.status || 0) : 0) + "）");
-        }
-        return j;
-    }
-
-    function douyinMpayOk(j) {
-        if (!isPlainObject(j)) return false;
-        if (j.code === undefined || j.code === null) return !j.reason;
-        return Number(j.code) === 0;
-    }
-
-    function douyinMpayErr(j, fallback) {
-        if (!isPlainObject(j)) return fallback;
-        const reason = j.reason ? String(j.reason) : (j.msg ? String(j.msg) : "");
-        const code = j.code !== undefined && j.code !== null ? String(j.code) : "";
-        if (reason) return reason + (code ? "（code " + code + "）" : "");
-        return fallback + (code ? "（code " + code + "）" : "");
-    }
-
-    async function douyinSendSms(state, gameId, mobile) {
-        const gid = resolveGameId(gameId);
-        if (!getChannelCfg(gid, "douyin")) return { ok: false, error: "当前游戏未支持抖音渠道服" };
-        const m = String(mobile || "").trim();
-        if (!/^[0-9]{11}$/.test(m)) return { ok: false, error: "请输入 11 位手机号" };
-        const dev = douyinMpayDevice(state, gid);
-        const j = await douyinMpayPost(gid, dev, "/api/users/login/mobile/get_sms", {
-            device_id: dev.deviceId,
-            mobile: m,
-            urs_udid: dev.deviceUdid,
-        }, "");
-        if (douyinMpayOk(j)) return { ok: true };
-        const out = { ok: false, error: douyinMpayErr(j, "发送验证码失败"), code: j.code };
-        if (j.verify_url) out.verifyUrl = String(j.verify_url);
-        return out;
-    }
-
-    function douyinRelAccountId(r) {
-        if (!isPlainObject(r)) return "";
-        return String(r.relation_id || r.relationId || r.account_id || r.accountId || r.id || "").trim();
-    }
-
-    function douyinRelAccountLabel(r, rid, idx) {
-        const nick = String(r.nickname || r.nick || r.name || r.username || r.urs || (isPlainObject(r.user) ? r.user.nickname || r.user.username : "") || "").trim();
-        const extra = String(r.game_id || r.server_name || r.server || r.login_channel || r.app_channel || "").trim();
-        const parts = [];
-        if (nick && nick !== rid) parts.push(nick);
-        parts.push("账号ID: " + rid);
-        if (extra) parts.push("标识: " + extra);
-        if (parts.length === 1 && !nick) return "可选账号 " + (idx + 1) + "（ID: " + rid + "）";
-        return parts.join(" · ");
-    }
-
-    async function douyinLoginBySms(state, gameId, mobile, smsCode, ticket, relationId) {
-        const gid = resolveGameId(gameId);
-        if (!getChannelCfg(gid, "douyin")) return { ok: false, error: "当前游戏未支持抖音渠道服" };
-        const m = String(mobile || "").trim();
-        if (!/^[0-9]{11}$/.test(m)) return { ok: false, error: "请输入 11 位手机号" };
-        const dev = douyinMpayDevice(state, gid);
-        let tk = String(ticket || "").trim().slice(0, 1024);
-        let relId = String(relationId || "").trim().slice(0, 128);
-        let user = null;
-
-        if (!tk) {
-            const code = String(smsCode || "").trim();
-            if (!code) return { ok: false, error: "请输入短信验证码" };
-            const j = await douyinMpayPost(gid, dev, "/api/users/login/mobile/verify_sms", {
-                device_id: dev.deviceId,
-                mobile: m,
-                smscode: code,
-                up_content: "",
-                login_for: "6",
-                urs_udid: dev.deviceUdid,
-            }, "");
-            if (!douyinMpayOk(j)) {
-                const out = { ok: false, error: douyinMpayErr(j, "验证码校验失败"), code: j.code };
-                if (j.verify_url) out.verifyUrl = String(j.verify_url);
-                return out;
-            }
-            if (isPlainObject(j.user) && j.user.token) {
-                user = j.user;
-            } else {
-                tk = String(j.ticket || "").trim();
-                if (!tk) return { ok: false, error: "验证码校验成功但未返回登录 ticket" };
-                const rawRel = Array.isArray(j.related_accounts) ? j.related_accounts : [];
-                const relIds = [];
-                for (const item of rawRel) {
-                    const id = douyinRelAccountId(item);
-                    if (id && !relIds.includes(id)) relIds.push(id);
-                }
-                if (!relId && relIds.length > 1) {
-                    const accounts = [];
-                    const seen = {};
-                    for (let i = 0; i < rawRel.length; i++) {
-                        const rid = douyinRelAccountId(rawRel[i]);
-                        if (!rid || seen[rid]) continue;
-                        seen[rid] = true;
-                        accounts.push({ accountId: rid, label: douyinRelAccountLabel(rawRel[i], rid, accounts.length) });
-                    }
-                    return { ok: true, needSelect: true, ticket: tk, mobile: m, accounts: accounts };
-                }
-                if (!relId && relIds.length === 1) {
-                    relId = relIds[0];
-                }
-            }
-        }
-
-        if (!user) {
-            const form = {
-                device_id: dev.deviceId,
-                ticket: tk,
-                urs_udid: dev.deviceUdid,
-                login_for: "6",
-                opt_fields: "nickname,avatar",
-            };
-            if (relId) form.relation_id = relId;
-            const fj = await douyinMpayPost(gid, dev, "/api/users/login/mobile/finish", form, "un=" + quoteStrict(m || tk));
-            if (!douyinMpayOk(fj) || !isPlainObject(fj.user) || !fj.user.token) {
-                let msg = douyinMpayErr(fj, "登录完成失败");
-                if (fj && (Number(fj.code) === 1306 || Number(fj.code) === 1311)) {
-                    msg = "登录票据已过期或失效，请返回后重新点击「发送验证码」，输入新短信验证码登录";
-                }
-                const out = { ok: false, error: msg, code: fj && fj.code };
-                if (fj && fj.verify_url) out.verifyUrl = String(fj.verify_url);
-                return out;
-            }
-            user = fj.user;
-        }
-
-        const uid = String(user.id || user.uid || "").trim();
-        const token = String(user.token || "").trim();
-        if (!uid || !token) return { ok: false, error: "MPay 返回缺少用户 id 或 token" };
-        const nick = String(user.nickname || user.display_username || user.client_username || m || uid).trim();
-        const gs = getGameState(state, gid);
-        saveChannelCred(gs, "douyin", {
-            uid: uid,
-            session: token,
-            nick: nick,
-            mobile: m,
-            login_channel: "netease",
-            app_channel: getChannelCfg(gid, "douyin").app_channel || "netease.douyin",
-            updatedAt: Date.now(),
-        });
-        gs.activeMode = "douyin";
-        state.panelGame = gid;
-        saveState(state);
-        return { ok: true, nick: nick, uid: uid };
-    }
-
-    async function prepareDouyinSession(state, gameId) {
-        const gid = resolveGameId(gameId);
-        const cfg = getChannelCfg(gid, "douyin");
-        const gs = getGameState(state, gid);
-        const c = getChannelCred(gs, "douyin");
-        if (!cfg || !c || !c.session || !(c.uid || c.userId)) return null;
-        return {
-            channel: "douyin",
-            loginChannel: "netease",
-            appChannel: cfg.app_channel || "netease.douyin",
-            sdkVersion: cfg.sdk_version || "5.15.0",
-            uid: String(c.uid || c.userId),
-            session: String(c.session),
-            escapeSlash: true,
-            extraReq: { is_unisdk_guest: 0, get_access_token: "1", realname: JSON.stringify({ realname_type: 0, age: 22 }) },
-            extraSeed: { realname: JSON.stringify({ realname_type: 0, age: 22 }) },
-            diag: "douyin_sdk",
-        };
-    }
-
     function getChannelCfg(gameId, channelId) {
         const game = getGame(gameId);
         if (!game || !game.channels) return null;
@@ -1597,7 +994,7 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
     }
 
     function makeEmptyGameState() {
-        return { activeMode: "ios", creds: {}, accounts: {}, pendingQr: {}, devices: {}, spoofDevices: {} };
+        return { activeMode: "ios", creds: {}, accounts: {}, pendingQr: {}, devices: {} };
     }
 
     function getGameState(state, gameId) {
@@ -1624,7 +1021,7 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
         else if (channelId === "nearme_vivo") raw = cred.openId || cred.subOpenId;
         else if (channelId === "oppo") raw = (cred.loginResp && cred.loginResp.ssoid) || cred.chosenAccountId;
         else if (channelId === "myapp" || channelId === "myapp_qq") raw = cred.openid;
-        else if (channelId === "uc_platform") raw = cred.accountId;
+        else if (channelId === "uc_platform") raw = cred.passportKey || cred.accountId;
         else if (channelId === "kuaishou_new") raw = cred.gameId;
         else if (channelId === "m233") raw = cred.m233Uuid;
         else if (channelId === "douyin") raw = cred.uid || cred.userId || cred.mobile;
@@ -1758,21 +1155,17 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
 
     function loadState() {
         const def = {
-            dismissedUpdateVersion: "", confirmedConfigVersion: 0, updateCheckCache: null, cacheClearedAt: 0, panelGame: DEFAULT_GAME_ID,
+            panelGame: DEFAULT_GAME_ID,
             redirectGame: DEFAULT_GAME_ID,
             qrRemember: false,
-            deviceSpoof: "off",
             games: {},
             pendingBridgeQr: null,
-            lastBridgeQr: null,
-            oppoQrCookieJar: null,
-            oppoQrCtx: null,
-            oppoLog: [],
             pendingOppoWeb: null,
             lastQrSauth: null,
             lastQrChannel: null,
-            pendingVivoQr: null,
-            pendingVivoLogin: null,
+            updateCache: null,
+            dismissedNotifyVersion: "",
+            lastSeenVersion: "",
         };
         if (!hasPersistentStore()) return def;
         try {
@@ -1791,7 +1184,6 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
                         accounts: isPlainObject(g.accounts) ? g.accounts : {},
                         pendingQr: isPlainObject(g.pendingQr) ? g.pendingQr : {},
                         devices: isPlainObject(g.devices) ? g.devices : {},
-                        spoofDevices: isPlainObject(g.spoofDevices) ? g.spoofDevices : {},
                     };
                 }
             } else if (parsed.activeMode || isPlainObject(parsed.creds)) {
@@ -1802,25 +1194,25 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
                     accounts: isPlainObject(parsed.accounts) ? parsed.accounts : {},
                     pendingQr: isPlainObject(parsed.pendingQr) ? parsed.pendingQr : {},
                     devices: isPlainObject(parsed.devices) ? parsed.devices : {},
-                        spoofDevices: isPlainObject(parsed.spoofDevices) ? parsed.spoofDevices : {},
                 };
             }
             return {
-                dismissedUpdateVersion: typeof parsed.dismissedUpdateVersion === "string" ? parsed.dismissedUpdateVersion : "", confirmedConfigVersion: Number(parsed.confirmedConfigVersion) || 0, updateCheckCache: (parsed.updateCheckCache && typeof parsed.updateCheckCache === "object") ? parsed.updateCheckCache : null, cacheClearedAt: Number(parsed.cacheClearedAt) || 0, panelGame: resolveGameId(parsed.panelGame),
+                panelGame: resolveGameId(parsed.panelGame),
                 redirectGame: resolveGameId(parsed.redirectGame),
                 qrRemember: Boolean(parsed.qrRemember),
-                deviceSpoof: normalizeDeviceSpoofMode(parsed.deviceSpoof),
                 games,
                 pendingBridgeQr: isPlainObject(parsed.pendingBridgeQr) ? parsed.pendingBridgeQr : null,
-                lastBridgeQr: isPlainObject(parsed.lastBridgeQr) ? parsed.lastBridgeQr : null,
-                oppoQrCookieJar: isPlainObject(parsed.oppoQrCookieJar) ? parsed.oppoQrCookieJar : null,
-                oppoQrCtx: isPlainObject(parsed.oppoQrCtx) ? parsed.oppoQrCtx : null,
-                oppoLog: Array.isArray(parsed.oppoLog) ? parsed.oppoLog : [],
                 pendingOppoWeb: isPlainObject(parsed.pendingOppoWeb) ? parsed.pendingOppoWeb : null,
                 lastQrSauth: isPlainObject(parsed.lastQrSauth) ? parsed.lastQrSauth : null,
                 lastQrChannel: isPlainObject(parsed.lastQrChannel) ? parsed.lastQrChannel : null,
-                pendingVivoQr: isPlainObject(parsed.pendingVivoQr) ? parsed.pendingVivoQr : null,
-                pendingVivoLogin: isPlainObject(parsed.pendingVivoLogin) ? parsed.pendingVivoLogin : null,
+                updateCache: isPlainObject(parsed.updateCache) ? parsed.updateCache : null,
+                dismissedNotifyVersion: typeof parsed.dismissedNotifyVersion === "string" ? parsed.dismissedNotifyVersion : "",
+                lastSeenVersion: typeof parsed.lastSeenVersion === "string" ? parsed.lastSeenVersion : "",
+                deviceSpoof: normalizeDeviceSpoofMode(parsed.deviceSpoof),
+                updateCheckCache: isPlainObject(parsed.updateCheckCache) ? parsed.updateCheckCache : null,
+                dismissedUpdateVersion: typeof parsed.dismissedUpdateVersion === "string" ? parsed.dismissedUpdateVersion : "",
+                confirmedConfigVersion: Number(parsed.confirmedConfigVersion) || 0,
+                cacheClearedAt: Number(parsed.cacheClearedAt) || 0,
             };
         } catch (_) {
             return def;
@@ -1886,6 +1278,19 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
         try { return JSON.stringify(err); } catch (_) { return String(err); }
     }
 
+    let _ioRecorder = null;
+
+    async function withIoRecorder(fn) {
+        const prev = _ioRecorder;
+        const io = { httpResponses: 0, ioErrors: 0 };
+        _ioRecorder = io;
+        try {
+            return await fn(io);
+        } finally {
+            _ioRecorder = prev;
+        }
+    }
+
     function fetchDirect(url, method, headers, body) {
         return new Promise((resolve, reject) => {
             if (typeof $httpClient !== "object" || !$httpClient) {
@@ -1908,11 +1313,13 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
             }
             const onResp = (error, response, data) => {
                 if (error) {
+                    if (_ioRecorder) _ioRecorder.ioErrors++;
                     const hm = /^https?:\/\/([^/?#]+)/i.exec(String(url || ""));
                     const host = hm ? hm[1] : "";
                     reject(new Error(formatErr(error) + (host ? " (" + host + ")" : "")));
                     return;
                 }
+                if (_ioRecorder) _ioRecorder.httpResponses++;
                 const r = response || {};
                 resolve({
                     statusCode: getResponseStatus(r),
@@ -1935,6 +1342,7 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
                     $httpClient.get(opts, onResp);
                 }
             } catch (e) {
+                if (_ioRecorder) _ioRecorder.ioErrors++;
                 reject(e);
             }
         });
@@ -2207,7 +1615,7 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
         const qrContent = redirectUrl + sep + "ticket=" + quoteStrict(ticket) + "&fromNative=false&id=" + quoteStrict(gameBaseId);
         gs.pendingQr.bilibili_sdk = { ticket, createdAt: Date.now() };
         saveState(state);
-        return { ok: true, kind: "text", qrText: qrContent, tip: "请使用哔哩哔哩 App 扫码并确认登录" };
+        return { ok: true, kind: "text", qrText: qrContent, tip: "请使用哔哩哔哩 App 扫码登录" };
     }
 
     async function pollBiliQr(state, gameId) {
@@ -2349,7 +1757,8 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
             kind: "text",
             qrText: String(data.content),
             webUrl: String(data.content),
-            tip: "用华为手机扫码，或点击下方「本机网页登录」在 Safari 新标签登录华为账号",
+            webLabel: "网页登录",
+            tip: "请使用手机扫码登录，或点下方「网页登录」",
         };
     }
 
@@ -2413,9 +1822,9 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
         return { status: "ok", nick };
     }
 
-    async function ensureHuaweiGameToken(cfg, cred, dev, needOpenId) {
+    async function ensureHuaweiGameToken(cfg, cred, dev, needOpenId, forceRefresh) {
         const now = Math.floor(Date.now() / 1000);
-        if (cred.accessToken && cred.expiredTime && now < cred.expiredTime - 60 && (!needOpenId || cred.openId)) {
+        if (!forceRefresh && cred.accessToken && cred.expiredTime && now < cred.expiredTime - 60 && (!needOpenId || cred.openId)) {
             return cred.accessToken;
         }
         const st = cred.serviceToken;
@@ -2447,7 +1856,7 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
         return cred.accessToken;
     }
 
-    async function prepareHuaweiSession(state, gameId) {
+    async function prepareHuaweiSession(state, gameId, forceRefresh) {
         const gid = resolveGameId(gameId);
         const cfg = getChannelCfg(gid, "huawei");
         const gs = getGameState(state, gid);
@@ -2457,7 +1866,7 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
         const cred = Object.assign({}, c);
 
         if (cfg.openid_auth) {
-            const at = await ensureHuaweiGameToken(cfg, cred, dev, true);
+            const at = await ensureHuaweiGameToken(cfg, cred, dev, true, Boolean(forceRefresh));
             saveChannelCred(gs, "huawei", cred);
             saveState(state);
             if (!at || !cred.openId) return null;
@@ -2497,7 +1906,7 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
 
         let authData = null;
         for (let attempt = 0; attempt < 2; attempt++) {
-            const at = await ensureHuaweiGameToken(cfg, cred, dev);
+            const at = await ensureHuaweiGameToken(cfg, cred, dev, false, Boolean(forceRefresh) && attempt === 0);
             if (!at) return null;
             const bodyObj = {
                 hmsSdkVersionCode: 60100302,
@@ -2601,7 +2010,15 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
             };
             saveState(state);
         }
-        return gs.devices.honor;
+        const hnDev = gs.devices.honor;
+        const hnSpoof = getDeviceSpoofProfile(state);
+        if (!hnSpoof) return hnDev;
+        return Object.assign({}, hnDev, {
+            brand: hnSpoof.brand,
+            manufacturer: hnSpoof.manufacturer,
+            phoneType: hnSpoof.model,
+            androidVersion: hnSpoof.androidVersion,
+        });
     }
 
     async function honorAccountPost(site, svcIdx, path, body, ctype, dev, jar, extraQuery, gameHeaders) {
@@ -2656,24 +2073,29 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
         return { unionToken: ut, displayName: String(ld.displayName || "") };
     }
 
-    async function honorExchangeOAuthCode(cfg, cred, dev) {
+    async function honorExchangeOAuthCode(cfg, cred, dev, diagOut, grantPermission) {
         const st = cred.serviceToken;
-        if (!st || st.length < 20) return "";
+        if (!st || st.length < 20) {
+            if (diagOut) diagOut.detail = "empty_st";
+            return "";
+        }
         const transformed = st.slice(0, 20) + sha256Hex(st + ":" + cfg.package_name);
+        const form = {
+            grant_type: "service_token",
+            service_token: transformed,
+            scope: "openid",
+            device_type: "6",
+            package_name: cfg.package_name,
+            siteId: String(cred.siteId || "1"),
+            device_id: dev.accountDeviceId,
+            need_code: "true",
+            app_version: "",
+            client_id: cfg.app_id,
+        };
+        if (grantPermission) form.isPermissionGranted = "1";
         const res = await honorAccountPost(
             cred.siteId || "1", 2, "/oauth2/v3/silent_token",
-            encodeForm({
-                grant_type: "service_token",
-                service_token: transformed,
-                scope: "openid",
-                device_type: "6",
-                package_name: cfg.package_name,
-                siteId: String(cred.siteId || "1"),
-                device_id: dev.accountDeviceId,
-                need_code: "true",
-                app_version: "",
-                client_id: cfg.app_id,
-            }),
+            encodeForm(form),
             "application/x-www-form-urlencoded; charset=UTF-8",
             dev, {},
             { client_id: cfg.app_id },
@@ -2681,7 +2103,18 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
         );
         let d = {};
         try { d = JSON.parse(res.body || "{}"); } catch (_) {}
-        return String(d.code || "");
+        if (d.code) return String(d.code);
+        if (diagOut) {
+            diagOut.error = d.error !== undefined && d.error !== null ? String(d.error) : "";
+            diagOut.subError = d.sub_error !== undefined && d.sub_error !== null ? String(d.sub_error) : "";
+            const parts = [];
+            if (diagOut.subError) parts.push("sub=" + diagOut.subError);
+            if (diagOut.error) parts.push("err=" + diagOut.error);
+            if (d.error_description) parts.push(String(d.error_description).slice(0, 60));
+            if (parts.length === 0) parts.push("http=" + res.statusCode);
+            diagOut.detail = parts.join(" ");
+        }
+        return "";
     }
 
     async function honorAggregateLogin(cfg, oauthCode, dev) {
@@ -2766,18 +2199,46 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
             kind: "text",
             qrText: content,
             webUrl: content,
-            tip: "用荣耀手机扫码，或点击下方「本机网页登录」在 Safari 新标签登录荣耀账号",
+            webLabel: "网页登录",
+            tip: "请使用手机扫码登录，或点下方「网页登录」",
         };
     }
 
-    async function pollHonorQr(state, gameId) {
+    async function pollHonorQr(state, gameId, confirmGrant) {
         const gid = resolveGameId(gameId);
         const game = getGame(gid);
         const cfg = getChannelCfg(gid, "honor_sdk");
         const gs = getGameState(state, gid);
         const p = gs.pendingQr.honor_sdk;
-        if (!cfg || !p || !p.qrToken) return { status: "expired", msg: "请先生成二维码" };
+        if (!cfg || !p) return { status: "expired", msg: "请先生成二维码" };
         const dev = ensureHonorDevice(state, gid);
+
+        if (confirmGrant) {
+            if (p.stage !== "grant" || !isPlainObject(p.grantCred) || Date.now() - Number(p.grantAt || 0) > 300000) {
+                delete gs.pendingQr.honor_sdk;
+                saveState(state);
+                return { status: "expired", msg: "授权已过期，请重新扫码" };
+            }
+            const cred = p.grantCred;
+            const oauthDiag = {};
+            const oauthCode = await honorExchangeOAuthCode(cfg, cred, dev, oauthDiag, true);
+            if (!oauthCode) {
+                delete gs.pendingQr.honor_sdk;
+                saveState(state);
+                return { status: "error", msg: "荣耀授权失败" + (oauthDiag.detail ? " (" + oauthDiag.detail + ")" : "") };
+            }
+            const sessionData = await honorAggregateLogin(cfg, oauthCode, dev);
+            if (!sessionData) return { status: "error", msg: "荣耀游戏中心登录失败" };
+            cred.unionToken = sessionData.unionToken;
+            if (sessionData.displayName) cred.nick = sessionData.displayName;
+            saveChannelCred(gs, "honor_sdk", cred);
+            delete gs.pendingQr.honor_sdk;
+            gs.activeMode = "honor_sdk";
+            saveState(state);
+            notify((game ? game.name : gid) + " 荣耀 登录成功", cred.nick, "已切换当前模式为荣耀");
+            return { status: "ok", nick: cred.nick };
+        }
+        if (!p.qrToken) return { status: "expired", msg: "请先生成二维码" };
         const hc = CHANNEL_COMMON.honor;
         const res = await honorAccountPost(
             p.qrSiteID || "1", 0, "/DimensionalCode/async",
@@ -2827,8 +2288,20 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
         const nick = parseXmlTag(ex.body, "nickName") || String(scan.userAccount || userId);
 
         const cred = { serviceToken: st, siteId: site, userId, nick, unionToken: null, updatedAt: Date.now() };
-        const oauthCode = await honorExchangeOAuthCode(cfg, cred, dev);
-        if (!oauthCode) return { status: "error", msg: "荣耀静默换授权码失败" };
+        const oauthDiag = {};
+        const oauthCode = await honorExchangeOAuthCode(cfg, cred, dev, oauthDiag);
+        if (!oauthCode) {
+            if (oauthDiag.error === "1301") {
+                gs.pendingQr.honor_sdk = { stage: "grant", grantCred: cred, grantAt: Date.now() };
+                saveState(state);
+                return {
+                    status: "need_grant",
+                    msg: "该账号尚未授权此游戏",
+                    tip: "请确认未登错账号或选错渠道（如华为服）",
+                };
+            }
+            return { status: "error", msg: "荣耀获取游戏授权码失败" + (oauthDiag.detail ? " (" + oauthDiag.detail + ")" : "") };
+        }
         const sessionData = await honorAggregateLogin(cfg, oauthCode, dev);
         if (!sessionData) return { status: "error", msg: "荣耀游戏中心登录失败" };
 
@@ -2902,29 +2375,26 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
         return new Promise((resolve) => setTimeout(resolve, ms));
     }
 
-    async function vivoFetchSubAccounts(cfg, cookies, timeoutMs) {
-    const url = CHANNEL_COMMON.vivo.getBaseUrl + "?gamePackage=" + quoteStrict(cfg.package_name);
-    const tMs = (timeoutMs && timeoutMs > 0) ? Math.floor(timeoutMs) : 6500;
-    let resp;
-    try {
-        resp = await Promise.race([
-            fetchDirect(url, "GET", {
-                Cookie: serializeCookies(cookies),
-                "User-Agent": CHANNEL_COMMON.vivo.ua,
-            }, null, tMs),
-            new Promise((_, rej) => { setTimeout(() => rej(new Error("get_timeout_" + tMs)), tMs); }),
-        ]);
-    } catch (e) {
-        return { ok: false, cookies: cookies, code: "TIMEOUT", msg: String((e && e.message) || e || ""), raw: "", http: 0 };
+    async function vivoFetchSubAccounts(cfg, cookies) {
+        const url = CHANNEL_COMMON.vivo.getBaseUrl + "?gamePackage=" + quoteStrict(cfg.package_name);
+        const resp = await fetchDirect(url, "GET", {
+            Cookie: serializeCookies(cookies),
+            "User-Agent": CHANNEL_COMMON.vivo.ua,
+        });
+        const newCookies = mergeSetCookies(cookies, resp.headers);
+        let d = {};
+        try { d = JSON.parse(resp.body || "{}"); } catch (_) {}
+        if (d.code !== 0 || !isPlainObject(d.data)) {
+            return {
+                ok: false,
+                cookies: newCookies,
+                code: d.code !== undefined ? d.code : null,
+                msg: String(d.msg || ""),
+                http: Number(resp.statusCode) || 0,
+            };
+        }
+        return { ok: true, data: d.data, cookies: newCookies };
     }
-    const newCookies = mergeSetCookies(cookies, resp.headers || {});
-    let d = {};
-    try { d = JSON.parse(resp.body || "{}"); } catch (_) {}
-    if (d.code !== 0 || !isPlainObject(d.data)) {
-        return { ok: false, cookies: newCookies, code: d.code, msg: String((d.msg && typeof d.msg === "object") ? (d.msg.showMsg || d.msg.stat || "") : (d.msg || d.message || "")), raw: String(resp.body || "").slice(0, 400), http: resp.statusCode };
-    }
-    return { ok: true, data: d.data, cookies: newCookies };
-}
 
     async function vivoFetchSubAccountsWithRetry(cfg, cookies) {
         let curCookies = Object.assign({}, cookies || {});
@@ -2991,151 +2461,85 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
         );
     }
 
-    async function vivoUseSubAccount(cfg, cookies, subOpenId, timeoutMs) {
-    const tMs = (timeoutMs && timeoutMs > 0) ? Math.floor(timeoutMs) : 6500;
-    let resp;
-    try {
-        resp = await Promise.race([
-            fetchDirect(CHANNEL_COMMON.vivo.useUrl, "POST", {
-                "Content-Type": "application/x-www-form-urlencoded",
-                Cookie: serializeCookies(cookies),
-                "User-Agent": CHANNEL_COMMON.vivo.ua,
-            }, encodeForm({
-                noLoading: "true",
-                subOpenId,
-                gamePackage: cfg.package_name,
-            }), tMs),
-            new Promise((_, rej) => { setTimeout(() => rej(new Error("use_timeout_" + tMs)), tMs); }),
-        ]);
-    } catch (e) {
-        return { ok: false, cookies: cookies, openToken: "", code: "TIMEOUT", msg: String((e && e.message) || e || ""), raw: "", http: 0 };
+    async function vivoUseSubAccount(cfg, cookies, subOpenId) {
+        const resp = await fetchDirect(CHANNEL_COMMON.vivo.useUrl, "POST", {
+            "Content-Type": "application/x-www-form-urlencoded",
+            Cookie: serializeCookies(cookies),
+            "User-Agent": CHANNEL_COMMON.vivo.ua,
+        }, encodeForm({
+            noLoading: "true",
+            subOpenId,
+            gamePackage: cfg.package_name,
+        }));
+        const newCookies = mergeSetCookies(cookies, resp.headers);
+        let d = {};
+        try { d = JSON.parse(resp.body || "{}"); } catch (_) {}
+        if (d.code !== 0 || !d.data) return { ok: false, cookies: newCookies };
+        return { ok: true, openToken: String(d.data), cookies: newCookies };
     }
-    const newCookies = mergeSetCookies(cookies, resp.headers || {});
-    let d = {};
-    try { d = JSON.parse(resp.body || "{}"); } catch (_) {}
-    if (d.code !== 0 || !d.data) {
-        return { ok: false, cookies: newCookies, openToken: "", code: d.code, msg: String((d.msg && typeof d.msg === "object") ? (d.msg.showMsg || d.msg.stat || "") : (d.msg || d.message || "")), raw: String(resp.body || "").slice(0, 400), http: resp.statusCode };
-    }
-    return { ok: true, openToken: String(d.data), cookies: newCookies };
-}
 
-const VIVO_QR_LIB_JS = "var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw\"code length overflow. (\"+o.getLengthInBits()+\">\"+8*u+\")\";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||\"Byte\"){case\"Numeric\":e=M(t);break;case\"Alphanumeric\":e=x(t);break;case\"Byte\":e=m(t);break;case\"Kanji\":e=L(t);break;default:throw\"mode:\"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+\",\"+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e=\"\";e+='<table style=\"',e+=\" border-width: 0px; border-style: none;\",e+=\" border-collapse: collapse;\",e+=\" padding: 0px; margin: \"+(r=void 0===r?4*t:r)+\"px;\",e+='\">',e+=\"<tbody>\";for(var n=0;n<f.getModuleCount();n+=1){e+=\"<tr>\";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style=\"',e+=\" border-width: 0px; border-style: none;\",e+=\" border-collapse: collapse;\",e+=\" padding: 0px; margin: 0px;\",e+=\" width: \"+t+\"px;\",e+=\" height: \"+t+\"px;\",e+=\" background-color: \",e+=f.isDark(n,o)?\"#000000\":\"#ffffff\",e+=\";\",e+='\"/>';e+=\"</tr>\"}return e+=\"</tbody>\",e+=\"</table>\"},f.createSvgTag=function(t,r,e,n){var o={};\"object\"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e=\"string\"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||\"qrcode-description\":null,(n=\"string\"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||\"qrcode-title\":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l=\"\";for(c=\"l\"+t+\",0 0,\"+t+\" -\"+t+\",0 0,-\"+t+\"z \",l+='<svg version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\"',l+=o.scalable?\"\":' width=\"'+g+'px\" height=\"'+g+'px\"',l+=' viewBox=\"0 0 '+g+\" \"+g+'\" ',l+=' preserveAspectRatio=\"xMinYMin meet\"',l+=n.text||e.text?' role=\"img\" aria-labelledby=\"'+y([n.id,e.id].join(\" \").trim())+'\"':\"\",l+=\">\",l+=n.text?'<title id=\"'+y(n.id)+'\">'+y(n.text)+\"</title>\":\"\",l+=e.text?'<description id=\"'+y(e.id)+'\">'+y(e.text)+\"</description>\":\"\",l+='<rect width=\"100%\" height=\"100%\" fill=\"white\" cx=\"0\" cy=\"0\"/>',l+='<path d=\"',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+=\"M\"+(i*t+r)+\",\"+u+c);return l+='\" stroke=\"transparent\" fill=\"black\"/>',l+=\"</svg>\"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1})},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o=\"\";return o+=\"<img\",o+=' src=\"',o+=f.createDataURL(t,r),o+='\"',o+=' width=\"',o+=n,o+='\"',o+=' height=\"',o+=n,o+='\"',e&&(o+=' alt=\"',o+=y(e),o+='\"'),o+=\"/>\"};var y=function(t){for(var r=\"\",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case\"<\":r+=\"&lt;\";break;case\">\":r+=\"&gt;\";break;case\"&\":r+=\"&amp;\";break;case'\"':r+=\"&quot;\";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={\"██\":\"█\",\"█ \":\"▀\",\" █\":\"▄\",\"  \":\" \"},l={\"██\":\"▀\",\"█ \":\"▀\",\" █\":\" \",\"  \":\" \"},h=\"\";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i=\"█\",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=\" \"),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=\" \":i+=\"█\",h+=t<1&&r+1>=c?l[i]:g[i];h+=\"\\n\"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join(\"▀\"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join(\"██\"),l=Array(t+1).join(\"  \"),h=\"\",s=\"\";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s=\"\",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+\"\\n\"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?\"black\":\"white\",t.fillRect(o*r,n*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw\"eof\";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+\" != \"+r;return i}(),n=\"?\".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];\"number\"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw\"bad maskPattern:\"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw\"mode:\"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw\"mode:\"+t}else{if(!(r<41))throw\"type:\"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw\"mode:\"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw\"glog(\"+t+\")\";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+\"/\"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw\"bad rs block @ typeNumber:\"+e+\"/errorCorrectionLevel:\"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if(\"0\"<=t&&t<=\"9\")return t.charCodeAt(0)-\"0\".charCodeAt(0);throw\"illegal char :\"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if(\"0\"<=t&&t<=\"9\")return t.charCodeAt(0)-\"0\".charCodeAt(0);if(\"A\"<=t&&t<=\"Z\")return t.charCodeAt(0)-\"A\".charCodeAt(0)+10;switch(t){case\" \":return 36;case\"$\":return 37;case\"%\":return 38;case\"*\":return 39;case\"+\":return 40;case\"-\":return 41;case\".\":return 42;case\"/\":return 43;case\":\":return 44;default:throw\"illegal char :\"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw\"sjis not supported.\";!function(){var t=n(\"友\");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw\"sjis not supported.\"}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw\"illegal char at \"+(e+1)+\"/\"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw\"illegal char at \"+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r=\"\";r+=\"[\";for(var e=0;e<t.length;e+=1)e>0&&(r+=\",\"),r+=t[e];return r+=\"]\"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw\"unexpected end of file./\"+o}var t=r.charAt(e);if(e+=1,\"=\"==t)return o=0,-1;t.match(/^\\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw\"c:\"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString(\"GIF87a\"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(\",\"),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(\";\")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw\"length over\";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw\"dup key:\"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n=\"\",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw\"n:\"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+=\"=\"},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),\"data:image/gif;base64,\"+u};return t}();qrcode.stringToBytesFuncs[\"UTF-8\"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){\"function\"==typeof define&&define.amd?define([],t):\"object\"==typeof exports&&(module.exports=t())}(function(){return qrcode});";
+    async function handleVivoCallbackResponse(qs) {
+        const query = parseQuery(qs || "");
+        if (!query.openid) return doneOnce({});
 
-const VIVO_QR_PAGE_JS = "(function(){\n  if (window.__vivoQrUi) return;\n  window.__vivoQrUi = 1;\n  var enc = new TextEncoder();\n  var dec = new TextDecoder();\n  var BRIDGE = window.__vivoPanelBridge || '/netease-panel/api/vivo_bridge';\n  var LOGIN_PARAM = window.__vivoLoginParam || 'client_id=67&redirect_uri=https%3A%2F%2Fjoint.vivo.com.cn%2Fgame-subaccount-login%3Ffrom%3Dlogin';\n  var VIVO_ORIGIN = 'https://passport.vivo.com.cn';\n  var BRIDGE_BASE = (String(BRIDGE).indexOf('http') === 0 ? String(BRIDGE) : ((location.origin || VIVO_ORIGIN) + (String(BRIDGE).indexOf('/') === 0 ? BRIDGE : '/' + BRIDGE))).replace(/\\/+$/, '');\n  var CLIENT_ID = (String(LOGIN_PARAM).match(/(?:^|[?&])client_id=([^&]+)/) || [])[1] || '67';\n  var MOD_HEX = '805db57ee970019b3797aaeef0cd9f2cf0cef58e3ed33385d036e5cfb9ce9ab19818322970fc1e80d60bbe942b705ab66237c2cd517e9f5c5dfa4f21898c5dc20829f68881f5408de0c2ebfaa3995ed58ac412434003a7df0fadbb44b01b02ac38d23e0831ad179979c9f8c0ba74d8c0b76e7376aa6633e6a365176c6746aab19bc4f4b9958dff919ca471efa2fadc4eeef61f25ebc763283979a3867e98cdf3febae8beb49aff97a6a776ef673755c6e36d85b96490a58e16671d1f9c3de0329fa3f97a771bd1a7d0868cb3d0b9c046244fe750bd36fe1abc6fd16c6803da8e1ab1b6845c9eb33e00f1444e1edf8124846338e97726989790480e782d2278dd';\n  var MOD = BigInt('0x' + MOD_HEX);\n  var EXP = BigInt(65537);\n  var IV = enc.encode('16-Bytes--String');\n\n  function md5hex(str){\n    function rl(n,c){ return (n<<c)|(n>>>(32-c)); }\n    function au(x,y){ var l=(x&0xFFFF)+(y&0xFFFF), m=(x>>16)+(y>>16)+(l>>16); return (m<<16)|(l&0xFFFF); }\n    function cmn(q,a,b,x,s,t){ return au(rl(au(au(a,q),au(x,t)),s),b); }\n    function ff(a,b,c,d,x,s,t){ return cmn((b&c)|((~b)&d),a,b,x,s,t); }\n    function gg(a,b,c,d,x,s,t){ return cmn((b&d)|(c&(~d)),a,b,x,s,t); }\n    function hh(a,b,c,d,x,s,t){ return cmn(b^c^d,a,b,x,s,t); }\n    function ii(a,b,c,d,x,s,t){ return cmn(c^(b|(~d)),a,b,x,s,t); }\n    var bytes = enc.encode(str), len = bytes.length, nblk = ((len+8)>>6)+1, blks = new Array(nblk*16);\n    for (var i=0;i<nblk*16;i++) blks[i]=0;\n    for (i=0;i<len;i++) blks[i>>2] |= bytes[i] << ((i%4)*8);\n    blks[len>>2] |= 0x80 << ((len%4)*8);\n    blks[nblk*16-2] = len*8;\n    var a=1732584193,b=-271733879,c=-1732584194,d=271733878;\n    for (i=0;i<blks.length;i+=16){\n      var oa=a,ob=b,oc=c,od=d;\n      a=ff(a,b,c,d,blks[i],7,-680876936); d=ff(d,a,b,c,blks[i+1],12,-389564586); c=ff(c,d,a,b,blks[i+2],17,606105819); b=ff(b,c,d,a,blks[i+3],22,-1044525330);\n      a=ff(a,b,c,d,blks[i+4],7,-176418897); d=ff(d,a,b,c,blks[i+5],12,1200080426); c=ff(c,d,a,b,blks[i+6],17,-1473231341); b=ff(b,c,d,a,blks[i+7],22,-45705983);\n      a=ff(a,b,c,d,blks[i+8],7,1770035416); d=ff(d,a,b,c,blks[i+9],12,-1958414417); c=ff(c,d,a,b,blks[i+10],17,-42063); b=ff(b,c,d,a,blks[i+11],22,-1990404162);\n      a=ff(a,b,c,d,blks[i+12],7,1804603682); d=ff(d,a,b,c,blks[i+13],12,-40341101); c=ff(c,d,a,b,blks[i+14],17,-1502002290); b=ff(b,c,d,a,blks[i+15],22,1236535329);\n      a=gg(a,b,c,d,blks[i+1],5,-165796510); d=gg(d,a,b,c,blks[i+6],9,-1069501632); c=gg(c,d,a,b,blks[i+11],14,643717713); b=gg(b,c,d,a,blks[i],20,-373897302);\n      a=gg(a,b,c,d,blks[i+5],5,-701558691); d=gg(d,a,b,c,blks[i+10],9,38016083); c=gg(c,d,a,b,blks[i+15],14,-660478335); b=gg(b,c,d,a,blks[i+4],20,-405537848);\n      a=gg(a,b,c,d,blks[i+9],5,568446438); d=gg(d,a,b,c,blks[i+14],9,-1019803690); c=gg(c,d,a,b,blks[i+3],14,-187363961); b=gg(b,c,d,a,blks[i+8],20,1163531501);\n      a=gg(a,b,c,d,blks[i+13],5,-1444681467); d=gg(d,a,b,c,blks[i+2],9,-51403784); c=gg(c,d,a,b,blks[i+7],14,1735328473); b=gg(b,c,d,a,blks[i+12],20,-1926607734);\n      a=hh(a,b,c,d,blks[i+5],4,-378558); d=hh(d,a,b,c,blks[i+8],11,-2022574463); c=hh(c,d,a,b,blks[i+11],16,1839030562); b=hh(b,c,d,a,blks[i+14],23,-35309556);\n      a=hh(a,b,c,d,blks[i+1],4,-1530992060); d=hh(d,a,b,c,blks[i+4],11,1272893353); c=hh(c,d,a,b,blks[i+7],16,-155497632); b=hh(b,c,d,a,blks[i+10],23,-1094730640);\n      a=hh(a,b,c,d,blks[i+13],4,681279174); d=hh(d,a,b,c,blks[i],11,-358537222); c=hh(c,d,a,b,blks[i+3],16,-722521979); b=hh(b,c,d,a,blks[i+6],23,76029189);\n      a=hh(a,b,c,d,blks[i+9],4,-640364487); d=hh(d,a,b,c,blks[i+12],11,-421815835); c=hh(c,d,a,b,blks[i+15],16,530742520); b=hh(b,c,d,a,blks[i+2],23,-995338651);\n      a=ii(a,b,c,d,blks[i],6,-198630844); d=ii(d,a,b,c,blks[i+7],10,1126891415); c=ii(c,d,a,b,blks[i+14],15,-1416354905); b=ii(b,c,d,a,blks[i+5],21,-57434055);\n      a=ii(a,b,c,d,blks[i+12],6,1700485571); d=ii(d,a,b,c,blks[i+3],10,-1894986606); c=ii(c,d,a,b,blks[i+10],15,-1051523); b=ii(b,c,d,a,blks[i+1],21,-2054922799);\n      a=ii(a,b,c,d,blks[i+8],6,1873313359); d=ii(d,a,b,c,blks[i+15],10,-30611744); c=ii(c,d,a,b,blks[i+6],15,-1560198380); b=ii(b,c,d,a,blks[i+13],21,1309151649);\n      a=ii(a,b,c,d,blks[i+4],6,-145523070); d=ii(d,a,b,c,blks[i+11],10,-1120210379); c=ii(c,d,a,b,blks[i+2],15,718787259); b=ii(b,c,d,a,blks[i+9],21,-343485551);\n      a=au(a,oa); b=au(b,ob); c=au(c,oc); d=au(d,od);\n    }\n    function hex(v){ var s=''; for (var i=0;i<4;i++) s += ('0'+((v>>(i*8))&0xFF).toString(16)).slice(-2); return s; }\n    return hex(a)+hex(b)+hex(c)+hex(d);\n  }\n  \n\n  function b64enc(buf){\n    var u = new Uint8Array(buf), s = '';\n    for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);\n    return btoa(s);\n  }\n  function bytesToHex(u){\n    var s = '';\n    for (var i = 0; i < u.length; i++) s += ('0' + u[i].toString(16)).slice(-2);\n    return s;\n  }\n  function hexToBytes(h){\n    var u = new Uint8Array(h.length / 2);\n    for (var i = 0; i < u.length; i++) u[i] = parseInt(h.substr(i * 2, 2), 16);\n    return u;\n  }\n  function randHex(n){\n    var u = new Uint8Array(n), h = '';\n    crypto.getRandomValues(u);\n    for (var i = 0; i < u.length; i++) h += ('0' + u[i].toString(16)).slice(-2);\n    return h;\n  }\n  function modPow(base, exp, mod){\n    var res = BigInt(1), b = base % mod, e = exp;\n    while (e > 0n) {\n      if (e & BigInt(1)) res = (res * b) % mod;\n      b = (b * b) % mod;\n      e >>= BigInt(1);\n    }\n    return res;\n  }\n  function rsaEncrypt(text){\n    var msg = enc.encode(text);\n    var k = 256;\n    var psLen = k - msg.length - 3;\n    if (psLen < 8) throw new Error('rsa_plain_too_long');\n    var rnd = new Uint8Array(psLen), ps = new Uint8Array(psLen);\n    crypto.getRandomValues(rnd);\n    for (var i = 0; i < psLen; i++) ps[i] = 1 + (rnd[i] % 255);\n    var em = new Uint8Array(k);\n    em[0] = 0; em[1] = 2;\n    em.set(ps, 2);\n    em[2 + psLen] = 0;\n    em.set(msg, 3 + psLen);\n    var m = BigInt('0x' + bytesToHex(em));\n    var c = modPow(m, EXP, MOD);\n    var ch = c.toString(16);\n    while (ch.length < 512) ch = '0' + ch;\n    return b64enc(hexToBytes(ch));\n  }\n  async function aesEncryptHex(plain, keyStr){\n    var k = await crypto.subtle.importKey('raw', enc.encode(keyStr), {name:'AES-CBC'}, false, ['encrypt']);\n    var ct = await crypto.subtle.encrypt({name:'AES-CBC', iv:IV}, k, enc.encode(plain));\n    return bytesToHex(new Uint8Array(ct));\n  }\n  async function aesDecryptHex(hex, keyStr){\n    var k = await crypto.subtle.importKey('raw', enc.encode(keyStr), {name:'AES-CBC'}, false, ['decrypt']);\n    var pt = await crypto.subtle.decrypt({name:'AES-CBC', iv:IV}, k, hexToBytes(hex));\n    return dec.decode(pt);\n  }\n  function serializeParams(o){\n    var out = [];\n    Object.keys(o || {}).forEach(function(k){\n      var v = (o[k] === undefined || o[k] === null) ? '' : o[k];\n      out.push(k + '=' + encodeURIComponent(String(v)));\n    });\n    return out.join('&');\n  }\n  async function doBridgeQrPost(path, form, timeoutMs){\n    var ac = (typeof AbortController !== 'undefined') ? new AbortController() : null;\n    var to = setTimeout(function(){ try { if (ac) ac.abort(); } catch(e){} }, timeoutMs || 9000);\n    var brBase = BRIDGE_BASE;\n    var brUrl = brBase + '/qr_api?game=' + encodeURIComponent(window.__vivoGameId || '') + '&t=' + Date.now();\n    var opts = { method: 'POST', cache: 'no-store', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gameId: window.__vivoGameId || '', path: path, body: form }) };\n    if (ac) opts.signal = ac.signal;\n    try {\n      var br = await fetch(brUrl, opts);\n      var txt0 = await br.text();\n      var j = null;\n      try { j = JSON.parse(txt0); } catch(pe){ j = null; }\n      if (!j || j.ok !== true) throw new Error((j && j.error) ? String(j.error) : ('bridge_bad ' + String(txt0 || '').slice(0, 60)));\n      return String(j.body || '');\n    } finally { clearTimeout(to); }\n  }\n  async function encPost(path, params){\n    var lastErr = null;\n    for (var attempt = 0; attempt < 3; attempt++) {\n      if (attempt > 0) { await new Promise(function(res){ setTimeout(res, 400); }); }\n      var keyStr = randHex(16);\n      var ts = Date.now();\n      var full = {};\n      Object.keys(params || {}).forEach(function(k){ full[k] = params[k]; });\n      full.timeStamp = ts;\n      full.nounce = md5hex(String(ts) + Math.floor(1000 * Math.random()));\n      full.locale = 'zh_CN';\n      full.authcookie = '1';\n      full.e = '3';\n      full.msminv = '26060500';\n      var plain = serializeParams(full);\n      var encData = await aesEncryptHex(plain, keyStr);\n      var encKey = rsaEncrypt(keyStr);\n      var form = 'encData=' + encData + '&encKey=' + encodeURIComponent(encKey) + '&encVer=1_1_2';\n      var txt = '';\n      try {\n        if (String(location.origin || '') === VIVO_ORIGIN) {\n          var ac = (typeof AbortController !== 'undefined') ? new AbortController() : null;\n          var to = setTimeout(function(){ try { if (ac) ac.abort(); } catch(e){} }, 8500);\n          var opts = {\n            method: 'POST',\n            cache: 'no-store',\n            credentials: 'same-origin',\n            headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'Accept': 'application/json, text/plain, */*', 'X-Requested-With': 'XMLHttpRequest' },\n            body: form\n          };\n          if (ac) opts.signal = ac.signal;\n          var resp;\n          try { resp = await fetch(VIVO_ORIGIN + path, opts); } finally { clearTimeout(to); }\n          if (!resp.ok) throw new Error('http_status_' + resp.status);\n          txt = await resp.text();\n        } else {\n          txt = await doBridgeQrPost(path, form, 9500);\n        }\n      } catch (fe) {\n        lastErr = fe instanceof Error ? fe : new Error(String(fe || 'Load failed'));\n        continue;\n      }\n      if (txt.indexOf('enc:') === 0) txt = await aesDecryptHex(txt.slice(4), keyStr);\n      try { return JSON.parse(txt); } catch(e){ lastErr = new Error('bad_response ' + String(txt || '').slice(0, 120)); }\n    }\n    throw (lastErr || new Error('Load failed'));\n  }\n\n  function el(tag, css, text){\n    var e = document.createElement(tag);\n    if (css) e.style.cssText = css;\n    if (text !== undefined && text !== null) e.textContent = text;\n    return e;\n  }\n  var overlay, imgEl, statusEl, subEl, refreshBtn, webBtn, closeBtn, retryCompleteBtn;\n  var lastCompleteData = null, completing = false;\n  var timer = null, gen = 0, closed = false, busy = false, qrVal = '', polling = false;\n  function setStatus(t, sub){\n    if (statusEl) statusEl.textContent = t || '';\n    if (subEl && sub !== undefined) subEl.textContent = sub || '';\n  }\n  function clearTimer(){ if (timer) { clearTimeout(timer); timer = null; } }\n  function post(msg){ try { if (window.parent && window.parent !== window) window.parent.postMessage(msg, '*'); } catch(e){} }\n  function closeUi(){ closed = true; clearTimer(); gen++; var back = window.__vivoBackUrl || ('/netease-panel?game=' + encodeURIComponent(window.__vivoGameId || '')); if (window.parent === window) { try { location.replace(back); } catch(e) {} return; } post({__vivoPanelClose:true}); try { location.replace(back); } catch(e) {} }\n  function buildUi(){\n    if (overlay) return;\n    overlay = el('div', 'position:fixed;inset:0;z-index:2147483645;background:linear-gradient(160deg,#edf4ff 0%,#f8fbff 52%,#eef7ff 100%);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,\"PingFang SC\",\"Microsoft YaHei\",sans-serif;');\n    var card = el('div', 'position:relative;width:100%;max-width:330px;background:rgba(255,255,255,.84);backdrop-filter:blur(30px) saturate(1.6);-webkit-backdrop-filter:blur(30px) saturate(1.6);border:1px solid rgba(255,255,255,.62);border-radius:22px;padding:20px 18px 16px;box-sizing:border-box;box-shadow:0 18px 50px rgba(44,72,140,.18);text-align:center;');\n    closeBtn = el('button', 'position:absolute;top:10px;right:12px;width:28px;height:28px;border:0;border-radius:50%;background:#eef3fb;color:#64748b;font-size:18px;line-height:28px;padding:0;', '×');\n    closeBtn.onclick = closeUi;\n    var title = el('div', 'font-size:18px;font-weight:700;color:#0f172a;margin:2px 0 4px;', 'VIVO 扫码登录');\n    subEl = el('div', 'font-size:12px;color:#64748b;line-height:1.5;margin-bottom:12px;', '用 VIVO 手机扫一扫，在手机上确认登录');\n    var qrBox = el('div', 'width:232px;height:232px;margin:0 auto 12px;border-radius:14px;background:#f8fafc;border:1px solid #e2e8f0;display:flex;align-items:center;justify-content:center;overflow:hidden;');\n    imgEl = el('img', 'width:224px;height:224px;display:block;');\n    imgEl.alt = 'VIVO 登录二维码';\n    qrBox.appendChild(imgEl);\n    statusEl = el('div', 'font-size:13px;color:#1d4ed8;font-weight:600;min-height:20px;line-height:1.5;', '正在生成二维码…');\n    refreshBtn = el('button', 'margin-top:12px;width:100%;height:40px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-size:14px;font-weight:600;', '刷新二维码');\n    refreshBtn.onclick = function(){ closed = false; refreshQr(); };\n    retryCompleteBtn = el('button', 'display:none;margin-top:8px;width:100%;height:38px;border:0;border-radius:12px;background:#16a34a;color:#fff;font-size:13px;font-weight:600;', '重试完成登录（无需重扫）');\n    retryCompleteBtn.onclick = function(){ retryComplete(); };\n    var tip = el('div', 'margin-top:10px;font-size:11px;color:#94a3b8;line-height:1.5;', '扫码确认后会自动完成登录，无需输入密码');\n    webBtn = el('button', 'margin-top:10px;width:100%;height:38px;border:1px solid rgba(37,99,235,.28);border-radius:12px;background:rgba(255,255,255,.72);color:#2563eb;font-size:13px;font-weight:600;', '页面登录（手机号 / 密码）');\n    webBtn.onclick = function(){ var wu = window.__vivoWebLoginUrl || 'https://passport.vivo.com.cn/#/login?client_id=67&redirect_uri=https%3A%2F%2Fjoint.vivo.com.cn%2Fgame-subaccount-login%3Ffrom%3Dlogin'; if (window.parent === window) { location.href = wu; return; } post({__vivoPanelWebLogin:true}); try { window.top.location.href = wu; } catch(e) {} };\n    card.appendChild(closeBtn);\n    card.appendChild(title);\n    card.appendChild(subEl);\n    card.appendChild(qrBox);\n    card.appendChild(statusEl);\n    card.appendChild(refreshBtn);\n    card.appendChild(retryCompleteBtn);\n    card.appendChild(tip);\n    card.appendChild(webBtn);\n    var srcBox = el('div', 'margin-top:10px;font-size:10px;color:#94a3b8;line-height:1.5;word-break:break-word;', '参考来源：KKeygen/idv-login（vivo 登录与小号参数）、Naptila/netease-android · ');\n    var srcLink = el('a', 'color:#64748b;text-decoration:underline;', '查看扫码来源与源码 ↗');\n    srcLink.href = 'https://github.com/Lunaoc123/netease-android/tree/main/references/oppo-vivo-qr/vivo-qr';\n    srcLink.target = '_blank';\n    srcLink.rel = 'noopener noreferrer';\n    srcBox.appendChild(srcLink);\n    card.appendChild(srcBox);\n    overlay.appendChild(card);\n    overlay.addEventListener('click', function(ev){ if (ev.target === overlay) closeUi(); });\n    document.body.appendChild(overlay);\n  }\n\n  async function refreshQr(){\n    clearTimer();\n    var my = ++gen;\n    closed = false; busy = true; qrVal = ''; polling = false;\n    lastCompleteData = null;\n    if (retryCompleteBtn) retryCompleteBtn.style.display = 'none';\n    if (refreshBtn) refreshBtn.textContent = '刷新二维码';\n    if (imgEl) imgEl.removeAttribute('src');\n    setStatus('正在生成二维码…', '用 VIVO 手机扫一扫，在手机上确认登录');\n    if (refreshBtn) refreshBtn.disabled = true;\n    try {\n      var r = await encPost('/pass/QRCode/login/generateQRCode', {QRCodeScene:'pcLogin'});\n      if (my !== gen || closed) return;\n      if (!r || r.code !== 0 || !r.data || r.data.scanCodeNum === undefined || r.data.scanCodeNum === null) {\n        throw new Error((r && r.msg) ? r.msg : ('generate_failed code=' + (r && r.code)));\n      }\n      qrVal = String(r.data.scanCodeNum);\n      try {\n        var qrObj = window.qrcode(0, 'M');\n        qrObj.addData(qrVal);\n        qrObj.make();\n        imgEl.src = qrObj.createDataURL(4, 2);\n      } catch(qe) {\n        throw new Error('qr_render_failed ' + String(qe && qe.message || qe));\n      }\n      setStatus('请用 VIVO 手机扫一扫');\n      busy = false;\n      if (refreshBtn) refreshBtn.disabled = false;\n      pollState(my, 0);\n    } catch(e) {\n      if (my !== gen) return;\n      busy = false;\n      if (refreshBtn) refreshBtn.disabled = false;\n      setStatus('二维码获取失败', String(e && e.message || e));\n    }\n  }\n\n  function pollState(my, fails){\n    if (my !== gen || closed || polling) return;\n    timer = setTimeout(async function(){\n      if (my !== gen || closed) return;\n      polling = true;\n      try {\n        var r = await encPost('/pass/QRCode/login/checkQRCodeState', {scanCodeNum:qrVal});\n        polling = false;\n        if (my !== gen || closed) return;\n        if (r && r.code === 0) {\n          var d = r.data || {};\n          setStatus('已扫码，请在手机上确认登录', d.nickName ? ('账号：' + d.nickName) : '请在手机上点“确认登录”');\n          pollConfirm(my, 0);\n        } else if (r && r.code === 15015) {\n          pollState(my, fails);\n        } else if (r && r.code === 15016) {\n          setStatus('二维码已过期，正在刷新…');\n          refreshQr();\n        } else if (r && r.code === 15022) {\n          refreshQr();\n        } else {\n          setStatus('二维码状态异常，请点击刷新', 'code=' + (r && r.code) + ' ' + (r && r.msg || ''));\n        }\n      } catch(e) {\n        polling = false;\n        if (fails < 3 && my === gen && !closed) { pollState(my, fails + 1); }\n        else { setStatus('网络异常，请点击刷新二维码', String(e && e.message || e)); }\n      }\n    }, 2000);\n  }\n\n  function pollConfirm(my, fails){\n    if (my !== gen || closed) return;\n    timer = setTimeout(async function(){\n      if (my !== gen || closed) return;\n      setStatus('已扫码，正在等待手机确认…');\n      try {\n        var r = await encPost('/pass/QRCode/login/checkUserConfirm', {scanCodeNum:qrVal, rememberMe:false, clientId:CLIENT_ID});\n        if (my !== gen || closed) return;\n        if (r && r.code === 0) {\n          completeFlow(my, r.data || {});\n        } else if (r && r.code === 15021) {\n          pollConfirm(my, fails);\n        } else if (r && (r.code === 15016 || r.code === 15022)) {\n          setStatus('二维码已过期，正在刷新…');\n          refreshQr();\n        } else {\n          setStatus('确认登录失败，请点击刷新', 'code=' + (r && r.code) + ' ' + (r && r.msg || ''));\n        }\n      } catch(e) {\n        if (fails < 3 && my === gen && !closed) { pollConfirm(my, fails + 1); }\n        else { setStatus('网络异常，请点击刷新二维码', String(e && e.message || e)); }\n      }\n    }, 2000);\n  }\n\n  async function setDomainsCookie(list){\n    var arr = Array.isArray(list) ? list.slice(0, 8) : [];\n    var jobs = arr.map(function(o){\n      return new Promise(function(resolve){\n        if (!o || !o.reqPath || !o.ticket) { resolve(false); return; }\n        var u;\n        try { u = new URL(String(o.reqPath), VIVO_ORIGIN).href; } catch(e){ resolve(false); return; }\n        var ts = Date.now();\n        var params = { ticket: String(o.ticket), timeStamp: ts, nounce: md5hex(String(ts) + Math.floor(1000*Math.random())), locale: 'zh_CN', authcookie: '1', e: '3', msminv: '26060500' };\n        var ac = (typeof AbortController !== 'undefined') ? new AbortController() : null;\n        var to = setTimeout(function(){ try { if (ac) ac.abort(); } catch(e){} }, 2500);\n        var cross = false;\n        try { cross = new URL(u).origin !== location.origin; } catch(e){}\n        var opts = { method: 'POST', credentials: 'include', cache: 'no-store', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: serializeParams(params) };\n        if (cross) opts.mode = 'no-cors';\n        if (ac) opts.signal = ac.signal;\n        fetch(u, opts).then(function(){ clearTimeout(to); resolve(true); }, function(){ clearTimeout(to); resolve(false); });\n      });\n    });\n    await Promise.all(jobs);\n  }\n  async function callCompleteApi(data){\n    var ac = (typeof AbortController !== 'undefined') ? new AbortController() : null;\n    var to = setTimeout(function(){ try { if (ac) ac.abort(); } catch(e){} }, 30000);\n    var opts = { method: 'POST', cache: 'no-store', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gameId: window.__vivoGameId || '', multiDomain: (data && data.multiDomain) || [], parameter: LOGIN_PARAM, openId: (data && (data.openId || data.openid)) || '' }) };\n    if (ac) opts.signal = ac.signal;\n    try {\n      var r = await fetch(BRIDGE_BASE + '/complete?game=' + encodeURIComponent(window.__vivoGameId || '') + '&t=' + Date.now(), opts);\n      var txt = await r.text();\n      try { return JSON.parse(txt); } catch(e) { return { ok: false, error: '完成登录响应格式异常', detail: String(txt || '').slice(0, 80) }; }\n    } finally { clearTimeout(to); }\n  }\n  async function runCompleteNow(my, data){\n    completing = true;\n    setStatus('正在完成 VIVO 登录…', '正在同步登录票据并拉取小号');\n    if (refreshBtn) refreshBtn.disabled = true;\n    if (retryCompleteBtn) retryCompleteBtn.style.display = 'none';\n    try {\n      var out = await callCompleteApi(data);\n      completing = false;\n      if (my !== gen || closed) return;\n      if (out && out.ok) {\n        setStatus('VIVO 登录成功', '已切换 ' + (out.gameName || '当前游戏') + ' 渠道服，正在返回面板…');\n        var dest = out.redirectUrl || (window.__vivoBackUrl || ('/netease-panel?game=' + encodeURIComponent(window.__vivoGameId || '')));\n        setTimeout(function(){\n          if (my !== gen || closed) return;\n          try { if (window.top && window.top !== window) { window.top.location.href = dest; return; } } catch(e) {}\n          try { location.replace(dest); } catch(e) { location.href = dest; }\n        }, 500);\n        return;\n      }\n      if (refreshBtn) { refreshBtn.disabled = false; refreshBtn.textContent = '刷新二维码'; }\n      if (retryCompleteBtn) retryCompleteBtn.style.display = 'block';\n      var msg = String((out && out.error) || '票据同步未完成') + (out && out.detail ? '（' + String(out.detail).slice(0, 90) + '）' : '');\n      setStatus('登录未完成 · 未切换当前模式', msg);\n      return;\n    } catch (e) {\n      completing = false;\n      if (my !== gen) return;\n      if (refreshBtn) { refreshBtn.disabled = false; refreshBtn.textContent = '刷新二维码'; }\n      if (retryCompleteBtn) retryCompleteBtn.style.display = 'block';\n      setStatus('登录请求异常 · 未切换当前模式', String(e && e.message || e));\n    }\n  }\n  async function retryComplete(){\n    if (completing || !lastCompleteData) return;\n    await runCompleteNow(gen, lastCompleteData);\n  }\n  async function completeFlow(my, data){\n    clearTimer();\n    lastCompleteData = data || {};\n    await runCompleteNow(my, lastCompleteData);\n  }\n\n  function boot(){\n    if (!document.body) { setTimeout(boot, 100); return; }\n    buildUi();\n    setTimeout(refreshQr, 50);\n  }\n  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);\n  else boot();\n})();\n";
+        const reqCookie = getHeader($request.headers, "Cookie");
+        const state = loadState();
+        const gid = resolveGameId(state.redirectGame || state.panelGame);
+        const game = getGame(gid);
+        const cfg = getChannelCfg(gid, "nearme_vivo");
+        if (!cfg) {
+            return htmlResponseReply("<h3>当前游戏未配置 VIVO 渠道</h3><p><a href='" + PANEL_BASE + "?game=" + encodeURIComponent(gid) + "'>返回控制面板</a></p>");
+        }
+        let cookies = mergeSetCookies(parseCookieString(reqCookie), $response.headers || {});
+        const retryCount = parseInt(query._vretry || "0", 10) || 0;
+        const info = await vivoFetchSubAccountsWithRetry(cfg, cookies);
+        if (!info.ok || !Array.isArray(info.data.subAccounts) || info.data.subAccounts.length === 0) {
+            log("vivo_subaccounts_fail", "gid=" + gid + " retry=" + retryCount + " http=" + info.http + " code=" + info.code + " cookies=" + Object.keys(cookies).length);
+            if (retryCount < 2) return htmlResponseReply(vivoRetryHtml(retryCount + 1));
+            return htmlResponseReply(vivoFailHtml(gid, info));
+        }
+        cookies = info.cookies;
+        const subs = info.data.subAccounts.map((s) => ({
+            subOpenId: String(s.subOpenId || ""),
+            nickName: String(s.nickName || "默认帐号"),
+        })).filter((s) => s.subOpenId);
+        if (subs.length === 0) {
+            return htmlResponseReply("<h3>未找到可用的 VIVO 小号</h3><p><a href='" + PANEL_BASE + "?game=" + encodeURIComponent(gid) + "'>返回控制面板</a></p>");
+        }
 
-async function vivoFetchHop(url, jar, method, headers, body, timeoutMs) {
-    const tMs = (timeoutMs && timeoutMs > 0) ? Math.floor(timeoutMs) : 6000;
-    const jar0 = (jar && typeof jar === "object") ? jar : {};
-    const h = Object.assign({}, headers || {});
-    const ck = serializeCookies(jar0);
-    if (ck) h["Cookie"] = ck;
-    const upper = String(method || "GET").toUpperCase();
-    const extra = { redirection: false, "auto-redirect": false, timeout: Math.max(2, Math.ceil(tMs / 1000)) };
-    let timer = null;
-    try {
-        const resp = await Promise.race([
-            fetchDirect(url, upper, h, (upper === "POST" || upper === "PUT" || upper === "PATCH") ? (body || "") : null, extra),
-            new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("hop_timeout_" + tMs)), tMs); }),
-        ]);
-        const newJar = mergeSetCookies(jar0, (resp && resp.headers) || {});
-        return {
-            statusCode: Number((resp && resp.statusCode) || 0),
-            headers: (resp && resp.headers) || {},
-            body: String((resp && resp.body) || ""),
-            jar: newJar,
-            url: String((resp && (resp.url || resp.finalUrl)) || url || ""),
+        const gs = getGameState(state, gid);
+        const openId = String(info.data.openId || query.openid);
+        const prev = findChannelCredById(gs, "nearme_vivo", openId) || {};
+        const chosen = subs.find((s) => s.subOpenId === prev.subOpenId) || subs[0];
+        let useRes = { ok: false, openToken: "", cookies };
+        try {
+            useRes = await vivoUseSubAccount(cfg, cookies, chosen.subOpenId);
+            if (!useRes.ok) {
+                await vivoSleep(300);
+                useRes = await vivoUseSubAccount(cfg, useRes.cookies || cookies, chosen.subOpenId);
+            }
+        } catch (_) {}
+        cookies = useRes.cookies || cookies;
+
+        const cred = {
+            openId,
+            nick: String(info.data.nickName || "") + "-" + chosen.nickName,
+            subOpenId: chosen.subOpenId,
+            openToken: useRes.ok ? useRes.openToken : "",
+            subAccounts: subs,
+            cookies,
+            updatedAt: Date.now(),
         };
-    } finally {
-        if (timer) clearTimeout(timer);
+        saveChannelCred(gs, "nearme_vivo", cred);
+        gs.activeMode = "nearme_vivo";
+        state.panelGame = gid;
+        saveState(state);
+        notify((game ? game.name : gid) + " VIVO 登录成功", cred.nick, "共 " + subs.length + " 个小号，可在面板切换");
+        return htmlRedirectInResponse(PANEL_BASE + "?game=" + encodeURIComponent(gid) + "&msg=vivo_ok", "VIVO 登录成功");
     }
-}
 
-function vivoCbOpenId(query) {
-    const q = query || {};
-    return String(q.openid || q.openId || q.open_id || q.openID || q.uid || "").trim();
-}
 
-function vivoQueryFromUrl(url) {
-    const raw = String(url || "");
-    const qi = raw.indexOf("?");
-    if (qi < 0) return {};
-    let qs = raw.slice(qi + 1);
-    const hi = qs.indexOf("#");
-    if (hi >= 0) qs = qs.slice(0, hi);
-    return parseQuery(qs);
-}
-
-function vivoResolveUrl(base, loc) {
-    const l = String(loc || "").trim();
-    if (!l) return "";
-    if (/^https?:\/\//i.test(l)) return l;
-    if (l.indexOf("//") === 0) return "https:" + l;
-    if (l.charAt(0) === "/") return "https://passport.vivo.com.cn" + l;
-    if (l.charAt(0) === "?") return base.split("?")[0].split("#")[0] + l;
-    const basePath = base.split("?")[0].split("#")[0];
-    const dir = basePath.slice(0, basePath.lastIndexOf("/") + 1);
-    return dir + l;
-}
-
-function vivoEscHtml(s) {
-    return String(s === undefined || s === null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
-
-function vivoManualFailHtml(gid, out) {
-    const backUrl = "https://mgbsdk.matrix.netease.com" + PANEL_PATH + "?game=" + encodeURIComponent(gid);
-    const qrUrl = "https://mgbsdk.matrix.netease.com" + PANEL_PATH + "/vivo-login?game=" + encodeURIComponent(gid);
-    const errText = String((out && out.error) || "VIVO 登录未完成") + (out && out.detail ? " · " + String(out.detail) : "");
-    return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-        '<title>VIVO 登录未完成</title>' +
-        '<style>body{margin:0;padding:44px 20px;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:linear-gradient(160deg,#eef4ff,#f8fbff);color:#1e293b;text-align:center}' +
-        '.card{max-width:380px;margin:0 auto;background:rgba(255,255,255,.88);border-radius:20px;padding:24px 20px;box-shadow:0 12px 36px rgba(37,99,235,.12)}' +
-        'h3{margin:0 0 10px;font-size:18px;color:#b91c1c}p{font-size:13px;color:#475569;line-height:1.6;word-break:break-all}' +
-        'a.btn{display:block;margin-top:12px;padding:12px;border-radius:12px;background:#2563eb;color:#fff;text-decoration:none;font-weight:600;font-size:14px}' +
-        'a.sub{background:#eef2ff;color:#1d4ed8}</style></head><body><div class="card">' +
-        '<h3>VIVO 登录未完成</h3>' +
-        '<p>当前游戏模式<b>未切换</b>（保持原登录方式），不会误入官服。请重试扫码或返回面板。</p>' +
-        '<p>' + vivoEscHtml(errText) + '</p>' +
-        '<a class="btn" href="' + vivoEscHtml(qrUrl) + '">重新扫码登录</a>' +
-        '<a class="btn sub" href="' + vivoEscHtml(backUrl) + '">返回控制面板</a>' +
-        '</div></body></html>';
-}
-
-async function vivoHandleQrApi(state, gid, body) {
-    const path = String((body && body.path) || "");
-    if (!/^\/pass\/QRCode\/login\/(?:generateQRCode|checkQRCodeState|checkUserConfirm)$/.test(path)) {
-        return { ok: false, error: "bad_path", __status: 400 };
-    }
-    const pq = isPlainObject(state.pendingVivoQr) ? state.pendingVivoQr : {};
-    const jar = isPlainObject(pq.cookies) ? pq.cookies : {};
-    const h = {
-        "Accept": "application/json, text/plain, */*",
-        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-        "User-Agent": CHANNEL_COMMON.vivo.ua,
-        "Origin": "https://passport.vivo.com.cn",
-        "Referer": "https://passport.vivo.com.cn/",
-    };
-    const ck = serializeCookies(jar);
-    if (ck) h.Cookie = ck;
-    const out = await vivoFetchHop("https://passport.vivo.com.cn" + path, jar, "POST", h, String(body.body || ""), 5500);
-    state.pendingVivoQr = { gameId: gid, createdAt: pq.createdAt || Date.now(), cookies: (out && out.jar) ? out.jar : jar };
-    saveState(state);
-    if (!out || Number(out.statusCode) !== 200 || !out.body) {
-        return { ok: false, error: "VIVO接口请求失败(status=" + Number(out && out.statusCode || 0) + ")", status: out ? out.statusCode : 0, body: out && out.body ? out.body : "" };
-    }
-    return { ok: true, status: out.statusCode, body: out.body };
-}
-
-// ── OPPO / VIVO official QR scan endpoints (synced from upstream build, hardened closed-loop) ──
-const OPPO_ID_V1 = {
-        baseUrl: "https://id-cn.heytap.com",
-        signKey: "4iAEb620alQ8s8c8ss8o0K8sS",
-        signSecret: "80620774fE983aab1E8C564e3f213b62",
-        acAppKey: "CuGsbe6HdAe6vDBHFew2Di",
-        rsaPubSpki: "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDpgSW5VkZ6/xvh+wMXezrOokNdiupuvuMj4RVJy44byWDupl4H37z907A26RVdFzMeyLUQB4rsDIaXdxCODlljWW+/K96uF5MsDtOFUBw7VlOclIjcYTv/YDQEul8JoXoOuy1Yf3b5sbTpTuVTcl97tAuLJ8PoGe2K7N3B1eUQqQIDAQAB",
-        sceneWeb: "7ZnczV5V9PmYBpMCKTiL",
-        sceneAndroidSdk: "99m1eE15MAUPz7pEtMUw",
-    };
-const VIVO_QR = {
+    const VIVO_QR = {
         baseUrl: "https://passport.vivo.com.cn",
         authUrl: "https://passport.vivo.com.cn/v3/web/login/authorize?client_id=67&redirect_uri=" +
             encodeURIComponent("https://joint.vivo.com.cn/game-subaccount-login?from=login"),
@@ -3149,213 +2553,13 @@ const VIVO_QR = {
         aesIvStr: "16-Bytes--String",
     };
 
-function qrHexToBytes(hexStr) {
-    const str = String(hexStr || "");
-    const out = new Uint8Array(str.length >> 1);
-    for (let i = 0; i < out.length; i++) out[i] = parseInt(str.substr(i * 2, 2), 16);
-    return out;
-}
-
-function fetchWithHardTimeout(url, method, headers, body, timeoutMs) {
-    const tMs = timeoutMs && timeoutMs > 0 ? timeoutMs : 6000;
-    let timer = null;
-    const reqP = Promise.resolve().then(() => fetchDirect(url, method, headers, body));
-    const toP = new Promise((_, rej) => {
-        timer = setTimeout(() => rej(new Error("fetch_timeout_" + tMs)), tMs);
-    });
-    return Promise.race([reqP, toP]).then(
-        (v) => { if (timer) clearTimeout(timer); return v; },
-        (e) => { if (timer) clearTimeout(timer); throw e; }
-    );
-}
-
-function sha1Bytes(messageBytes) {
-        const bytes = messageBytes instanceof Uint8Array ? messageBytes : new Uint8Array(messageBytes);
-        const bitLen = bytes.length * 8;
-        const padLen = ((56 - ((bytes.length + 1) % 64)) + 64) % 64;
-        const total = bytes.length + 1 + padLen + 8;
-        const buf = new Uint8Array(total);
-        buf.set(bytes, 0);
-        buf[bytes.length] = 0x80;
-        const hi = Math.floor(bitLen / 0x100000000);
-        const lo = bitLen >>> 0;
-        buf[total - 8] = (hi >>> 24) & 0xff; buf[total - 7] = (hi >>> 16) & 0xff;
-        buf[total - 6] = (hi >>> 8) & 0xff;  buf[total - 5] = hi & 0xff;
-        buf[total - 4] = (lo >>> 24) & 0xff; buf[total - 3] = (lo >>> 16) & 0xff;
-        buf[total - 2] = (lo >>> 8) & 0xff;  buf[total - 1] = lo & 0xff;
-        let h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
-        const w = new Int32Array(80);
-        const rol = (v, n) => (v << n) | (v >>> (32 - n));
-        for (let off = 0; off < total; off += 64) {
-            for (let i = 0; i < 16; i++) {
-                const p = off + i * 4;
-                w[i] = (buf[p] << 24) | (buf[p + 1] << 16) | (buf[p + 2] << 8) | buf[p + 3];
-            }
-            for (let i = 16; i < 80; i++) w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
-            let a = h0, b = h1, c = h2, d = h3, e = h4;
-            for (let i = 0; i < 80; i++) {
-                let f, k;
-                if (i < 20) { f = (b & c) | ((~b) & d); k = 0x5a827999; }
-                else if (i < 40) { f = b ^ c ^ d; k = 0x6ed9eba1; }
-                else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8f1bbcdc; }
-                else { f = b ^ c ^ d; k = 0xca62c1d6; }
-                const t = (rol(a, 5) + f + e + k + w[i]) | 0;
-                e = d; d = c; c = rol(b, 30); b = a; a = t;
-            }
-            h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;
-        }
-        const out = new Uint8Array(20);
-        const hs = [h0, h1, h2, h3, h4];
-        for (let i = 0; i < 5; i++) {
-            out[i * 4] = (hs[i] >>> 24) & 0xff; out[i * 4 + 1] = (hs[i] >>> 16) & 0xff;
-            out[i * 4 + 2] = (hs[i] >>> 8) & 0xff; out[i * 4 + 3] = hs[i] & 0xff;
-        }
-        return out;
+    let _vivoQrRsaPub = null;
+    function getVivoQrRsaPub() {
+        if (!_vivoQrRsaPub) _vivoQrRsaPub = parseDerRsaSpki(VIVO_QR.rsaSpki);
+        return _vivoQrRsaPub;
     }
 
-function mgf1Sha1(seed, len) {
-        const out = new Uint8Array(len);
-        let off = 0, ctr = 0;
-        while (off < len) {
-            const inp = new Uint8Array(seed.length + 4);
-            inp.set(seed, 0);
-            inp[seed.length] = (ctr >>> 24) & 0xff;
-            inp[seed.length + 1] = (ctr >>> 16) & 0xff;
-            inp[seed.length + 2] = (ctr >>> 8) & 0xff;
-            inp[seed.length + 3] = ctr & 0xff;
-            const h = sha1Bytes(inp);
-            const take = Math.min(20, len - off);
-            out.set(h.subarray(0, take), off);
-            off += take;
-            ctr++;
-        }
-        return out;
-    }
-
-function hmacSha1Base64(keyStr, msgStr) {
-        let k = new Uint8Array(utf8ToBytes(keyStr));
-        const m = new Uint8Array(utf8ToBytes(msgStr));
-        if (k.length > 64) k = sha1Bytes(k);
-        const kp = new Uint8Array(64);
-        kp.set(k, 0);
-        const ipad = new Uint8Array(64 + m.length);
-        const opad = new Uint8Array(64 + 20);
-        for (let i = 0; i < 64; i++) { ipad[i] = kp[i] ^ 0x36; opad[i] = kp[i] ^ 0x5c; }
-        ipad.set(m, 64);
-        opad.set(sha1Bytes(ipad), 64);
-        return base64EncodeBytes(sha1Bytes(opad));
-    }
-
-function rsaOaepSha1Encrypt(plainBytes, pub) {
-        const hLen = 20;
-        const k = pub.kLen;
-        const dbLen = k - hLen - 1;
-        if (plainBytes.length > dbLen - hLen - 1) throw new Error("rsa_oaep_msg_too_long");
-        const db = new Uint8Array(dbLen);
-        db.set(sha1Bytes(new Uint8Array(0)), 0);
-        db[dbLen - plainBytes.length - 1] = 0x01;
-        db.set(plainBytes, dbLen - plainBytes.length);
-        const seed = randomBytes(hLen);
-        const dbMask = mgf1Sha1(seed, dbLen);
-        for (let i = 0; i < dbLen; i++) db[i] ^= dbMask[i];
-        const seedMask = mgf1Sha1(db, hLen);
-        for (let i = 0; i < hLen; i++) seed[i] ^= seedMask[i];
-        const em = new Uint8Array(k);
-        em[0] = 0x00;
-        em.set(seed, 1);
-        em.set(db, 1 + hLen);
-        const c = bigModPow(bytesToBigInt(em), pub.e, pub.n);
-        return bigIntToBytes(c, k);
-    }
-
-function aes128CtrCrypt(inputBytes, keyBytes, ivBytes) {
-        const rk = aes128ExpandKey(keyBytes);
-        const ctr = new Uint8Array(16);
-        ctr.set(ivBytes.subarray(0, 16), 0);
-        const out = new Uint8Array(inputBytes.length);
-        for (let off = 0; off < inputBytes.length; off += 16) {
-            const ks = aes128EncryptBlock(ctr, rk);
-            const end = Math.min(16, inputBytes.length - off);
-            for (let i = 0; i < end; i++) out[off + i] = inputBytes[off + i] ^ ks[i];
-            for (let i = 15; i >= 0; i--) {
-                ctr[i] = (ctr[i] + 1) & 0xff;
-                if (ctr[i] !== 0) break;
-            }
-        }
-        return out;
-    }
-
-function bytesToHexLower(bytes) {
-        let s = "";
-        for (let i = 0; i < bytes.length; i++) s += hex2(bytes[i]);
-        return s;
-    }
-function getOppoIdRsaPub() {
-    return parseDerRsaSpki(OPPO_ID_V1.rsaPubSpki);
-}
-
-function createOppoQrSessionCtx() {
-        const pub = getOppoIdRsaPub();
-        const aesKey = randomHex(16);
-        const aesIv = randomHex(16);
-        const encKey = base64EncodeBytes(rsaOaepSha1Encrypt(new Uint8Array(utf8ToBytes(aesKey)), pub));
-        const encIv = base64EncodeBytes(rsaOaepSha1Encrypt(new Uint8Array(utf8ToBytes(aesIv)), pub));
-        return {
-            deviceId: randomHex(32),
-            traceId: "LG_" + randomHex(32),
-            aesKey,
-            aesIv,
-            encKey,
-            encIv,
-            createdAt: Date.now(),
-        };
-    }
-
-async function oppoIdentityV1Post(ctx, pathStr, bodyObj, extraHeaders, timeoutMs) {
-        const oc = CHANNEL_COMMON.oppo;
-        const plain = JSON.stringify(bodyObj || {});
-        const reqTime = String(Date.now());
-        const rb = md5Hex(plain);
-        const sigStr = "requestBody=" + rb + "&requestTime=" + reqTime + "&signAlgorithm=HMAC1_SK" + OPPO_ID_V1.signKey;
-        const sign = hmacSha1Base64(OPPO_ID_V1.signSecret, sigStr);
-        const keyBytes = new Uint8Array(utf8ToBytes(ctx.aesKey));
-        const ivBytes = new Uint8Array(utf8ToBytes(ctx.aesIv));
-        const encData = base64EncodeBytes(aes128CtrCrypt(new Uint8Array(utf8ToBytes(plain)), keyBytes, ivBytes));
-        const payload = JSON.stringify(ctx.encKey + "." + ctx.encIv + "." + encData);
-        const headers = Object.assign({
-            "Content-Type": "application/json;charset=UTF-8",
-            Accept: "application/json",
-            "X-Envelope-Version": "V1",
-            "X-Sign-Key": OPPO_ID_V1.signKey,
-            "X-Sign": sign,
-            "X-RequestTime": reqTime,
-            "X-App-AcAppKey": OPPO_ID_V1.acAppKey,
-            "X-App-DeviceId": ctx.deviceId,
-            "X-App-FromHT": "true",
-            "X-App-OverseaClient": "false",
-            "X-App-TraceId": ctx.traceId,
-            "X-Biz-AppKey": oc.bizAppKey,
-            "X-Device-Brand": "OPPO",
-            "X-Device-ClientType": "WEB",
-            "X-Web-Client-Type": "pc",
-            "X-Timezone": "GMT+8",
-            "Accept-Language": "zh-CN",
-        }, extraHeaders || {});
-        const resp = await fetchWithHardTimeout(OPPO_ID_V1.baseUrl + pathStr, "POST", headers, payload, timeoutMs || 6000);
-        const raw = String(resp.body || "").trim();
-        if (!raw) throw new Error("OPPO 扫码接口空响应 HTTP " + resp.statusCode);
-        if (raw.charAt(0) === "{") {
-            return JSON.parse(raw);
-        }
-        const decBytes = aes128CtrCrypt(base64DecodeBytes(raw), keyBytes, ivBytes);
-        return JSON.parse(bytesToUtf8(decBytes));
-    }
-
-function getVivoQrRsaPub() {
-    return parseDerRsaSpki(VIVO_QR.rsaSpki);
-}
-
-function vivoEncodeParams(obj) {
+    function vivoEncodeParams(obj) {
         const parts = [];
         for (const k of Object.keys(obj || {})) {
             const v = obj[k];
@@ -3364,7 +2568,7 @@ function vivoEncodeParams(obj) {
         return parts.join("&");
     }
 
-async function vivoPassportSafePost(pathStr, paramsObj, cookies, timeoutMs) {
+    async function vivoPassportSafePost(pathStr, paramsObj, cookies) {
         const ts = Date.now();
         const full = Object.assign({}, paramsObj || {}, {
             countryCode: "CN",
@@ -3391,12 +2595,12 @@ async function vivoPassportSafePost(pathStr, paramsObj, cookies, timeoutMs) {
         };
         const ck = serializeCookies(cookies);
         if (ck) headers.Cookie = ck;
-        const resp = await fetchWithHardTimeout(VIVO_QR.baseUrl + pathStr, "POST", headers, body, timeoutMs || 6000);
+        const resp = await fetchDirect(VIVO_QR.baseUrl + pathStr, "POST", headers, body);
         const newCookies = mergeSetCookies(cookies, resp.headers);
         const raw = String(resp.body || "").trim();
         let data = {};
         if (raw.indexOf("enc:") === 0) {
-            const dec = aes128CbcDecrypt(qrHexToBytes(raw.slice(4)), aesKey, aesIv);
+            const dec = aes128CbcDecrypt(hexToBytes(raw.slice(4)), aesKey, aesIv);
             data = JSON.parse(bytesToUtf8(dec));
         } else if (raw.charAt(0) === "{") {
             data = JSON.parse(raw);
@@ -3404,1469 +2608,163 @@ async function vivoPassportSafePost(pathStr, paramsObj, cookies, timeoutMs) {
         return { data, cookies: newCookies, statusCode: resp.statusCode };
     }
 
-function oppoExtractErr(res, fallback) {
-        const m = res && res.error && res.error.message;
-        const c = res && res.code !== undefined ? String(res.code) : "";
-        return (m ? String(m) : fallback) + (c ? " (code=" + c + ")" : "");
-    }
-
-function qrCleanVivoPending(state, gid) {
-    const gs = getGameState(state, gid);
-    if (gs.pendingQr && gs.pendingQr.nearme_vivo) delete gs.pendingQr.nearme_vivo;
-    if (state.pendingVivoQr) state.pendingVivoQr = null;
-    saveState(state);
-}
-
-async function startOppoQr(state, gameId) {
-    const gid = resolveGameId(gameId);
-    const cfg = getChannelCfg(gid, "oppo");
-    const webFallback = PANEL_PATH + "/start/oppo?game=" + encodeURIComponent(gid);
-    if (!cfg) return { ok: false, error: "当前游戏未配置 OPPO 渠道" };
-    try {
-        const ctx = createOppoQrSessionCtx();
-        const res = await oppoIdentityV1Post(ctx, "/identity/v1/authn/scan-code/generate-qrcode", { appId: "usercenter-web" }, null, 6500);
+    async function startVivoQr(state, gameId) {
+        const gid = resolveGameId(gameId);
+        const cfg = getChannelCfg(gid, "nearme_vivo");
+        if (!cfg) return { ok: false, error: "当前游戏未配置 VIVO 渠道" };
+        const res = await vivoPassportSafePost("/pass/QRCode/login/generateQRCode", { QRCodeScene: "pcLogin" }, {});
         const d = res && res.data;
-        if (!res || Number(res.code) !== 200 || !isPlainObject(d) || !d.qid || !d.qrcodeUrl) {
-            const msg = oppoExtractErr(res, "二维码接口返回异常");
-            return { ok: false, error: "OPPO 二维码获取失败：" + msg, webUrl: webFallback, webLabel: "网页登录" };
-        }
-        const gs = getGameState(state, gid);
-        gs.pendingQr.oppo = Object.assign({}, ctx, {
-            qid: String(d.qid),
-            qrImg: String(d.qrcodeUrl),
-            stage: "scan",
-            createdAt: Date.now(),
-            checkRetry: 0,
-            loginRetry: 0,
-        });
-        saveState(state);
-        return {
-            ok: true,
-            kind: "img",
-            qrImg: String(d.qrcodeUrl),
-            webUrl: webFallback,
-            webLabel: "网页登录",
-            tip: "请用手机“设置-账号”扫码登录",
-        };
-    } catch (e) {
-        return { ok: false, error: "OPPO 二维码获取失败：" + formatErr(e), webUrl: webFallback, webLabel: "网页登录" };
-    }
-}
-
-async function pollOppoQr(state, gameId) {
-    const gid = resolveGameId(gameId);
-    const gs = getGameState(state, gid);
-    const p = gs.pendingQr && gs.pendingQr.oppo;
-    if (p && p.stage === "done_ok") return { status: "ok", nick: p.resultNick || "OPPO" };
-    if (!p || !p.qid) return { status: "expired", msg: "请先生成二维码" };
-    if (Date.now() - (p.createdAt || 0) > 300000) {
-        delete gs.pendingQr.oppo;
-        saveState(state);
-        return { status: "expired", msg: "二维码已过期，正在刷新..." };
-    }
-    const oc = getChannelCfg(gid, "oppo") || (CHANNEL_COMMON.oppo || {});
-    const sdkHeaders = oc.sdkHeaders || {};
-
-    if (p.stage === "to_sdk" && gs.activeMode === "oppo") {
-        const curCred = getChannelCred(gs, "oppo");
-        if (curCred && curCred.openToken && curCred.loginResp && curCred.updatedAt >= (p.createdAt || 0) && (!p.lr || curCred.ssoid === p.lr.ssoid)) {
-            p.stage = "done_ok";
-            p.resultNick = curCred.nick || curCred.ssoid || "OPPO";
-            saveState(state);
-            return { status: "ok", nick: p.resultNick };
-        }
-    }
-
-    if (p.stage === "scan") {
-        let r;
-        try {
-            r = await oppoIdentityV1Post(p, "/identity/v1/authn/scan-code/check-qrcode", { qid: p.qid }, null, 5000);
-        } catch (e) {
-            return { status: "pending", code: "retry", msg: "网络波动，正在继续等待扫码…" };
-        }
-        const st = (r && r.data && r.data.qrCodeStatus) || "";
-        if (st === "INITIAL") return { status: "pending" };
-        if (st === "SCANNED") return { status: "scanned", msg: "已扫码，请在手机上确认..." };
-        if (st === "EXPIRED" || st === "INVALID") {
-            delete gs.pendingQr.oppo;
-            saveState(state);
-            return { status: "expired", msg: "二维码已失效" };
-        }
-        if (st === "CANCELED_LOGIN" || st === "CANCELED_AUTHORIZE") {
-            delete gs.pendingQr.oppo;
-            saveState(state);
-            return { status: "expired", msg: "已取消登录" };
-        }
-        if (st !== "CONFIRMED") {
-            p.unknownCnt = (p.unknownCnt || 0) + 1;
-            if (p.unknownCnt >= 8) {
-                delete gs.pendingQr.oppo;
-                saveState(state);
-                return { status: "error", msg: "扫码状态异常：" + (oppoExtractErr(r, st || "未知")) };
-            }
-            saveState(state);
-            return { status: "pending", code: "retry" };
-        }
-        p.cookies = r.cookies || {};
-        p.stage = "to_check";
-        p.stageAt = Date.now();
-        saveState(state);
-    }
-
-    if (p.stage === "to_check") {
-        try {
-            if (!p.ticket) {
-                let checkRes = await oppoIdentityV1Post(p, "/identity/v1/authn/check", {
-                    accountId: p.qid,
-                    sceneId: OPPO_ID_V1.sceneWeb,
-                    fromRegisterPage: false,
-                    deviceToken: "{}",
-                }, { "X-Validation-Method": "scan" }, 4000);
-                let pt = checkRes && checkRes.data && checkRes.data.processToken;
-                if (!pt) {
-                    checkRes = await oppoIdentityV1Post(p, "/identity/v1/authn/check", {
-                        accountId: p.qid,
-                        sceneId: OPPO_ID_V1.sceneAndroidSdk,
-                        fromRegisterPage: false,
-                        deviceToken: "{}",
-                    }, Object.assign({ "X-Validation-Method": "scan" }, sdkHeaders), 4000);
-                    pt = checkRes && checkRes.data && checkRes.data.processToken;
-                }
-                if (!pt) throw new Error("check 未返回 processToken（" + oppoExtractErr(checkRes, "") + "）");
-                p.processToken = pt;
-                const valRes = await oppoIdentityV1Post(p, "/identity/v1/authn/validate", {
-                    validateParam: {},
-                    processToken: pt,
-                }, sdkHeaders, 4000);
-                const tk = valRes && valRes.data && valRes.data.ticket;
-                if (!tk) throw new Error("validate 未返回 ticket（" + oppoExtractErr(valRes, "") + "）");
-                p.ticket = tk;
-                saveState(state);
-            }
-            const loginRes = await oppoIdentityV1Post(p, "/identity/v1/authn/login", {
-                packages: [oc.pkgHost],
-                processToken: p.processToken,
-                ticket: p.ticket,
-            }, sdkHeaders, 5000);
-            if (!loginRes || Number(loginRes.code) !== 200 || !isPlainObject(loginRes.data) || !loginRes.data.accountToken || !loginRes.data.accountToken.idToken) {
-                throw new Error("login 返回异常：" + oppoExtractErr(loginRes, "缺少 accountToken"));
-            }
-            p.lr = loginRes.data;
-            p.cookies = Object.assign({}, p.cookies || {}, loginRes.cookies || {});
-            p.stage = "to_sdk";
-            p.stageAt = Date.now();
-            p.loginRetry = 0;
-            saveState(state);
-        } catch (e) {
-            p.checkRetry = (p.checkRetry || 0) + 1;
-            const errMsg = formatErr(e).slice(0, 120);
-            if (p.checkRetry <= 2 && Date.now() - (p.stageAt || 0) < 25000) {
-                saveState(state);
-                return { status: "pending", code: "busy", msg: "正在换取 OPPO 登录凭证…" };
-            }
-            delete gs.pendingQr.oppo;
-            saveState(state);
-            return { status: "error", msg: "OPPO 扫码票据校验失败：" + errMsg };
-        }
-    }
-
-    if (p.stage === "to_sdk" && p.lr) {
-        try {
-            const done = await completeOppoWebLogin(state, gid, p.lr);
-            const credNow = getChannelCred(getGameState(state, gid), "oppo") || {};
-            const nick = (done && done.nick) || credNow.nick || p.lr.nick || p.lr.ssoid || "OPPO";
-            p.stage = "done_ok";
-            p.resultNick = nick;
-            delete p.lr;
-            saveState(state);
-            return { status: "ok", nick: nick };
-        } catch (e) {
-            p.loginRetry = (p.loginRetry || 0) + 1;
-            const errMsg = formatErr(e).slice(0, 130);
-            if (p.loginRetry <= 2 && Date.now() - (p.stageAt || 0) < 45000) {
-                saveState(state);
-                return { status: "pending", code: "busy", msg: "正在完成游戏登录（重试 " + p.loginRetry + "）…" };
-            }
-            delete gs.pendingQr.oppo;
-            saveState(state);
-            return { status: "error", msg: errMsg || "OPPO 游戏登录未完成（未切换模式）" };
-        }
-    }
-    return { status: "pending", code: "busy", msg: "正在处理扫码登录…" };
-}
-
-async function startVivoQr(state, gameId) {
-    const gid = resolveGameId(gameId);
-    const cfg = getChannelCfg(gid, "nearme_vivo");
-    const webFallback = PANEL_PATH + "/start/nearme_vivo?game=" + encodeURIComponent(gid) + "&web=1";
-    if (!cfg) return { ok: false, error: "当前游戏未配置 vivo 渠道" };
-    try {
-        const res = await vivoPassportSafePost("/pass/QRCode/login/generateQRCode", { QRCodeScene: "pcLogin" }, {}, 6500);
-        const d = res && res.data;
+        const webFallback = PANEL_PATH + "/start/nearme_vivo?game=" + encodeURIComponent(gid);
         if (!d || Number(d.code) !== 0 || !d.data || !d.data.scanCodeNum) {
-            return { ok: false, error: "VIVO 二维码获取失败：" + String((d && (d.msg || d.message)) || "未知错误").slice(0, 80), webUrl: webFallback, webLabel: "网页登录" };
+            const msg = (d && d.msg) ? String(d.msg) : ("code=" + (d && d.code));
+            return { ok: false, error: "VIVO 二维码获取失败：" + msg, webUrl: webFallback, webLabel: "网页登录" };
         }
-        const scanCodeNum = String(d.data.scanCodeNum);
-        const jar = res.cookies || {};
         const gs = getGameState(state, gid);
         gs.pendingQr.nearme_vivo = {
-            scanCodeNum: scanCodeNum,
+            scanCodeNum: String(d.data.scanCodeNum),
             stage: "scan",
-            cookies: jar,
+            cookies: res.cookies || {},
             nickName: "",
-            openId: String(d.data.openId || d.data.openid || ""),
+            openId: "",
             createdAt: Date.now(),
-            confirmAt: 0,
-            retryCount: 0,
-        };
-        state.pendingVivoQr = {
-            gameId: gid,
-            createdAt: Date.now(),
-            cookies: jar,
-            parameter: "client_id=67&redirect_uri=" + encodeURIComponent("https://joint.vivo.com.cn/game-subaccount-login?from=login"),
         };
         saveState(state);
         return {
             ok: true,
             kind: "text",
-            qrText: scanCodeNum,
+            qrText: String(d.data.scanCodeNum),
             webUrl: webFallback,
             webLabel: "网页登录",
             tip: "请打开“设置”>“vivo账号”扫码登录",
         };
-    } catch (e) {
-        return { ok: false, error: "VIVO 二维码获取失败：" + formatErr(e), webUrl: webFallback, webLabel: "网页登录" };
     }
-}
 
-async function pollVivoDoComplete(state, gid, p) {
-    const t0 = Date.now();
-    const BUDGET = 11500;
-    let jar = Object.assign({}, (state.pendingVivoQr && state.pendingVivoQr.cookies) || {}, p.cookies || {});
-    const ua = CHANNEL_COMMON.vivo.ua;
-    const pickH = (h, name) => {
-        if (!h) return "";
-        const low = String(name).toLowerCase();
-        for (const k of Object.keys(h)) {
-            if (k.toLowerCase() === low) {
-                const v = h[k];
-                return Array.isArray(v) ? String(v[0] || "") : String(v || "");
+    async function pollVivoQr(state, gameId) {
+        const gid = resolveGameId(gameId);
+        const game = getGame(gid);
+        const cfg = getChannelCfg(gid, "nearme_vivo");
+        const gs = getGameState(state, gid);
+        const p = gs.pendingQr.nearme_vivo;
+        if (!cfg || !p || !p.scanCodeNum) return { status: "expired", msg: "请先生成二维码" };
+
+        if (p.stage !== "confirm") {
+            const res = await vivoPassportSafePost("/pass/QRCode/login/checkQRCodeState", { scanCodeNum: p.scanCodeNum }, p.cookies || {});
+            const d = res && res.data;
+            p.cookies = res.cookies || p.cookies || {};
+            const code = d && d.code !== undefined ? Number(d.code) : -1;
+            if (code === 15015) return { status: "pending" };
+            if (code === 15016) {
+                delete gs.pendingQr.nearme_vivo;
+                saveState(state);
+                return { status: "expired", msg: "二维码已过期，请重新生成" };
             }
-        }
-        return "";
-    };
-    const rawDomains = Array.isArray(p.multiDomain) ? p.multiDomain : [];
-    const seen = {};
-    const sorted = rawDomains.filter((d) => {
-        if (!d || typeof d !== "object" || !d.ticket) return false;
-        const rp = d.reqPath || d.domain || d.url || "";
-        if (!rp) return false;
-        const k = String(rp) + "|" + String(d.ticket);
-        if (seen[k]) return false;
-        seen[k] = true;
-        return true;
-    }).sort((a, b) => {
-        const ra = String(a.reqPath || a.domain || a.url || "");
-        const rb = String(b.reqPath || b.domain || b.url || "");
-        return (ra.indexOf("joint.vivo.com.cn") >= 0 ? 0 : 1) - (rb.indexOf("joint.vivo.com.cn") >= 0 ? 0 : 1);
-    });
-
-    const targets = sorted.slice(0, 4);
-    if (targets.length) {
-        const delivered = await Promise.all(targets.map(async (d) => {
-            try {
-                const reqUrl = vivoResolveUrl("https://passport.vivo.com.cn/", d.reqPath || d.domain || d.url);
-                if (!/^https:\/\//i.test(reqUrl)) return null;
-                const ts = Date.now();
-                const formObj = {};
-                for (const k of Object.keys(d)) {
-                    if (k === "reqPath" || k === "domain" || k === "url") continue;
-                    if (d[k] !== undefined && d[k] !== null && d[k] !== "") formObj[k] = String(d[k]);
-                }
-                formObj.ticket = String(d.ticket);
-                if (!formObj.timeStamp) formObj.timeStamp = String(ts);
-                if (!formObj.nounce) formObj.nounce = md5Hex(String(ts) + Math.floor(1000 * Math.random()));
-                if (!formObj.locale) formObj.locale = "zh_CN";
-                if (!formObj.authcookie) formObj.authcookie = "1";
-                if (!formObj.e) formObj.e = "3";
-                if (!formObj.msminv) formObj.msminv = "26060500";
-                const r = await vivoFetchHop(reqUrl, jar, "POST", {
-                    "Accept": "application/json, text/plain, */*",
-                    "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-                    "User-Agent": ua,
-                    "Origin": "https://passport.vivo.com.cn",
-                    "Referer": "https://passport.vivo.com.cn/",
-                }, encodeForm(formObj), 3300);
-                return r && r.jar ? r.jar : null;
-            } catch (_) { return null; }
-        }));
-        for (const dj of delivered) {
-            if (dj) for (const ck of Object.keys(dj)) jar[ck] = dj[ck];
-        }
-    }
-    state.pendingVivoQr = { gameId: gid, createdAt: (p.createdAt || Date.now()), cookies: jar };
-    p.cookies = jar;
-    saveState(state);
-
-    const openIdBody = String(p.openId || "").trim();
-    const fastBudget = Math.max(1800, Math.min(3800, 5900 - (Date.now() - t0)));
-    if (Date.now() - t0 < 6600) {
-        let out = null;
-        try {
-            out = await vivoFinalizeLogin(state, gid, openIdBody ? { openid: openIdBody } : {}, jar, fastBudget);
-        } catch (_) {}
-        if (out && out.cookies) jar = out.cookies;
-        if (out && out.ok) {
-            const c = getChannelCred(getGameState(state, gid), "nearme_vivo");
-            return { ok: true, nick: (c && c.nick) || p.nickName || "vivo" };
-        }
-    }
-
-    let param = String(p.parameter || "").trim();
-    if (!param || param.indexOf("client_id=") < 0) {
-        const idx = CHANNEL_COMMON.vivo.loginUrl.indexOf("?");
-        param = idx >= 0 ? CHANNEL_COMMON.vivo.loginUrl.slice(idx + 1) : "client_id=67&redirect_uri=https%3A%2F%2Fjoint.vivo.com.cn%2Fgame-subaccount-login%3Ffrom%3Dlogin";
-    }
-    param = param.split("&").filter((s) => s && s !== "cha=1").join("&");
-    let hopUrl = "https://passport.vivo.com.cn/v3/web/login/authorize?" + param;
-    let callbackUrl = "";
-    const visited = {};
-    const authDeadline = t0 + 8600;
-    for (let hop = 0; hop < 5 && hopUrl && Date.now() < authDeadline; hop++) {
-        if (visited[hopUrl]) break;
-        visited[hopUrl] = true;
-        try {
-            const r = await vivoFetchHop(hopUrl, jar, "GET", {
-                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                "User-Agent": ua,
-            }, null, Math.max(1200, Math.min(2300, authDeadline - Date.now())));
-            if (r && r.jar) jar = r.jar;
-            const loc = pickH(r && r.headers, "location");
-            const txt = String((r && r.body) || "");
-            const cand = loc || ((r && r.url && String(r.url).indexOf("game-subaccount-login") >= 0) ? r.url : "")
-                || (txt.match(/https?:\/\/[^\s"'<>]*game-subaccount-login[^\s"'<>]*/) || [""])[0];
-            const resolved = cand ? vivoResolveUrl(hopUrl, cand) : "";
-            if (resolved && resolved.indexOf("game-subaccount-login") >= 0) {
-                callbackUrl = resolved;
-                break;
+            if (code === 0) {
+                p.stage = "confirm";
+                if (d.data && d.data.nickName) p.nickName = String(d.data.nickName);
+                if (d.data && d.data.openid) p.openId = String(d.data.openid);
+                saveState(state);
+                return { status: "scanned" };
             }
-            if (r && r.statusCode >= 300 && r.statusCode < 400 && loc) {
-                hopUrl = vivoResolveUrl(hopUrl, loc);
-            } else {
-                break;
-            }
-        } catch (_) { break; }
-    }
-
-    if (callbackUrl && Date.now() - t0 < 9600) {
-        try {
-            const cbR = await vivoFetchHop(callbackUrl, jar, "GET", {
-                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                "User-Agent": ua,
-                "Referer": "https://passport.vivo.com.cn/",
-            }, null, Math.max(1000, Math.min(1800, 9800 - (Date.now() - t0))));
-            if (cbR && cbR.jar) jar = cbR.jar;
-        } catch (_) {}
-        try {
-            const parsedCb = parseQuery(callbackUrl.split("?")[1] || "");
-            if (!parsedCb.openid && p.openId) parsedCb.openid = p.openId;
-            if (parsedCb.ticket || parsedCb.openid || parsedCb.openId || parsedCb.token) {
-                const leftMs = Math.max(1200, 11400 - (Date.now() - t0));
-                if (Date.now() - t0 < 10300) {
-                    const slow = await vivoFinalizeLogin(state, gid, parsedCb, jar, leftMs);
-                    if (slow && slow.ok) {
-                        const c = getChannelCred(getGameState(state, gid), "nearme_vivo");
-                        return { ok: true, nick: (c && c.nick) || p.nickName || "vivo" };
-                    }
-                    if (slow && slow.cookies) jar = slow.cookies;
-                }
-            }
-        } catch (_) {}
-    }
-    p.cookies = jar;
-    state.pendingVivoQr = { gameId: gid, createdAt: (p.createdAt || Date.now()), cookies: jar };
-    saveState(state);
-    return { ok: false, detail: "渠道票据暂未就绪" };
-}
-
-async function pollVivoQr(state, gameId) {
-    const gid = resolveGameId(gameId);
-    const gs = getGameState(state, gid);
-    const p = gs.pendingQr && gs.pendingQr.nearme_vivo;
-    if (p && p.stage === "done_ok") return { status: "ok", nick: p.resultNick || "vivo" };
-    if (!p || !p.scanCodeNum) return { status: "expired", msg: "请先生成二维码" };
-    if (Date.now() - (p.createdAt || 0) > 300000) {
-        qrCleanVivoPending(state, gid);
-        return { status: "expired", msg: "二维码已过期" };
-    }
-
-    if (p.stage === "exchange" && gs.activeMode === "nearme_vivo") {
-        const c0 = getChannelCred(gs, "nearme_vivo");
-        if (c0 && c0.openToken && c0.updatedAt >= (p.confirmAt || p.createdAt || 0) - 2000) {
-            p.stage = "done_ok";
-            p.resultNick = c0.nick || p.nickName || "vivo";
+            delete gs.pendingQr.nearme_vivo;
             saveState(state);
-            return { status: "ok", nick: p.resultNick };
+            return { status: "error", msg: "VIVO 扫码状态查询失败：" + ((d && d.msg) || ("code=" + code)) };
         }
-    }
 
-    if (p.stage === "scan") {
-        let res;
-        try {
-            res = await vivoPassportSafePost("/pass/QRCode/login/checkQRCodeState", { scanCodeNum: p.scanCodeNum }, p.cookies || {}, 4500);
-        } catch (e) {
-            return { status: "pending", code: "retry", msg: "网络波动，继续等待扫码…" };
-        }
-        p.cookies = res.cookies || p.cookies || {};
-        const d = res.data || {};
-        const code = Number(d.code);
-        if (code === 15015) {
-            saveState(state);
-            return { status: "pending" };
-        }
-        if (code === 15016 || code === 15022 || code === 15017) {
-            qrCleanVivoPending(state, gid);
-            return { status: "expired", msg: "二维码已失效，请刷新" };
-        }
-        if (code === 0) {
-            p.stage = "confirm";
-            p.confirmAt = Date.now();
-            if (d.data) {
-                p.nickName = d.data.nickName || p.nickName || "";
-                p.openId = d.data.openid || d.data.openId || p.openId || "";
-            }
-            saveState(state);
-            return { status: "scanned", msg: "已扫码，请在手机上确认..." };
-        }
-        p.otherCodeCnt = (p.otherCodeCnt || 0) + 1;
-        saveState(state);
-        if (p.otherCodeCnt >= 8) {
-            qrCleanVivoPending(state, gid);
-            return { status: "error", msg: "扫码状态异常：" + String(d.msg || d.message || code || "未知").slice(0, 60) };
-        }
-        return { status: "pending", code: "retry", msg: "等待扫码（" + (d.msg || code || "处理中") + "）" };
-    }
-
-    if (p.stage === "confirm") {
-        let cRes;
-        try {
-            cRes = await vivoPassportSafePost("/pass/QRCode/login/checkUserConfirm", {
-                scanCodeNum: p.scanCodeNum,
-                rememberMe: true,
-                clientId: "67",
-            }, p.cookies || {}, 4500);
-        } catch (e) {
-            return { status: "scanned", msg: "已扫码，正在同步手机端状态…" };
-        }
-        p.cookies = cRes.cookies || p.cookies || {};
-        const cd = (cRes.data && cRes.data.data) || {};
-        const cCode = Number(cRes.data && cRes.data.code);
+        const cRes = await vivoPassportSafePost("/pass/QRCode/login/checkUserConfirm", {
+            scanCodeNum: p.scanCodeNum,
+            rememberMe: true,
+            clientId: "67",
+        }, p.cookies || {});
+        const cd = cRes && cRes.data;
+        let cookies = cRes.cookies || p.cookies || {};
+        const cCode = cd && cd.code !== undefined ? Number(cd.code) : -1;
         if (cCode === 15021) {
+            p.cookies = cookies;
             saveState(state);
-            return { status: "scanned", msg: "已扫码，请在手机上点击确认登录..." };
+            return { status: "scanned" };
         }
-        if (cCode === 15016 || cCode === 15022 || cCode === 15017) {
-            qrCleanVivoPending(state, gid);
-            return { status: "expired", msg: "扫码已取消或已过期" };
+        if (cCode === 15016 || cCode === 15022) {
+            delete gs.pendingQr.nearme_vivo;
+            saveState(state);
+            return { status: "expired", msg: cCode === 15022 ? "已在手机端取消登录，请重新生成二维码" : "二维码已过期，请重新生成" };
         }
         if (cCode !== 0) {
-            p.confirmErrCnt = (p.confirmErrCnt || 0) + 1;
+            delete gs.pendingQr.nearme_vivo;
             saveState(state);
-            if (p.confirmErrCnt >= 6) {
-                const msg = String((cRes.data && (cRes.data.msg || cRes.data.message)) || ("code=" + cCode)).slice(0, 60);
-                qrCleanVivoPending(state, gid);
-                return { status: "error", msg: "VIVO 确认失败：" + msg };
-            }
-            return { status: "scanned", msg: "已扫码，等待确认完成…" };
+            return { status: "error", msg: "VIVO 扫码确认失败：" + ((cd && cd.msg) || ("code=" + cCode)) };
         }
-        p.multiDomain = Array.isArray(cd.multiDomain) ? cd.multiDomain : (p.multiDomain || []);
-        p.openId = cd.openId || cd.openid || p.openId || "";
-        p.nickName = cd.nickName || p.nickName || "";
-        p.parameter = cd.parameter || p.parameter || ("client_id=67&redirect_uri=" + encodeURIComponent("https://joint.vivo.com.cn/game-subaccount-login?from=login"));
-        p.stage = "exchange";
-        p.exchangeAt = Date.now();
-        p.retryCount = 0;
-        saveState(state);
-    }
 
-    if (p.stage === "exchange") {
-        try {
-            const r = await pollVivoDoComplete(state, gid, p);
-            if (r && r.ok) {
-                p.stage = "done_ok";
-                p.resultNick = r.nick || p.nickName || "vivo";
-                saveState(state);
-                return { status: "ok", nick: p.resultNick };
-            }
-        } catch (e) {
-            p.lastExchangeErr = formatErr(e).slice(0, 100);
-        }
-        p.retryCount = (p.retryCount || 0) + 1;
-        const winStart = p.confirmAt || p.exchangeAt || Date.now();
-        if (p.retryCount <= 5 && Date.now() - winStart < 90000) {
-            saveState(state);
-            return { status: "scanned", msg: "已确认，正在拉取渠道服票据（重试 " + p.retryCount + "）…" };
-        }
-        qrCleanVivoPending(state, gid);
-        return { status: "error", msg: "VIVO 已确认但未拿到渠道票据（当前登录方式未切换，可重扫或点「网页登录」）" };
-    }
+        let authOpenId = p.openId || (cd && cd.data && cd.data.openid ? String(cd.data.openid) : "");
+        let info = await vivoFetchSubAccounts(cfg, cookies);
+        if (info.cookies) cookies = info.cookies;
 
-    return { status: "scanned", msg: "正在处理扫码登录…" };
-}
-
-
-const OUR_PLATFORM_ID = "shadowrocket";
-const SCRIPT_TAG = "SR-1333";
-const SCRIPT_PREFIX = "SR";
-const RELEASE_CONFIG_REQUIRED = false;
-const SCRIPT_DOWNLOAD_URL = "https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js";
-const CONFIG_DOWNLOAD_URL = "https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule";
-const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
-const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
-const SCRIPT_CHANGELOG = [
-    {
-        version: "1333",
-        date: "2026-12-28",
-        configRequired: false,
-        items: [
-            "新增面板底部「清除网页缓存」按钮：一键清理浏览器网页缓存（Cache Storage）、远程更新检查缓存与临时扫码会话残留",
-            "清除缓存只清临时缓存，已保存的账号、登录凭据、当前登录模式、设备伪装设置和已忽略更新记录全部保留，清理后自动刷新面板数据",
-            "同步上线两个独立的网络工具网页（各自独立文件与链接，不合并）：NAS 网络查询面板、CDN 网络面板（含 IP 归属查询）",
-            "本次为纯脚本功能更新，未改动拦截规则与三端配置文件，直接在面板点「同步脚本」即可生效"
-        ]
-    },
-    {
-        version: "1331",
-        date: "2026-12-28",
-        configRequired: false,
-        items: [
-            "补回原版型号的账号验活小圆钮：点一下即可刷新并在线检测当前渠道凭据是否有效，失效自动标红",
-            "验活覆盖 4399、哔哩哔哩、华为、荣耀、vivo、OPPO、应用宝(微信/QQ)、九游、快手、233乐园、抖音全部现有渠道，且不会切换你当前选择的登录模式",
-            "新增面板「更新日志」：在页面底部点「更新日志」可随时查看每个版本改了什么",
-            "新增「重要更新通知」：当以后某次更新更换了拦截规则或模块配置、仅靠同步脚本无法生效时，旧面板会自动弹出提醒并提供「重新获取配置文件」直达按钮",
-            "更新检查优先读取 GitHub 更新清单，网络不通时自动改用 NAS 线上脚本核对版本，兼容国内移动网络"
-        ]
-    },
-    {
-        version: "1330",
-        date: "2026-12-28",
-        configRequired: false,
-        items: [
-            "合入作者新版 OPPO 官方出码与四步换票协议，确认后自动换取渠道服票据",
-            "合入作者新版 vivo 加密扫码参数，保留换票重试与失败绝不切官服保护",
-            "保留账号登录（网页）与扫码登录双入口"
-        ]
-    },
-    {
-        version: "1329",
-        date: "2026-12-28",
-        configRequired: false,
-        items: [
-            "四端 vivo 扫码闭环与 Cookie 连续性修复，避免误登官服"
-        ]
-    }
-];
-
-function updParseVerNum(v) {
-    const m = String(v == null ? "" : v).match(/(\d{3,6})/);
-    return m ? parseInt(m[1], 10) || 0 : 0;
-}
-
-function isAllowedUpdateUrl(u) {
-    const s = String(u || "");
-    return s.indexOf("https://luna.2609026.xyz/") === 0 || s.indexOf("https://raw.githubusercontent.com/Lunaoc123/") === 0;
-}
-
-function extractEmbeddedJsonArray(srcText, constName) {
-    if (typeof srcText !== "string" || !srcText) return null;
-    const key = String(constName || "SCRIPT_CHANGELOG");
-    const idx = srcText.indexOf(key);
-    if (idx < 0) return null;
-    const eq = srcText.indexOf("=", idx + key.length);
-    if (eq < 0) return null;
-    const start = srcText.indexOf("[", eq + 1);
-    if (start < 0) return null;
-    let depth = 0, inStr = false, quote = "", esc = false;
-    for (let i = start; i < srcText.length && i < start + 200000; i++) {
-        const ch = srcText[i];
-        if (inStr) {
-            if (esc) { esc = false; continue; }
-            if (ch === "\\") { esc = true; continue; }
-            if (ch === quote) inStr = false;
-            continue;
-        }
-        if (ch === '"' || ch === "'") { inStr = true; quote = ch; continue; }
-        if (ch === "[") depth++;
-        else if (ch === "]") {
-            depth--;
-            if (depth === 0) {
-                try { return JSON.parse(srcText.slice(start, i + 1)); } catch (_) { return null; }
-            }
-        }
-    }
-    return null;
-}
-
-function normalizeChangelogList(list) {
-    if (!Array.isArray(list)) return [];
-    const out = [];
-    for (let i = 0; i < list.length && out.length < 25; i++) {
-        const it = list[i];
-        if (!isPlainObject(it)) continue;
-        const verNum = updParseVerNum(it.version);
-        if (!verNum) continue;
-        const rawItems = Array.isArray(it.items) ? it.items : [];
-        const items = [];
-        for (let j = 0; j < rawItems.length && items.length < 15; j++) {
-            const s = String(rawItems[j] == null ? "" : rawItems[j]).trim();
-            if (s) items.push(s.slice(0, 300));
-        }
-        if (!items.length) continue;
-        out.push({
-            version: verNum,
-            date: String(it.date || "").slice(0, 20),
-            configRequired: Boolean(it.configRequired),
-            items,
-        });
-    }
-    out.sort((a, b) => b.version - a.version);
-    return out;
-}
-
-function mergeChangelogLists(remoteList, localList) {
-    const seen = new Set();
-    const merged = [];
-    const all = (Array.isArray(remoteList) ? remoteList : []).concat(Array.isArray(localList) ? localList : []);
-    all.sort((a, b) => Number(b.version || 0) - Number(a.version || 0));
-    for (const it of all) {
-        const vn = Number(it && it.version) || 0;
-        if (!vn || seen.has(vn)) continue;
-        seen.add(vn);
-        merged.push(it);
-        if (merged.length >= 25) break;
-    }
-    return merged;
-}
-
-function normalizeRemoteManifest(raw) {
-    if (!isPlainObject(raw) || !raw.version) return null;
-    const versions = {};
-    if (isPlainObject(raw.versions)) {
-        for (const k of ["proxypin", "quantumultx", "shadowrocket", "loon"]) {
-            if (raw.versions[k]) versions[k] = String(raw.versions[k]).slice(0, 30);
-        }
-    }
-    const urls = { config: "", script: "" };
-    if (isPlainObject(raw.urls) && isPlainObject(raw.urls[OUR_PLATFORM_ID])) {
-        const u = raw.urls[OUR_PLATFORM_ID];
-        if (isAllowedUpdateUrl(u.config)) urls.config = String(u.config);
-        if (isAllowedUpdateUrl(u.script)) urls.script = String(u.script);
-    }
-    return {
-        version: String(raw.version).slice(0, 20),
-        notifyVersion: String(raw.notifyVersion || raw.version).slice(0, 20),
-        configRequired: Boolean(raw.configRequired),
-        configVersion: String(raw.configVersion || raw.notifyVersion || raw.version).slice(0, 20),
-        summary: String(raw.summary || "").slice(0, 300),
-        updatedAt: String(raw.updatedAt || "").slice(0, 20),
-        versions,
-        urls,
-        changelog: normalizeChangelogList(raw.changelog),
-    };
-}
-
-async function tryFetchManifestUrl(url, headers, timeoutMs) {
-    const sep = url.indexOf("?") >= 0 ? "&" : "?";
-    const full = url + sep + "_t=" + Date.now();
-    const resp = await fetchWithHardTimeout(full, "GET", headers || {}, "", timeoutMs || 4500);
-    if (!resp || Number(resp.statusCode) < 200 || Number(resp.statusCode) >= 300) throw new Error("http_" + (resp && resp.statusCode));
-    const txt = String(resp.body || "");
-    if (txt.length > 300000) throw new Error("too_large");
-    return normalizeRemoteManifest(JSON.parse(txt));
-}
-
-async function fetchNasScriptManifest(timeoutMs) {
-    const url = SCRIPT_DOWNLOAD_URL;
-    const full = url + (url.indexOf("?") >= 0 ? "&" : "?") + "_t=" + Date.now();
-    const resp = await fetchWithHardTimeout(full, "GET", { "Cache-Control": "no-cache", "User-Agent": "Mozilla/5.0 (iPhone) netease-panel-check" }, "", timeoutMs || 6000);
-    if (!resp || Number(resp.statusCode) < 200 || Number(resp.statusCode) >= 300) throw new Error("nas_http");
-    const body = String(resp.body || "");
-    if (body.length < 100000 || body.indexOf("SCRIPT_CHANGELOG") < 0) throw new Error("nas_bad_body");
-    const verRe = new RegExp("脚本版本\\s+" + SCRIPT_PREFIX + "-(\\d+)");
-    const m = verRe.exec(body);
-    if (!m) throw new Error("nas_no_ver");
-    const verNum = parseInt(m[1], 10) || 0;
-    const rcMatch = /const RELEASE_CONFIG_REQUIRED\s*=\s*(true|false)\s*;/.exec(body);
-    const cfgReq = rcMatch ? rcMatch[1] === "true" : false;
-    const logs = normalizeChangelogList(extractEmbeddedJsonArray(body, "SCRIPT_CHANGELOG") || []);
-    const versions = {};
-    versions[OUR_PLATFORM_ID] = SCRIPT_PREFIX + "-" + verNum;
-    return {
-        version: String(verNum),
-        notifyVersion: String(verNum),
-        configRequired: cfgReq,
-        configVersion: String(verNum),
-        summary: "已从 NAS 线上脚本核对到最新版本信息",
-        updatedAt: "",
-        versions,
-        urls: { config: CONFIG_DOWNLOAD_URL, script: SCRIPT_DOWNLOAD_URL },
-        changelog: logs,
-        fromNasScript: true,
-    };
-}
-
-function fetchFirstValidManifest() {
-    const candidates = [
-        tryFetchManifestUrl(REMOTE_MANIFEST_RAW_URL, { "Accept": "application/json", "Cache-Control": "no-cache" }, 4500),
-        tryFetchManifestUrl(REMOTE_MANIFEST_API_URL, { "Accept": "application/vnd.github.raw+json", "User-Agent": "netease-panel-update-check", "Cache-Control": "no-cache" }, 4500),
-        fetchNasScriptManifest(6000),
-    ];
-    return new Promise((resolve) => {
-        let pending = candidates.length;
-        let done = false;
-        for (const p of candidates) {
-            Promise.resolve(p).then((val) => {
-                if (!done && val && val.version) { done = true; resolve(val); }
-            }).catch(() => {}).finally(() => {
-                pending--;
-                if (!done && pending === 0) { done = true; resolve(null); }
-            });
-        }
-    });
-}
-
-function computeUpdateNotice(manifest, state) {
-    const curNum = updParseVerNum(SCRIPT_TAG);
-    const myPlatTag = manifest && manifest.versions && manifest.versions[OUR_PLATFORM_ID]
-        ? String(manifest.versions[OUR_PLATFORM_ID])
-        : String((manifest && manifest.version) || "");
-    const remoteNum = manifest ? (updParseVerNum(myPlatTag) || updParseVerNum(manifest.version)) : 0;
-    const notifyNum = manifest ? (updParseVerNum(manifest.notifyVersion) || remoteNum) : 0;
-    const cfgVer = manifest && manifest.configRequired ? (updParseVerNum(manifest.configVersion || manifest.notifyVersion || manifest.version) || remoteNum) : 0;
-    const dismissedNum = updParseVerNum(state && state.dismissedUpdateVersion);
-    const confirmedCfgVer = Number(state && state.confirmedConfigVersion) || 0;
-
-    const hasNewVersion = Boolean(manifest && remoteNum > curNum);
-    const cfgOutdated = Boolean(manifest && manifest.configRequired && cfgVer > 0 && confirmedCfgVer < cfgVer);
-    const needReimport = cfgOutdated && dismissedNum < cfgVer;
-    const needReimportBanner = cfgOutdated;
-    const showAutoPopup = cfgOutdated && dismissedNum < cfgVer;
-
-    let configUrl = CONFIG_DOWNLOAD_URL;
-    let scriptUrl = SCRIPT_DOWNLOAD_URL;
-    if (manifest && manifest.urls) {
-        if (isAllowedUpdateUrl(manifest.urls.config)) configUrl = manifest.urls.config;
-        if (isAllowedUpdateUrl(manifest.urls.script)) scriptUrl = manifest.urls.script;
-    }
-    if (remoteNum > 0) {
-        configUrl += (configUrl.indexOf("?") >= 0 ? "&" : "?") + "v=" + encodeURIComponent(SCRIPT_PREFIX + "-" + remoteNum);
-    }
-
-    const localLogs = normalizeChangelogList(SCRIPT_CHANGELOG);
-    const remoteLogs = manifest ? manifest.changelog : [];
-    const changelog = mergeChangelogLists(remoteLogs, localLogs);
-
-    return {
-        currentTag: SCRIPT_TAG,
-        currentNum: curNum,
-        platformId: OUR_PLATFORM_ID,
-        remoteTag: remoteNum ? SCRIPT_PREFIX + "-" + remoteNum : "",
-        remoteNum,
-        notifyNum,
-        cfgVer,
-        configRequired: Boolean(manifest && manifest.configRequired),
-        needReimport: Boolean(needReimport),
-        needReimportBanner: Boolean(needReimportBanner),
-        showAutoPopup: Boolean(showAutoPopup),
-        hasNewVersion: Boolean(hasNewVersion),
-        summary: manifest ? String(manifest.summary || "") : "",
-        updatedAt: manifest ? String(manifest.updatedAt || "") : "",
-        configDownloadUrl: configUrl,
-        scriptDownloadUrl: scriptUrl,
-        changelog,
-        dismissedNum,
-    };
-}
-
-function clearWebCacheData(state) {
-    const cleared = [];
-    state.cacheClearedAt = Date.now();
-    if (state.updateCheckCache) {
-        state.updateCheckCache = null;
-        cleared.push("update_cache");
-    }
-    if (isPlainObject(state.games)) {
-        for (const gid of Object.keys(state.games)) {
-            const gs = state.games[gid];
-            if (isPlainObject(gs) && isPlainObject(gs.pendingQr) && Object.keys(gs.pendingQr).length > 0) {
-                gs.pendingQr = {};
-            }
-        }
-    }
-    const tempKeys = [
-        "pendingBridgeQr", "lastBridgeQr", "pendingOppoWeb", "pendingVivoQr",
-        "pendingVivoLogin", "pending4399Login", "pendingKuaishou", "oppoQrCtx", "oppoQrCookieJar",
-        "pendingQqOAuth", "lastQrSauth", "lastQrChannel"
-    ];
-    for (const k of tempKeys) {
-        if (state[k] === undefined || state[k] === null) continue;
-        if (isPlainObject(state[k]) && Object.keys(state[k]).length === 0) continue;
-        state[k] = null;
-        cleared.push(k);
-    }
-    if (Array.isArray(state.oppoLog) && state.oppoLog.length > 0) {
-        state.oppoLog = [];
-        cleared.push("oppoLog");
-    }
-    saveState(state);
-    let keptAccounts = 0;
-    if (isPlainObject(state.games)) {
-        for (const gid of Object.keys(state.games)) {
-            const acc = state.games[gid] && state.games[gid].accounts;
-            if (isPlainObject(acc)) keptAccounts += Object.keys(acc).length;
-        }
-    }
-    return { ok: true, cleared, clearedCount: cleared.length, savedAccountsKept: keptAccounts };
-}
-
-async function handleUpdateApi(state, sub, q) {
-    if (sub === "dismiss") {
-        let v = q && q.v;
-        if (!v && q && q.bodyJson) {
-            try { v = JSON.parse(q.bodyJson).version; } catch (_) {}
-        }
-        if (v) state.dismissedUpdateVersion = String(v).slice(0, 30);
-        saveState(state);
-        const info = computeUpdateNotice(state.updateCheckCache && state.updateCheckCache.manifest, state);
-        return Object.assign({ ok: true, remoteOk: Boolean(state.updateCheckCache && state.updateCheckCache.manifest) }, info);
-    }
-    if (sub === "confirm_cfg") {
-        const vn = updParseVerNum((q && q.v) || "") || updParseVerNum(SCRIPT_TAG);
-        state.confirmedConfigVersion = vn;
-        saveState(state);
-        const info = computeUpdateNotice(state.updateCheckCache && state.updateCheckCache.manifest, state);
-        return Object.assign({ ok: true, confirmedConfigVersion: vn, remoteOk: Boolean(state.updateCheckCache && state.updateCheckCache.manifest) }, info);
-    }
-    if (sub === "changelog") {
-        const cachedManifest = state.updateCheckCache && state.updateCheckCache.manifest;
-        return Object.assign({ ok: true, remoteOk: Boolean(cachedManifest) }, computeUpdateNotice(cachedManifest, state));
-    }
-    // sub === "check"
-    const reqStartedAt = Date.now();
-    const force = Boolean(q && (q.force === "1" || q.force === 1));
-    const cache = isPlainObject(state.updateCheckCache) ? state.updateCheckCache : null;
-    let manifest = cache && isPlainObject(cache.manifest) ? cache.manifest : null;
-    let fromCache = false;
-    const cdClearAt = Number(state.cacheClearedAt) || 0;
-    const inClearCooldown = !force && cdClearAt > 0 && (reqStartedAt - cdClearAt) >= 0 && (reqStartedAt - cdClearAt) < 60 * 1000;
-    if (inClearCooldown || (!force && manifest && Date.now() - Number(cache.at || 0) < 10 * 60 * 1000)) {
-        fromCache = true;
-    } else {
-        const fetched = await fetchFirstValidManifest();
-        if (fetched) {
-            manifest = fetched;
-            let clearedAtNow = Number(state.cacheClearedAt) || 0;
+        if (!info.ok || !Array.isArray(info.data && info.data.subAccounts) || info.data.subAccounts.length === 0) {
             try {
-                const freshSt = await loadState();
-                if (freshSt && Number(freshSt.cacheClearedAt)) clearedAtNow = Number(freshSt.cacheClearedAt);
+                const ar = await fetchDirect(VIVO_QR.authUrl, "GET", {
+                    Referer: VIVO_QR.baseUrl + "/",
+                    "User-Agent": CHANNEL_COMMON.vivo.ua,
+                    Cookie: serializeCookies(cookies),
+                });
+                cookies = mergeSetCookies(cookies, ar.headers);
+                const loc = getHeader(ar.headers, "Location");
+                if (loc && loc.indexOf("openid=") !== -1) {
+                    const q = parseQuery(loc.split("?")[1] || "");
+                    if (q.openid) authOpenId = String(q.openid);
+                }
             } catch (_) {}
-            if (reqStartedAt >= clearedAtNow) {
-                state.updateCheckCache = { at: Date.now(), manifest: fetched };
-                saveState(state);
-            } else {
-                manifest = null;
-            }
-        } else {
-            // Keep old cache as fallback display if present, and back off briefly to avoid hammering.
-            if (cache && isPlainObject(cache.manifest)) state.updateCheckCache = { at: Date.now() - 8 * 60 * 1000, manifest: cache.manifest };
+            info = await vivoFetchSubAccountsWithRetry(cfg, cookies);
+            if (info.cookies) cookies = info.cookies;
         }
-    }
-    const info = computeUpdateNotice(manifest, state);
-    return Object.assign({ ok: true, remoteOk: Boolean(manifest), fromCache, checkedAt: Date.now() }, info);
-}
 
-function isNetworkErrMessage(msg) {
-    return /timeout|timed out|fetch_timeout|network|socket|ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|abort|SSL|TLS|dns|连接超时/i.test(String(msg || ""));
-}
-
-function runWithVerifyTimeout(fn, ms) {
-    const tMs = ms || 9500;
-    let timer = null;
-    const reqP = Promise.resolve().then(fn);
-    const toP = new Promise((_, rej) => {
-        timer = setTimeout(() => rej(new Error("__verify_timeout__")), tMs);
-    });
-    return Promise.race([reqP, toP]).then(
-        (v) => { if (timer) clearTimeout(timer); return v; },
-        (e) => { if (timer) clearTimeout(timer); throw e; }
-    );
-}
-
-async function verifyMyAppQqOnline(state, gs, gid, cred, accountId) {
-    const cfg = getChannelCfg(gid, "myapp_qq");
-    const openid = String(cred.openid || "").trim();
-    const qqAppId = String((cfg && cfg.offer_id) || "").trim();
-    if (!cfg || !openid || !cred.atk || !qqAppId) {
-        return { ok: true, status: "expired", channel: "myapp_qq", accountId, message: "QQ 登录凭据不完整，请重新登录" };
-    }
-    const queryOnce = async (atk) => {
-        try {
-            const resp = await fetchWithHardTimeout(
-                "https://graph.qq.com/user/get_user_info?" + encodeForm({
-                    access_token: atk,
-                    oauth_consumer_key: qqAppId,
-                    openid,
-                }),
-                "GET", {}, "", 8000
-            );
-            let json = null;
-            try { json = JSON.parse(resp.body || "{}"); } catch (_) { json = null; }
-            if (resp && Number(resp.statusCode) >= 200 && Number(resp.statusCode) < 300 && json && Number(json.ret) === 0) {
-                return { ok: true, json };
-            }
-            return { ok: false, json, statusCode: resp ? Number(resp.statusCode) : 0 };
-        } catch (e) {
-            return { ok: false, networkError: true, err: e };
+        if (!info.ok || !Array.isArray(info.data && info.data.subAccounts) || info.data.subAccounts.length === 0) {
+            delete gs.pendingQr.nearme_vivo;
+            saveState(state);
+            return {
+                status: "error",
+                msg: "VIVO 扫码成功但拉取小号失败 (code=" + info.code + (info.msg ? " " + info.msg : "") + ", ck=" + Object.keys(cookies).join(",") + ")",
+            };
         }
-    };
-    let r1 = await queryOnce(cred.atk);
-    if (!r1.ok && !r1.networkError && cred.rtk && typeof refreshMyAppQqCred === "function") {
+        const subs = info.data.subAccounts.map((s) => ({
+            subOpenId: String(s.subOpenId || ""),
+            nickName: String(s.nickName || "默认帐号"),
+        })).filter((s) => s.subOpenId);
+        if (subs.length === 0) {
+            delete gs.pendingQr.nearme_vivo;
+            saveState(state);
+            return { status: "error", msg: "未找到可用的 VIVO 小号" };
+        }
+
+        const openId = String(info.data.openId || authOpenId);
+        const prev = findChannelCredById(gs, "nearme_vivo", openId) || {};
+        const chosen = subs.find((s) => s.subOpenId === prev.subOpenId) || subs[0];
+        let useRes = { ok: false, openToken: "", cookies };
         try {
-            const nr = await runWithVerifyTimeout(() => refreshMyAppQqCred(cfg, cred, state), 9000);
-            if (nr && nr.atk) {
-                r1 = await queryOnce(nr.atk);
+            useRes = await vivoUseSubAccount(cfg, cookies, chosen.subOpenId);
+            if (!useRes.ok) {
+                await vivoSleep(300);
+                useRes = await vivoUseSubAccount(cfg, useRes.cookies || cookies, chosen.subOpenId);
             }
         } catch (_) {}
-    }
-    if (r1.ok) {
-        const c2 = Object.assign({}, getChannelCred(gs, "myapp_qq") || cred);
-        c2.nick = String(r1.json.nickname || "").trim() || String(c2.nick || "").trim() || openid;
-        c2.updatedAt = Date.now();
-        saveChannelCred(gs, "myapp_qq", c2);
+        cookies = useRes.cookies || cookies;
+
+        const cred = {
+            openId,
+            nick: String(info.data.nickName || p.nickName || "") + "-" + chosen.nickName,
+            subOpenId: chosen.subOpenId,
+            openToken: useRes.ok ? useRes.openToken : "",
+            subAccounts: subs,
+            cookies,
+            updatedAt: Date.now(),
+        };
+        saveChannelCred(gs, "nearme_vivo", cred);
+        gs.activeMode = "nearme_vivo";
+        delete gs.pendingQr.nearme_vivo;
         saveState(state);
-        return { ok: true, status: "valid", channel: "myapp_qq", accountId: accountId || bucketActiveIdSafe(gs, "myapp_qq"), nick: c2.nick, message: "凭证有效" };
-    }
-    if (r1.networkError) {
-        return { ok: true, status: "network_error", channel: "myapp_qq", accountId, message: "网络连接异常或超时，请检查网络后重试" };
-    }
-    return { ok: true, status: "expired", channel: "myapp_qq", accountId, message: "QQ 授权已过期或失效，请重新登录" };
-}
-
-function bucketActiveIdSafe(gs, ch) {
-    try { return getChannelBucket(gs, ch).activeId || ""; } catch (_) { return ""; }
-}
-
-async function verifyMyAppWxOnline(state, gs, gid, cred, accountId) {
-    const c = String(cred.openid || "").trim();
-    const atk = String(cred.atk || "").trim();
-    if (!c || !atk) return { ok: true, status: "expired", channel: "myapp", accountId, message: "微信登录凭据不完整，请重新登录" };
-    try {
-        const resp = await fetchWithHardTimeout(
-            "https://api.weixin.qq.com/sns/userinfo?" + encodeForm({ access_token: atk, openid: c }),
-            "GET", {}, "", 8000
-        );
-        let json = null;
-        try { json = JSON.parse(resp.body || "{}"); } catch (_) { json = null; }
-        if (resp && Number(resp.statusCode) >= 200 && Number(resp.statusCode) < 300 && json && json.openid && (!json.errcode || Number(json.errcode) === 0)) {
-            const c2 = Object.assign({}, getChannelCred(gs, "myapp") || cred);
-            if (json.nickname) c2.nick = String(json.nickname);
-            c2.updatedAt = Date.now();
-            saveChannelCred(gs, "myapp", c2);
-            saveState(state);
-            return { ok: true, status: "valid", channel: "myapp", accountId, nick: c2.nick || "", message: "凭证有效" };
-        }
-        if (json && json.errcode) {
-            return { ok: true, status: "expired", channel: "myapp", accountId, message: "微信授权已过期（errcode=" + json.errcode + "），请重新登录" };
-        }
-        return { ok: true, status: "network_error", channel: "myapp", accountId, message: "检测服务响应异常（HTTP " + (resp ? resp.statusCode : 0) + "），请稍后重试" };
-    } catch (e) {
-        return { ok: true, status: "network_error", channel: "myapp", accountId, message: "网络连接异常或超时，请稍后重试" };
-    }
-}
-
-async function verifyBiliOnline(state, gs, gid, cred, accountId) {
-    const cfg = getChannelCfg(gid, "bilibili_sdk");
-    if (!cfg || !cred || !cred.accessKey) {
-        return makeVerifyResult("expired", "bilibili_sdk", accountId, "B站登录凭据不完整，请重新登录");
-    }
-    const params = {
-        access_key: String(cred.accessKey),
-        game_id: cfg.bili_game_id,
-        is_gov_ver: "1",
-        timestamp: String(Math.floor(Date.now() / 1000)),
-    };
-    params.sign = biliSign(params, cfg.app_key);
-    let resp;
-    try {
-        resp = await fetchWithHardTimeout(CHANNEL_COMMON.bilibili.autoLoginUrl, "POST", {
-            "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": "Mozilla/5.0 PCGameSDK",
-        }, encodeForm(params), 8000);
-    } catch (_) {
-        return makeVerifyResult("network_error", "bilibili_sdk", accountId, "哔哩哔哩接口网络异常或超时，请稍后重试");
-    }
-    if (Number(resp && resp.statusCode) >= 500) {
-        return makeVerifyResult("network_error", "bilibili_sdk", accountId, "哔哩哔哩服务繁忙（HTTP " + resp.statusCode + "），请稍后重试");
-    }
-    let raw = null;
-    try { raw = JSON.parse(String((resp && resp.body) || "")); } catch (_) { raw = null; }
-    if (!raw || typeof raw !== "object") {
-        return makeVerifyResult("network_error", "bilibili_sdk", accountId, "哔哩哔哩接口响应异常，请稍后重试");
-    }
-    const dataObj = raw.data && typeof raw.data === "object" ? raw.data : raw;
-    const rawCode = raw.code !== undefined ? raw.code : (dataObj.code !== undefined ? dataObj.code : -1);
-    const code = Number(rawCode);
-    if (code === 0 && (raw.uid || dataObj.uid || raw.mid || dataObj.mid || raw.access_key || dataObj.access_key || Object.keys(dataObj).length > 0)) {
-        const c2 = Object.assign({}, getChannelCred(gs, "bilibili_sdk") || cred);
-        const ak2 = dataObj.access_key || dataObj.accessKey || raw.access_key;
-        const uid2 = dataObj.uid || dataObj.mid || raw.uid || raw.mid;
-        const nk2 = dataObj.uname || dataObj.nickname || raw.uname;
-        if (ak2) c2.accessKey = String(ak2);
-        if (uid2) c2.uid = String(uid2);
-        if (!c2.uid && c2.openId) c2.uid = String(c2.openId);
-        if (nk2) c2.nick = String(nk2);
-        c2.updatedAt = Date.now();
-        saveChannelCred(gs, "bilibili_sdk", c2);
-        saveState(state);
-        return makeVerifyResult("valid", "bilibili_sdk", accountId, "凭证有效，已通过在线检测", c2.nick || "");
-    }
-    return makeVerifyResult("expired", "bilibili_sdk", accountId, "B站登录凭证已过期或失效，请重新登录");
-}
-
-function makeVerifyResult(status, channel, accountId, message, nick, extra) {
-    const base = { ok: true, status, channel, accountId: String(accountId || ""), nick: String(nick || ""), message: String(message || "") };
-    return extra ? Object.assign(base, extra) : base;
-}
-
-async function verifyChannelSession(state, gameId, channelId, aidHint) {
-    const gid = resolveGameId(gameId);
-    const ch = String(channelId || "").trim();
-    const cfg = getChannelCfg(gid, ch);
-    if (!cfg) return { ok: false, error: "当前游戏未配置该渠道", channel: ch };
-    const gs = getGameState(state, gid);
-    const bucket = getChannelBucket(gs, ch);
-    const cred = getChannelCred(gs, ch);
-    if (!cred) return { ok: false, error: "该渠道尚未登录", channel: ch };
-    const aidOut = String(bucket.activeId || aidHint || "");
-
-    if (ch === "douyin") {
-        if (cred.session && (cred.uid || cred.userId)) {
-            return makeVerifyResult("local_ok", ch, aidOut, "本地登录凭据已保存（抖音票据在游戏登录时实时验证）", cred.nick);
-        }
-        return makeVerifyResult("expired", ch, aidOut, "本地登录凭据不完整，请重新登录抖音渠道");
+        notify((game ? game.name : gid) + " VIVO 扫码登录成功", cred.nick, "共 " + subs.length + " 个小号，可在面板切换");
+        return { status: "ok", nick: cred.nick };
     }
 
-    const runnerMap = {
-        "myapp_qq": () => verifyMyAppQqOnline(state, gs, gid, cred, aidOut),
-        "myapp": () => verifyMyAppWxOnline(state, gs, gid, cred, aidOut),
-        "4399com": () => prepare4399Session(state, gid),
-        "bilibili_sdk": () => verifyBiliOnline(state, gs, gid, cred, aidOut),
-        "huawei": () => prepareHuaweiSession(state, gid, true),
-        "honor_sdk": () => prepareHonorSession(state, gid),
-        "nearme_vivo": () => prepareVivoSession(state, gid),
-        "oppo": () => prepareOppoSession(state, gid),
-        "uc_platform": () => prepareUcSession(state, gid, true),
-        "kuaishou_new": () => prepareKuaishouSession(state, gid, true),
-        "m233": () => prepareM233Session(state, gid, { silent: true }),
-    };
-    const runner = runnerMap[ch];
-    if (!runner) {
-        return makeVerifyResult("local_ok", ch, aidOut, "该渠道暂不支持在线预检，请在游戏中实测", cred.nick);
-    }
-
-    let session = null;
-    try {
-        session = await runWithVerifyTimeout(runner, 9500);
-    } catch (e) {
-        const em = String((e && e.message) || e || "");
-        if (em.indexOf("__verify_timeout__") >= 0 || isNetworkErrMessage(em)) {
-            return makeVerifyResult("network_error", ch, aidOut, "检测超时或网络异常，请检查网络后重试", cred.nick);
-        }
-        return makeVerifyResult("network_error", ch, aidOut, "检测请求异常，请稍后重试", cred.nick);
-    }
-
-    if (ch === "myapp_qq" || ch === "myapp" || ch === "bilibili_sdk") {
-        if (session && session.status) {
-            if (!session.accountId) session.accountId = aidOut;
-            return session;
-        }
-        return makeVerifyResult("network_error", ch, aidOut, "检测未返回有效结果，请稍后重试", cred.nick);
-    }
-    const diag = String((session && session.diag) || "");
-    const latest = getChannelCred(gs, ch) || cred;
-    const nick = String((latest && latest.nick) || cred.nick || "");
-    const liveMap = {
-        "oppo": (d, s) => Boolean(s),
-        "4399com": (d) => d === "rt_ok" || d === "state_ok",
-        "bilibili_sdk": (d) => d === "auto_ok",
-        "huawei": (d) => d === "hw_openid_ok" || d === "hw_sign_ok",
-        "honor_sdk": (d) => d === "cfg_ok" || d === "st_ok",
-        "nearme_vivo": (d) => d === "use_ok",
-        "uc_platform": (d) => d === "rt_ok",
-        "kuaishou_new": (d) => d === "kuaishou_refreshed",
-        "m233": (d) => d === "m233_direct_refresh_ok",
-    };
-    const checker = liveMap[ch];
-    const liveOk = Boolean(session) && Boolean(checker) && checker(diag, session);
-    if (liveOk) {
-        return makeVerifyResult("valid", ch, aidOut, "凭证有效，已通过在线检测", nick, { diag });
-    }
-    if (ch === "bilibili_sdk" && diag === "auto_err") {
-        return makeVerifyResult("network_error", ch, aidOut, "哔哩哔哩接口网络异常，请稍后重试", nick, { diag });
-    }
-    if (ch === "uc_platform" && session && diag === "cached") {
-        const nowSec = Math.floor(Date.now() / 1000);
-        if (latest && Number(latest.sidExpireTime || 0) > nowSec + 60) {
-            return makeVerifyResult("local_ok", ch, aidOut, "本地会话有效期未到期（无需刷新）", nick, { diag });
-        }
-        return makeVerifyResult("expired", ch, aidOut, "会话已到期且在线续期未成功，请重新登录", nick, { diag });
-    }
-    if (ch === "kuaishou_new" && session && diag === "kuaishou_cached" && !cred.refreshToken) {
-        return makeVerifyResult("local_ok", ch, aidOut, "本地凭据已保存（无自动刷新凭据，请进游戏实测）", nick, { diag });
-    }
-    return makeVerifyResult("expired", ch, aidOut, "凭证已过期或在线续期失败，请重新登录", nick, { diag });
-}
-
-async function vivoHandleComplete(state, gid, body) {
-    const t0 = Date.now();
-    const cfg = getChannelCfg(gid, "nearme_vivo");
-    if (!cfg) return { ok: false, error: "当前游戏未配置 VIVO 渠道" };
-    const pq = isPlainObject(state.pendingVivoQr) ? state.pendingVivoQr : {};
-    let jar = isPlainObject(pq.cookies) ? Object.assign({}, pq.cookies) : {};
-    const rawDomains = Array.isArray(body && body.multiDomain) ? body.multiDomain : (Array.isArray(pq.multiDomain) ? pq.multiDomain : []);
-    const seen = {};
-    const sorted = rawDomains.filter((d) => {
-        if (!d || typeof d !== "object" || !d.ticket) return false;
-        const rp = d.reqPath || d.domain || d.url || "";
-        if (!rp) return false;
-        const k = String(rp) + "|" + String(d.ticket);
-        if (seen[k]) return false;
-        seen[k] = true;
-        return true;
-    }).sort((a, b) => {
-        const ra = String(a.reqPath || a.domain || a.url || "");
-        const rb = String(b.reqPath || b.domain || b.url || "");
-        return (ra.indexOf("joint.vivo.com.cn") >= 0 ? 0 : 1) - (rb.indexOf("joint.vivo.com.cn") >= 0 ? 0 : 1);
-    });
-    if (!Object.keys(jar).length && !sorted.length) {
-        return { ok: false, error: "扫码会话已失效，请重新扫码" };
-    }
-    const ua = CHANNEL_COMMON.vivo.ua;
-    let lastDetail = "";
-    const pickHeader = (h, name) => {
-        if (!h) return "";
-        const low = String(name).toLowerCase();
-        for (const k of Object.keys(h)) {
-            if (k.toLowerCase() === low) {
-                const v = h[k];
-                return Array.isArray(v) ? String(v[0] || "") : String(v || "");
-            }
-        }
-        return "";
-    };
-
-    // 1) Deliver tickets to each domain's setCookie endpoint (joint.vivo.com.cn first). Budget <= 6s.
-    for (let di = 0; di < sorted.length && di < 8; di++) {
-        if (di > 0 && (Date.now() - t0) > 6000) break;
-        const rem = 6000 - (Date.now() - t0);
-        if (rem < 1400) break;
-        const d = sorted[di];
-        const reqUrl = vivoResolveUrl("https://passport.vivo.com.cn/", d.reqPath || d.domain || d.url);
-        if (!/^https:\/\//i.test(reqUrl)) continue;
-        let host = "joint.vivo.com.cn";
-        try { host = new URL(reqUrl).host || host; } catch (_) {}
-        const ts = Date.now();
-        const formObj = {};
-        for (const k of Object.keys(d)) {
-            if (k === "reqPath" || k === "domain" || k === "url") continue;
-            if (d[k] !== undefined && d[k] !== null && d[k] !== "") formObj[k] = String(d[k]);
-        }
-        formObj.ticket = String(d.ticket);
-        if (!formObj.timeStamp) formObj.timeStamp = String(ts);
-        if (!formObj.nounce) formObj.nounce = md5Hex(String(ts) + Math.floor(1000 * Math.random()));
-        if (!formObj.locale) formObj.locale = "zh_CN";
-        if (!formObj.authcookie) formObj.authcookie = "1";
-        if (!formObj.e) formObj.e = "3";
-        if (!formObj.msminv) formObj.msminv = "26060500";
-        try {
-            const r = await vivoFetchHop(reqUrl, jar, "POST", {
-                "Accept": "application/json, text/plain, */*",
-                "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-                "User-Agent": ua,
-                "Origin": "https://passport.vivo.com.cn",
-                "Referer": "https://passport.vivo.com.cn/",
-            }, encodeForm(formObj), Math.max(1500, Math.min(3500, rem)));
-            if (r && r.jar) jar = r.jar;
-            let hd = {};
-            try { hd = JSON.parse(String(r && r.body || "{}")); } catch (_) {}
-            lastDetail = "投递" + host + " HTTP " + (r && r.statusCode) + " code=" + (hd.code !== undefined ? hd.code : "?");
-            log("vivo_md_deliver", gid + " " + host + " http=" + (r && r.statusCode) + " code=" + (hd.code !== undefined ? hd.code : "?"));
-        } catch (e) {
-            lastDetail = "投递" + host + "异常 " + String((e && e.message) || e || "");
-        }
-    }
-    state.pendingVivoQr = { gameId: gid, createdAt: pq.createdAt || Date.now(), cookies: jar };
-    saveState(state);
-
-    const openIdBody = String((body && (body.openId || body.openid)) || "").trim();
-    const cleanOut = (o) => { if (o && o.cookies) delete o.cookies; return o; };
-
-    // 2) Fast path: try union/get + union/use directly with the backend jar first (normally 3-5s total).
-    let out = await vivoFinalizeLogin(state, gid, openIdBody ? { openid: openIdBody } : {}, jar, 7000);
-    if (out && out.cookies) jar = out.cookies;
-    if (out && out.ok) {
-        cleanOut(out);
-        out.redirectUrl = PANEL_PATH + "?game=" + encodeURIComponent(gid) + "&msg=vivo_ok";
-        return out;
-    }
-    if (Date.now() - t0 > 16500) {
-        if (out) out.detail = (String(out.detail || "") + (lastDetail ? " | " + lastDetail : "")).slice(0, 240);
-        return cleanOut(out || { ok: false, error: "VIVO 登录未完成", detail: lastDetail });
-    }
-
-    // 3) Slow path fallback: passport authorize redirect chain -> game-subaccount-login landing to enrich cookies -> finalize again.
-    let param = String((body && body.parameter) || (pq && pq.parameter) || "").trim();
-    if (!param || param.indexOf("client_id=") < 0) {
-        const idx = CHANNEL_COMMON.vivo.loginUrl.indexOf("?");
-        param = idx >= 0 ? CHANNEL_COMMON.vivo.loginUrl.slice(idx + 1) : "client_id=67&redirect_uri=https%3A%2F%2Fjoint.vivo.com.cn%2Fgame-subaccount-login%3Ffrom%3Dlogin";
-    }
-    param = param.split("&").filter((s) => s && s !== "cha=1").join("&");
-    let hopUrl = "https://passport.vivo.com.cn/v3/web/login/authorize?" + param;
-    let callbackUrl = "";
-    const visited = {};
-    const authDeadline = t0 + 16500;
-    for (let hop = 0; hop < 6 && hopUrl; hop++) {
-        if (Date.now() > authDeadline) { lastDetail = "authorize 跳转预算耗尽"; break; }
-        if (visited[hopUrl]) break;
-        visited[hopUrl] = true;
-        try {
-            const r = await vivoFetchHop(hopUrl, jar, "GET", {
-                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                "User-Agent": ua,
-            }, null, Math.max(1500, Math.min(4000, authDeadline - Date.now())));
-            if (r && r.jar) jar = r.jar;
-            lastDetail = "authorize HTTP " + (r && r.statusCode);
-            const loc = pickHeader(r && r.headers, "location");
-            const txt = String(r && r.body || "");
-            const cand = loc || (r && r.url && String(r.url).indexOf("game-subaccount-login") >= 0 ? r.url : "")
-                || (txt.match(/https?:\/\/[^\s"'<>]*game-subaccount-login[^\s"'<>]*/) || [""])[0];
-            const resolved = cand ? vivoResolveUrl(hopUrl, cand) : "";
-            if (resolved && resolved.indexOf("game-subaccount-login") >= 0) {
-                callbackUrl = resolved;
-                break;
-            }
-            if (r && r.statusCode >= 300 && r.statusCode < 400 && loc) {
-                hopUrl = vivoResolveUrl(hopUrl, loc);
-            } else {
-                break;
-            }
-        } catch (e) {
-            lastDetail = "authorize 异常 " + String((e && e.message) || e || "");
-            break;
-        }
-    }
-
-    if (callbackUrl && Date.now() < t0 + 20500) {
-        try {
-            const r = await vivoFetchHop(callbackUrl, jar, "GET", {
-                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                "User-Agent": ua,
-                "Referer": "https://passport.vivo.com.cn/",
-            }, null, Math.max(1500, Math.min(3500, t0 + 21000 - Date.now())));
-            if (r && r.jar) jar = r.jar;
-            const extraLoc = (r && r.url && String(r.url).indexOf("game-subaccount-login") >= 0) ? r.url : pickHeader(r && r.headers, "location");
-            if (extraLoc && String(extraLoc).indexOf("game-subaccount-login") >= 0) {
-                const ex = vivoResolveUrl(callbackUrl, extraLoc);
-                if (ex.indexOf("game-subaccount-login") >= 0) callbackUrl = ex;
-            }
-        } catch (e) {
-            lastDetail += " | 回调落地异常 " + String((e && e.message) || e || "");
-        }
-    }
-
-    const q = callbackUrl ? vivoQueryFromUrl(callbackUrl) : {};
-    if (!vivoCbOpenId(q)) {
-        const fallbackOid = openIdBody || (pq && pq.openId) || "";
-        if (fallbackOid) q.openid = fallbackOid;
-    }
-    const leftMs = 25500 - (Date.now() - t0);
-    if (leftMs < 1800) {
-        if (out) out.detail = (String(out.detail || "") + " | " + lastDetail).slice(0, 240);
-        return cleanOut(out || { ok: false, error: "VIVO 登录未完成", detail: lastDetail || "登录超时" });
-    }
-    out = await vivoFinalizeLogin(state, gid, q, jar, Math.max(4000, Math.min(10000, leftMs)));
-    cleanOut(out);
-    if (out && !out.ok) {
-        out.detail = (String(out.detail || "") + " | " + lastDetail).slice(0, 240);
-        return out;
-    }
-    out.redirectUrl = PANEL_PATH + "?game=" + encodeURIComponent(gid) + "&msg=vivo_ok";
-    return out;
-}
-
-async function vivoFinalizeLogin(state, gid, query, cookies, budgetMs) {
-    const game = getGame(gid);
-    const cfg = getChannelCfg(gid, "nearme_vivo");
-    if (!cfg) return { ok: false, error: "当前游戏未配置 VIVO 渠道", cookies };
-    const bMs = (budgetMs && budgetMs > 0) ? Math.floor(budgetMs) : 14000;
-    const tFin = Date.now();
-    let info = null;
-    for (let vAttempt = 0; vAttempt < 3; vAttempt++) {
-        if (vAttempt > 0) {
-            const leftGet = Math.floor(bMs * 0.5) - (Date.now() - tFin);
-            if (leftGet < 1700) break;
-            await vivoSleep(350);
-        }
-        const remGet = Math.floor(bMs * 0.5) - (Date.now() - tFin);
-        const perGet = Math.max(1600, Math.min(4500, remGet));
-        try {
-            info = await vivoFetchSubAccounts(cfg, (info && info.cookies) ? info.cookies : cookies, perGet);
-        } catch (e) {
-            info = { ok: false, cookies: cookies, http: 0, code: "ERR", msg: String((e && e.message) || e || ""), raw: "" };
-        }
-        const d = (info && info.data && isPlainObject(info.data)) ? info.data : {};
-        const arr = Array.isArray(d.subAccounts) ? d.subAccounts : (Array.isArray(d.subAccountList) ? d.subAccountList : (Array.isArray(d.subList) ? d.subList : (Array.isArray(d.list) ? d.list : [])));
-        if (info && info.ok && (arr.length > 0 || d.openToken || d.token)) break;
-    }
-    if (info && info.cookies) cookies = info.cookies;
-    if (!info || !info.ok || !isPlainObject(info.data)) {
-        const detail = "HTTP " + (info && info.http !== undefined ? info.http : "?")
-            + " code=" + (info && info.code !== undefined ? info.code : "?")
-            + (info && info.msg ? " " + info.msg : "");
-        return { ok: false, error: "VIVO 拉取小号失败", detail: detail.slice(0, 180), cookies };
-    }
-    const rawSubs = Array.isArray(info.data.subAccounts) ? info.data.subAccounts
-        : (Array.isArray(info.data.subAccountList) ? info.data.subAccountList
-        : (Array.isArray(info.data.subList) ? info.data.subList
-        : (Array.isArray(info.data.list) ? info.data.list : [])));
-    let subs = rawSubs.map((s) => ({
-        subOpenId: String((s && (s.subOpenId || s.openId || s.subOpenid)) || ""),
-        nickName: String((s && (s.nickName || s.nick)) || "默认帐号"),
-    })).filter((s) => s.subOpenId);
-    const openId = String(info.data.openId || vivoCbOpenId(query) || "").trim();
-    if (!openId) {
-        return { ok: false, error: "VIVO 未返回 openid", cookies };
-    }
-    const fallbackToken = String(info.data.openToken || info.data.token || "");
-    if (subs.length === 0) {
-        if (fallbackToken) {
-            subs = [{ subOpenId: openId, nickName: String(info.data.nickName || "默认帐号") }];
-        } else {
-            return { ok: false, error: "未找到可用的 VIVO 小号", cookies };
-        }
-    }
-
-    const gs = getGameState(state, gid);
-    const prev = findChannelCredById(gs, "nearme_vivo", openId) || {};
-    const chosen = subs.find((s) => s.subOpenId === prev.subOpenId) || subs[0];
-    let useRes = { ok: false, openToken: "", cookies: cookies, code: null, msg: "", http: 0 };
-    if (!(subs.length === 1 && chosen.subOpenId === openId && fallbackToken)) {
-        for (let uAttempt = 0; uAttempt < 2; uAttempt++) {
-            if (uAttempt > 0) {
-                if ((bMs - (Date.now() - tFin)) < 2200) break;
-                await vivoSleep(300);
-            }
-            const remUse = bMs - (Date.now() - tFin);
-            if (remUse < 1800) break;
-            try {
-                useRes = await vivoUseSubAccount(cfg, cookies, chosen.subOpenId, Math.max(1600, Math.min(4500, remUse - 300)));
-            } catch (e) {
-                useRes = { ok: false, openToken: "", cookies: cookies, http: 0, code: "ERR", msg: String((e && e.message) || e || "") };
-            }
-            if (useRes && useRes.cookies) cookies = useRes.cookies;
-            if (useRes && useRes.ok && useRes.openToken) break;
-        }
-    }
-    const openToken = (useRes && useRes.ok && useRes.openToken) ? String(useRes.openToken) : fallbackToken;
-    if (!openToken) {
-        const detail = "HTTP " + (useRes && useRes.http !== undefined ? useRes.http : "?")
-            + " code=" + (useRes && useRes.code !== undefined ? useRes.code : "?")
-            + (useRes && useRes.msg ? " " + useRes.msg : "");
-        return { ok: false, error: "VIVO 获取游戏票据失败", detail: detail.slice(0, 180), cookies };
-    }
-
-    const cred = {
-        openId,
-        nick: String(info.data.nickName || "") + "-" + chosen.nickName,
-        subOpenId: chosen.subOpenId,
-        openToken,
-        subAccounts: subs,
-        cookies,
-        updatedAt: Date.now(),
-    };
-    saveChannelCred(gs, "nearme_vivo", cred);
-    gs.activeMode = "nearme_vivo";
-    state.panelGame = gid;
-    state.redirectGame = gid;
-    state.pendingVivoQr = null;
-    state.pendingVivoLogin = null;
-    saveState(state);
-    notify((game ? game.name : gid) + " VIVO 登录成功", cred.nick, "共 " + subs.length + " 个小号，可在面板切换");
-    return { ok: true, gid, nick: cred.nick, count: subs.length, gameName: game ? game.name : gid, cookies };
-}
-
-async function handleVivoBridgeAction(state, gid, sub, body) {
-    try {
-        if (sub === "/qr_api") return await vivoHandleQrApi(state, gid, body);
-        if (sub === "/complete") {
-            return await Promise.race([
-                vivoHandleComplete(state, gid, body || {}),
-                new Promise((_, rej) => setTimeout(() => rej(new Error("VIVO完成登录超时，请点击重试（无需重扫）")), 45000)),
-            ]);
-        }
-        return { ok: false, error: "not_found", __status: 404 };
-    } catch (err) {
-        return { ok: false, error: "VIVO桥接异常: " + formatErr(err).slice(0, 100) };
-    }
-}
-
-function buildVivoQrLoginHtml(gameId) {
-    const safeJson = (v) => JSON.stringify(v).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-    const qIdx = CHANNEL_COMMON.vivo.loginUrl.indexOf("?");
-    const loginParam = qIdx >= 0 ? CHANNEL_COMMON.vivo.loginUrl.slice(qIdx + 1) : "client_id=67&redirect_uri=https%3A%2F%2Fjoint.vivo.com.cn%2Fgame-subaccount-login%3Ffrom%3Dlogin";
-    const panelBridge = PANEL_PATH + "/api/vivo_bridge";
-    const backUrl = PANEL_PATH + "?game=" + encodeURIComponent(gameId) + "&msg=vivo_ok";
-    const webLoginUrl = PANEL_PATH + "/start/nearme_vivo?game=" + encodeURIComponent(gameId) + "&web=1";
-    const libInline = VIVO_QR_LIB_JS.replace(/<\/script/gi, "<\\/script");
-    const qrInline = VIVO_QR_PAGE_JS.replace(/<\/script/gi, "<\\/script");
-    return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">' +
-        '<title>VIVO 扫码登录</title>' +
-        '<style>html,body{margin:0;padding:0;width:100%;height:100%;background:linear-gradient(160deg,#edf4ff 0%,#f8fbff 52%,#eef7ff 100%);color:#334155;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;}</style>' +
-        '</head><body>' +
-        '<script>window.__vivoGameId=' + safeJson(gameId) + ';window.__vivoPanelBridge=' + safeJson(panelBridge) + ';window.__vivoLoginParam=' + safeJson(loginParam) + ';window.__vivoBackUrl=' + safeJson(backUrl) + ';window.__vivoWebLoginUrl=' + safeJson(webLoginUrl) + ';</script>' +
-        '<script>' + libInline + '</script>' +
-        '<script>' + qrInline + '</script>' +
-        '</body></html>';
-}
-
-    async function handleVivoCallbackResponse(qs) {
-        const query = parseQuery(qs || "");
-        if (!query.openid && !query.openId && !query.open_id) return doneOnce({});
-
-        const reqCookie = getHeader($request.headers, "Cookie");
-        const state = loadState();
-        const pvNow = Date.now();
-        const pvLoginG = (isPlainObject(state.pendingVivoLogin) && pvNow - Number(state.pendingVivoLogin.createdAt || 0) < 15 * 60 * 1000) ? state.pendingVivoLogin.gameId : "";
-        const pvQrObj = (isPlainObject(state.pendingVivoQr) && pvNow - Number(state.pendingVivoQr.createdAt || 0) < 15 * 60 * 1000) ? state.pendingVivoQr : null;
-        const pvQrG = pvQrObj ? pvQrObj.gameId : "";
-        const gid = resolveGameId(query.game || pvLoginG || pvQrG || state.redirectGame || state.panelGame);
-        if (!getChannelCfg(gid, "nearme_vivo")) {
-            return htmlResponseReply("<h3>当前游戏未配置 VIVO 渠道</h3><p><a href='" + PANEL_BASE + "?game=" + encodeURIComponent(gid) + "'>返回控制面板</a></p>");
-        }
-        let cookies = Object.assign({}, (pvQrObj && pvQrObj.cookies) || {});
-        cookies = mergeSetCookies(cookies, parseCookieString(reqCookie));
-        cookies = mergeSetCookies(cookies, $response.headers || {});
-        const out = await vivoFinalizeLogin(state, gid, query, cookies, 8000);
-        if (out && out.ok) {
-            state.redirectGame = gid;
-            saveState(state);
-            return htmlRedirectInResponse("https://mgbsdk.matrix.netease.com" + PANEL_PATH + "?game=" + encodeURIComponent(gid) + "&msg=vivo_ok", "VIVO 登录成功");
-        }
-        log("vivo_cb_fail", "gid=" + gid + " err=" + (out && out.error));
-        return htmlResponseReply(vivoManualFailHtml(gid, out || {}));
-    }
-
-    async function prepareVivoSession(state, gameId) {
+    async function prepareVivoSession(state, gameId, forceRefresh) {
         const gid = resolveGameId(gameId);
         const cfg = getChannelCfg(gid, "nearme_vivo");
         const gs = getGameState(state, gid);
@@ -4874,6 +2772,25 @@ function buildVivoQrLoginHtml(gameId) {
         if (!cfg || !c || !c.subOpenId || !c.cookies) return null;
         const cred = Object.assign({}, c);
         let diag = "cached";
+        if (forceRefresh) {
+            try {
+                const subRes = await vivoFetchSubAccounts(cfg, cred.cookies);
+                if (subRes.cookies) cred.cookies = subRes.cookies;
+                if (subRes.ok && Array.isArray(subRes.data && subRes.data.subAccounts) && subRes.data.subAccounts.length > 0) {
+                    const subs = subRes.data.subAccounts.map((s) => ({
+                        subOpenId: String(s.subOpenId || ""),
+                        nickName: String(s.nickName || "默认帐号"),
+                    })).filter((s) => s.subOpenId);
+                    if (subs.length > 0) {
+                        cred.subAccounts = subs;
+                        const chosen = subs.find((s) => s.subOpenId === cred.subOpenId) || subs[0];
+                        cred.subOpenId = chosen.subOpenId;
+                        const baseNick = String(subRes.data.nickName || String(cred.nick || "").split("-")[0] || "");
+                        cred.nick = (baseNick ? baseNick + "-" : "") + chosen.nickName;
+                    }
+                }
+            } catch (_) {}
+        }
         try {
             const useRes = await vivoUseSubAccount(cfg, cred.cookies, cred.subOpenId);
             if (useRes.ok && useRes.openToken) {
@@ -5472,202 +3389,263 @@ function buildVivoQrLoginHtml(gameId) {
         const game = getGame(gid);
         const cfg = getChannelCfg(gid, "oppo");
         if (!cfg) throw new Error("当前游戏未配置 OPPO 渠道");
-        if (!isPlainObject(loginResp) && typeof loginResp !== "string") throw new Error("登录响应格式不正确");
-        if (typeof loginResp === "string") {
-            try { const pj = JSON.parse(loginResp); if (isPlainObject(pj)) loginResp = pj; } catch (_) {}
+        if (!isPlainObject(loginResp) || !isPlainObject(loginResp.accountToken)) {
+            throw new Error("OPPO 登录响应缺少 accountToken");
         }
-        if (isPlainObject(loginResp) && isPlainObject(loginResp.loginResp)) loginResp = loginResp.loginResp;
-        if (isPlainObject(loginResp) && isPlainObject(loginResp.data)) {
-            const d0 = loginResp.data;
-            if ((!loginResp.accountToken && !loginResp.secondaryTokenMap && !loginResp.ssoid) || isPlainObject(d0.loginResp)) {
-                loginResp = isPlainObject(d0.loginResp) ? d0.loginResp : d0;
-            }
+        const idToken = String(loginResp.accountToken.idToken || "");
+        const ssoid = String(loginResp.ssoid || "");
+        if (!idToken || !ssoid) throw new Error("OPPO 登录响应不完整");
+
+        let dev = ensureOppoDevice(state, gid, String(loginResp.deviceId || ""));
+        const authResp = await oppoAuthorizeOpenAccount(dev, idToken);
+        if (!authResp || authResp.success !== true) {
+            throw new Error("OPPO OpenAccount 授权失败");
         }
-        const parseObj = (v) => {
-            if (isPlainObject(v)) return Object.assign({}, v);
-            if (typeof v === "string") { try { const pj = JSON.parse(v); if (isPlainObject(pj)) return Object.assign({}, pj); } catch (_) {} }
-            return null;
-        };
-        const mergeSecMap = (base, extra) => {
-            const out = Object.assign({}, isPlainObject(base) ? base : {});
-            if (isPlainObject(extra)) for (const k of Object.keys(extra)) { if (extra[k] && !out[k]) out[k] = String(extra[k]); }
-            return out;
-        };
-        const withTimeout = (p, ms, label) => Promise.race([
-            p,
-            new Promise((_, rej) => setTimeout(() => rej(new Error(label + "_timeout")), ms)),
-        ]);
-
-        let lr = Object.assign({}, isPlainObject(loginResp) ? loginResp : {});
-        let at = parseObj(lr.accountToken || lr.account_token) || {};
-        if (!at.idToken && lr.idToken) at.idToken = String(lr.idToken);
-        if (!at.idToken && lr.id_token) at.idToken = String(lr.id_token);
-        if (!at.accessToken && lr.accessToken) at.accessToken = String(lr.accessToken);
-        if (!at.refreshToken && lr.refreshToken) at.refreshToken = String(lr.refreshToken);
-        if (at.accessToken && !at.idToken) at.idToken = String(at.accessToken);
-        lr.accountToken = at;
-        let secMap = mergeSecMap(lr.secondaryTokenMap, null);
-        if (!Object.keys(secMap).length) secMap = mergeSecMap(parseObj(lr.secondaryTokenMap), null);
-        if (!lr.ssoid && (lr.ssoId || lr.sso_id)) lr.ssoid = String(lr.ssoId || lr.sso_id);
-        if (!lr.ssoid && at.ssoid) lr.ssoid = String(at.ssoid);
-
-        try {
-            const poCk = (isPlainObject(state.pendingOppoWeb) && state.pendingOppoWeb.gameId === gid && isPlainObject(state.pendingOppoWeb.openAccountResp) && (Date.now() - Number(state.pendingOppoWeb.checkpointAt || 0) < 1800000)) ? state.pendingOppoWeb : null;
-            if (poCk) {
-                const cLr = poCk.openAccountResp;
-                if (!lr.secondaryTokenMap || !Object.keys(lr.secondaryTokenMap || {}).length) {
-                    const cs = mergeSecMap(cLr.secondaryTokenMap || poCk.secondaryTokenMap, null);
-                    if (Object.keys(cs).length) lr.secondaryTokenMap = cs;
-                }
-                if (!isPlainObject(lr.accountToken)) lr.accountToken = {};
-                if (!lr.accountToken.refreshToken && cLr.accountToken && cLr.accountToken.refreshToken) lr.accountToken.refreshToken = String(cLr.accountToken.refreshToken);
-                if (!lr.ssoid && cLr.ssoid) lr.ssoid = String(cLr.ssoid);
-            }
-        } catch (_) {}
-
-        const t0Oppo = Date.now();
-        const budgetOppoMs = 20000;
-        const remOppo = (ms) => Math.max(800, Math.min(Number(ms) || 8000, budgetOppoMs - (Date.now() - t0Oppo)));
-
-        let dev = ensureOppoDevice(state, gid, String(lr.deviceId || ""));
-        const gs = getGameState(state, gid);
-        const prevCred = getChannelCred(gs, "oppo");
-        const idToken = String((lr.accountToken && lr.accountToken.idToken) || "");
-        let authorizeErr = "";
-        if (idToken) {
-            try {
-                const authResp = await withTimeout(oppoAuthorizeOpenAccount(dev, idToken), remOppo(8500), "authorize");
-                if (authResp && authResp.success === true && isPlainObject(authResp.data)) {
-                    const ad = authResp.data;
-                    secMap = mergeSecMap(parseObj(ad.secondaryTokenMap), secMap);
-                    const refreshTok = String(ad.refreshToken || ad.refresh_token || "");
-                    if (refreshTok && !lr.accountToken.refreshToken) lr.accountToken.refreshToken = refreshTok;
-                    if (ad.accessToken && !lr.accountToken.accessToken) lr.accountToken.accessToken = String(ad.accessToken);
-                    for (const k of ["primaryToken", "refreshTicket"]) if (ad[k] && !lr[k]) lr[k] = String(ad[k]);
-                    if (!lr.ssoid && ad.ssoid) lr.ssoid = String(ad.ssoid);
-                    const serverDevId = String(ad.deviceId || "");
-                    if (serverDevId) { lr.deviceId = serverDevId; dev = ensureOppoDevice(state, gid, serverDevId); }
-                } else {
-                    authorizeErr = String((authResp && authResp.error && (authResp.error.code || authResp.error.message)) || (authResp && authResp.code) || "unknown");
-                }
-            } catch (eA) {
-                authorizeErr = String(eA && eA.message || eA || "err").slice(0, 80);
-            }
+        const serverDevId = isPlainObject(authResp.data) ? String(authResp.data.deviceId || "") : "";
+        if (serverDevId) {
+            loginResp.deviceId = serverDevId;
+            dev = ensureOppoDevice(state, gid, serverDevId);
         }
-        if (Object.keys(secMap).length) lr.secondaryTokenMap = secMap;
-
-        let secondaryToken = oppoPickSecondaryToken({ loginResp: lr });
-        let refreshErr = "";
-        if (!secondaryToken && lr.accountToken && lr.accountToken.refreshToken) {
-            try {
-                const refreshResp = await withTimeout(oppoRefreshOpenAccount(dev, lr), remOppo(6500), "refresh");
-                if (refreshResp && refreshResp.success === true && isPlainObject(refreshResp.data)) {
-                    const d = refreshResp.data;
-                    const rm = parseObj(d.secondaryTokenMap);
-                    if (rm) {
-                        secMap = mergeSecMap(secMap, rm);
-                        lr.secondaryTokenMap = mergeSecMap(lr.secondaryTokenMap, secMap);
-                    }
-                    if (d.refreshToken) lr.accountToken.refreshToken = String(d.refreshToken);
-                    if (d.accessToken) lr.accountToken.accessToken = String(d.accessToken);
-                    if (d.deviceId) { lr.deviceId = String(d.deviceId); dev = ensureOppoDevice(state, gid, lr.deviceId); }
-                    secondaryToken = oppoPickSecondaryToken({ loginResp: lr });
-                } else {
-                    refreshErr = String((refreshResp && refreshResp.code) || (refreshResp && refreshResp.msg) || "refresh_fail");
-                }
-            } catch (eR) { refreshErr = String(eR && eR.message || eR || "refresh_err").slice(0, 80); }
-        }
-        if (!secondaryToken) {
-            throw new Error("OPPO 未取得游戏登录令牌" + (authorizeErr ? "（授权:" + authorizeErr + "）" : (refreshErr ? "（刷新:" + refreshErr + "）" : "")) + "，请重试");
-        }
-
-        try {
-            const prevPo = (isPlainObject(state.pendingOppoWeb) && state.pendingOppoWeb.gameId === gid) ? state.pendingOppoWeb : {};
-            state.pendingOppoWeb = {
-                gameId: gid,
-                createdAt: Number(prevPo.createdAt || Date.now()),
-                mode: prevPo.mode || "qr",
-                openAccountResp: Object.assign({}, lr, { secondaryTokenMap: mergeSecMap(secMap, lr.secondaryTokenMap) }),
-                secondaryTokenMap: mergeSecMap(secMap, lr.secondaryTokenMap),
-                ssoid: lr.ssoid || "",
-                deviceId: String(lr.deviceId || (dev && dev.deviceId) || ""),
-                checkpointAt: Date.now(),
-            };
-            saveState(state);
-        } catch (_) {}
-
-        const sdkVer = parseInt(cfg.sdk_version, 10) || 6070105;
-        const tryGameLogin = async (tok) => {
-            try {
-                const r = await withTimeout(oppoCallGameSdkLogin(cfg.package_name, tok, dev, sdkVer), remOppo(8500), "game_login");
-                const okRes = r && (r.code === undefined || r.code === null || String(r.code) === "200") && r.ticket;
-                return { ok: !!okRes, r, err: okRes ? "" : ("code=" + (r && r.code) + " " + String((r && (r.msg || r.message)) || "")).trim() };
-            } catch (e) { return { ok: false, r: null, err: String(e && e.message || e || "err").slice(0, 90) }; }
-        };
-        const startRoleList = (tokR) => withTimeout(oppoCallGameSdkLatestRole(cfg.package_name, tokR, dev, sdkVer), Math.max(1500, Math.min(5000, budgetOppoMs - (Date.now() - t0Oppo))), "role_list").catch(() => ({ accounts: [] }));
-        let rolePromise = startRoleList(secondaryToken);
-        let attempt = await tryGameLogin(secondaryToken);
-        if (!attempt.ok && lr.accountToken && lr.accountToken.refreshToken && (budgetOppoMs - (Date.now() - t0Oppo)) > 5500) {
-            try {
-                const r2 = await withTimeout(oppoRefreshOpenAccount(dev, lr), remOppo(4500), "refresh2");
-                if (r2 && r2.success === true && isPlainObject(r2.data)) {
-                    const rm2 = parseObj(r2.data.secondaryTokenMap);
-                    if (rm2) {
-                        secMap = mergeSecMap(secMap, rm2);
-                        lr.secondaryTokenMap = mergeSecMap(lr.secondaryTokenMap, secMap);
-                    }
-                    if (r2.data.refreshToken) lr.accountToken.refreshToken = String(r2.data.refreshToken);
-                    if (r2.data.deviceId) { lr.deviceId = String(r2.data.deviceId); dev = ensureOppoDevice(state, gid, lr.deviceId); }
-                    const sec2 = oppoPickSecondaryToken({ loginResp: lr });
-                    if (sec2 && sec2 !== secondaryToken) {
-                        secondaryToken = sec2;
-                        rolePromise = startRoleList(secondaryToken);
-                        attempt = await tryGameLogin(secondaryToken);
-                    }
-                }
-            } catch (_) {}
-        }
-        const loginRes = attempt.r;
-        if (!attempt.ok || !loginRes || !loginRes.ticket) {
-            throw new Error("OPPO 游戏登录换票失败（" + (attempt.err || "无游戏票据") + "），请重新登录");
-        }
-
-        let roleRes = { accounts: [] };
-        try {
-            const rr = await withTimeout(Promise.resolve(rolePromise), remOppo(4500), "role_list_wait");
-            if (isPlainObject(rr) && Array.isArray(rr.accounts)) roleRes = rr;
-        } catch (_) {}
-        let acctList = roleRes.accounts.length > 0 ? roleRes.accounts : (Array.isArray(loginRes.fallbackAccounts) ? loginRes.fallbackAccounts : []);
-        if (acctList.length === 0 && isPlainObject(prevCred) && prevCred.ssoid && lr.ssoid && prevCred.ssoid === lr.ssoid && Array.isArray(prevCred.subAccounts) && prevCred.subAccounts.length > 0) {
-            acctList = prevCred.subAccounts.map((x, idx) => ({ accountId: String(x.subOpenId || ""), accountName: "", roleName: String(x.nickName || ""), loginTime: Date.now() - idx })).filter((x) => x.accountId);
-        }
-        if (acctList.length === 0) throw new Error("OPPO 已换得票据但未获取到游戏角色，请确认该账号已在当前游戏创建角色后再登录");
 
         const cred = {
-            loginResp: lr,
-            ssoid: lr.ssoid || "",
+            loginResp,
             authorized: true,
             updatedAt: Date.now(),
         };
-        cred.secondaryTokenMap = mergeSecMap(secMap, lr.secondaryTokenMap);
-        const fmt = oppoFormatRoleAccounts(acctList);
-        cred.subAccounts = fmt.subAccounts;
-        const sorted = acctList.slice().sort((a, b) => (b.loginTime || 0) - (a.loginTime || 0));
-        const best = sorted[0];
-        cred.chosenAccountId = best.accountId;
-        cred.nick = fmt.labelMap[best.accountId] || loginRes.userName || lr.nick || lr.accountName || lr.ssoid || best.accountId;
+        const sdkVer = parseInt(cfg.sdk_version, 10) || 6070105;
+        const secondaryToken = oppoPickSecondaryToken(cred);
+        let displayNick = ssoid;
 
+        if (secondaryToken && cfg.package_name) {
+            try {
+                const loginRes = await oppoCallGameSdkLogin(cfg.package_name, secondaryToken, dev, sdkVer);
+                if (loginRes.userName) displayNick = loginRes.userName;
+                const roleRes = await oppoCallGameSdkLatestRole(cfg.package_name, secondaryToken, dev, sdkVer);
+                const acctList = roleRes.accounts.length > 0 ? roleRes.accounts : loginRes.fallbackAccounts;
+                if (acctList.length > 0) {
+                    const fmt = oppoFormatRoleAccounts(acctList);
+                    cred.subAccounts = fmt.subAccounts;
+                    const sorted = acctList.slice().sort((a, b) => (b.loginTime || 0) - (a.loginTime || 0));
+                    const best = sorted[0];
+                    cred.chosenAccountId = best.accountId;
+                    if (fmt.labelMap[best.accountId]) displayNick = fmt.labelMap[best.accountId];
+                }
+            } catch (_) {}
+        }
+
+        cred.nick = displayNick;
+        const gs = getGameState(state, gid);
         saveChannelCred(gs, "oppo", cred);
         gs.activeMode = "oppo";
         state.panelGame = gid;
         state.pendingOppoWeb = null;
         saveState(state);
-        notify((game ? game.name : gid) + " OPPO 登录成功", cred.nick, "已切换当前模式为 OPPO");
+        notify((game ? game.name : gid) + " OPPO 登录成功", displayNick, "已切换当前模式为 OPPO");
         return {
             ok: true,
-            nick: cred.nick,
+            nick: displayNick,
             redirectUrl: PANEL_BASE + "?game=" + encodeURIComponent(gid) + "&msg=oppo_ok",
         };
+    }
+
+
+    const OPPO_ID_V1 = {
+        baseUrl: "https://id-cn.heytap.com",
+        signKey: "4iAEb620alQ8s8c8ss8o0K8sS",
+        signSecret: "80620774fE983aab1E8C564e3f213b62",
+        acAppKey: "CuGsbe6HdAe6vDBHFew2Di",
+        rsaPubSpki: "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDpgSW5VkZ6/xvh+wMXezrOokNdiupuvuMj4RVJy44byWDupl4H37z907A26RVdFzMeyLUQB4rsDIaXdxCODlljWW+/K96uF5MsDtOFUBw7VlOclIjcYTv/YDQEul8JoXoOuy1Yf3b5sbTpTuVTcl97tAuLJ8PoGe2K7N3B1eUQqQIDAQAB",
+        sceneWeb: "7ZnczV5V9PmYBpMCKTiL",
+        sceneAndroidSdk: "99m1eE15MAUPz7pEtMUw",
+    };
+
+    let _oppoIdRsaPub = null;
+    function getOppoIdRsaPub() {
+        if (!_oppoIdRsaPub) _oppoIdRsaPub = parseDerRsaSpki(OPPO_ID_V1.rsaPubSpki);
+        return _oppoIdRsaPub;
+    }
+
+    function createOppoQrSessionCtx() {
+        const pub = getOppoIdRsaPub();
+        const aesKey = randomHex(16);
+        const aesIv = randomHex(16);
+        const encKey = base64EncodeBytes(rsaOaepSha1Encrypt(new Uint8Array(utf8ToBytes(aesKey)), pub));
+        const encIv = base64EncodeBytes(rsaOaepSha1Encrypt(new Uint8Array(utf8ToBytes(aesIv)), pub));
+        return {
+            deviceId: randomHex(32),
+            traceId: "LG_" + randomHex(32),
+            aesKey,
+            aesIv,
+            encKey,
+            encIv,
+            createdAt: Date.now(),
+        };
+    }
+
+    async function oppoIdentityV1Post(ctx, pathStr, bodyObj, extraHeaders) {
+        const oc = CHANNEL_COMMON.oppo;
+        const plain = JSON.stringify(bodyObj || {});
+        const reqTime = String(Date.now());
+        const rb = md5Hex(plain);
+        const sigStr = "requestBody=" + rb + "&requestTime=" + reqTime + "&signAlgorithm=HMAC1_SK" + OPPO_ID_V1.signKey;
+        const sign = hmacSha1Base64(OPPO_ID_V1.signSecret, sigStr);
+        const keyBytes = new Uint8Array(utf8ToBytes(ctx.aesKey));
+        const ivBytes = new Uint8Array(utf8ToBytes(ctx.aesIv));
+        const encData = base64EncodeBytes(aes128CtrCrypt(new Uint8Array(utf8ToBytes(plain)), keyBytes, ivBytes));
+        const payload = JSON.stringify(ctx.encKey + "." + ctx.encIv + "." + encData);
+        const headers = Object.assign({
+            "Content-Type": "application/json;charset=UTF-8",
+            Accept: "application/json",
+            "X-Envelope-Version": "V1",
+            "X-Sign-Key": OPPO_ID_V1.signKey,
+            "X-Sign": sign,
+            "X-RequestTime": reqTime,
+            "X-App-AcAppKey": OPPO_ID_V1.acAppKey,
+            "X-App-DeviceId": ctx.deviceId,
+            "X-App-FromHT": "true",
+            "X-App-OverseaClient": "false",
+            "X-App-TraceId": ctx.traceId,
+            "X-Biz-AppKey": oc.bizAppKey,
+            "X-Device-Brand": "OPPO",
+            "X-Device-ClientType": "WEB",
+            "X-Web-Client-Type": "pc",
+            "X-Timezone": "GMT+8",
+            "Accept-Language": "zh-CN",
+        }, extraHeaders || {});
+        const resp = await fetchDirect(OPPO_ID_V1.baseUrl + pathStr, "POST", headers, payload);
+        const raw = String(resp.body || "").trim();
+        if (!raw) throw new Error("OPPO 扫码接口空响应 HTTP " + resp.statusCode);
+        if (raw.charAt(0) === "{") {
+            return JSON.parse(raw);
+        }
+        const decBytes = aes128CtrCrypt(base64DecodeBytes(raw), keyBytes, ivBytes);
+        return JSON.parse(bytesToUtf8(decBytes));
+    }
+
+    async function startOppoQr(state, gameId) {
+        const gid = resolveGameId(gameId);
+        const cfg = getChannelCfg(gid, "oppo");
+        if (!cfg) return { ok: false, error: "当前游戏未配置 OPPO 渠道" };
+        const ctx = createOppoQrSessionCtx();
+        const res = await oppoIdentityV1Post(ctx, "/identity/v1/authn/scan-code/generate-qrcode", { appId: "usercenter-web" });
+        const d = res && res.data;
+        const webFallback = PANEL_PATH + "/start/oppo?game=" + encodeURIComponent(gid);
+        if (!res || Number(res.code) !== 200 || !d || !d.qid || !d.qrcodeUrl) {
+            const msg = (res && res.error && res.error.message) || ("code=" + (res && res.code));
+            return { ok: false, error: "OPPO 二维码获取失败：" + msg, webUrl: webFallback, webLabel: "网页登录" };
+        }
+        const gs = getGameState(state, gid);
+        gs.pendingQr.oppo = Object.assign(ctx, { qid: String(d.qid) });
+        saveState(state);
+        return {
+            ok: true,
+            kind: "img",
+            qrImg: String(d.qrcodeUrl),
+            webUrl: webFallback,
+            webLabel: "网页登录",
+            tip: "请使用手机，进入“设置-账号”扫码登录",
+        };
+    }
+
+    function oppoExtractErr(res, fallback) {
+        const m = res && res.error && res.error.message;
+        const c = res && res.code !== undefined ? String(res.code) : "";
+        return (m ? String(m) : fallback) + (c ? " (code=" + c + ")" : "");
+    }
+
+    async function pollOppoQr(state, gameId) {
+        const gid = resolveGameId(gameId);
+        const cfg = getChannelCfg(gid, "oppo");
+        const gs = getGameState(state, gid);
+        const p = gs.pendingQr.oppo;
+        if (!cfg || !p || !p.qid || !p.aesKey) return { status: "expired", msg: "请先生成二维码" };
+
+        const stRes = await oppoIdentityV1Post(p, "/identity/v1/authn/scan-code/check-qrcode", { qid: p.qid });
+        if (!stRes || Number(stRes.code) !== 200 || !isPlainObject(stRes.data)) {
+            return { status: "error", msg: "OPPO 扫码状态查询失败：" + oppoExtractErr(stRes, "未知错误") };
+        }
+        const st = String(stRes.data.qrCodeStatus || "");
+        if (st === "INITIAL") return { status: "pending" };
+        if (st === "SCANNED") return { status: "scanned" };
+        if (st === "EXPIRED" || st === "INVALID" || st === "CANCELED_LOGIN" || st === "CANCELED_AUTHORIZE") {
+            delete gs.pendingQr.oppo;
+            saveState(state);
+            return { status: "expired", msg: st.indexOf("CANCELED") === 0 ? "已取消扫码登录" : "二维码已过期，请重新生成" };
+        }
+        if (st !== "CONFIRMED") return { status: "pending", code: st };
+
+        const oc = CHANNEL_COMMON.oppo;
+        const sdkHeaders = {
+            "X-Biz-AppId": oc.appId,
+            "X-App-HostPackage": oc.pkgHost,
+            "X-Biz-Package": oc.pkgHost,
+            "X-Biz-Version": "2.1.27_efe796d_250819_outgoing_dom",
+            "X-Sdk-Type": "open",
+            "X-Sdk-Version": "2.2.2",
+            "X-Protocol-Version": "3.0",
+            "X-App": JSON.stringify({
+                appPackage: oc.pkgHost,
+                hostPackage: oc.pkgHost,
+                appVersion: oc.appVersion,
+                ucPackage: oc.pkgAccountSdk,
+                fromHT: "true",
+            }),
+        };
+
+        let checkRes = await oppoIdentityV1Post(p, "/identity/v1/authn/check", {
+            accountId: p.qid,
+            sceneId: OPPO_ID_V1.sceneWeb,
+            fromRegisterPage: false,
+            deviceToken: "{}",
+        }, { "X-Validation-Method": "scan" });
+        if (!checkRes || Number(checkRes.code) !== 200 || !checkRes.data || !checkRes.data.processToken) {
+            const retryRes = await oppoIdentityV1Post(p, "/identity/v1/authn/check", {
+                accountId: p.qid,
+                sceneId: OPPO_ID_V1.sceneAndroidSdk,
+                fromRegisterPage: false,
+                deviceToken: "{}",
+            }, Object.assign({ "X-Validation-Method": "scan" }, sdkHeaders));
+            if (retryRes && Number(retryRes.code) === 200 && retryRes.data && retryRes.data.processToken) {
+                checkRes = retryRes;
+            } else {
+                delete gs.pendingQr.oppo;
+                saveState(state);
+                return { status: "error", msg: "OPPO 扫码校验失败 [check]: " + oppoExtractErr(checkRes, "无 processToken") };
+            }
+        }
+        const processToken = String(checkRes.data.processToken);
+
+        const valRes = await oppoIdentityV1Post(p, "/identity/v1/authn/validate", {
+            validateParam: {},
+            processToken,
+        }, { "X-Validation-Method": "scan" });
+        if (!valRes || Number(valRes.code) !== 200 || !valRes.data || !valRes.data.ticket) {
+            delete gs.pendingQr.oppo;
+            saveState(state);
+            return { status: "error", msg: "OPPO 扫码确认失败 [validate]: " + oppoExtractErr(valRes, "无 ticket") };
+        }
+        const ticket = String(valRes.data.ticket);
+
+        const loginRes = await oppoIdentityV1Post(p, "/identity/v1/authn/login", {
+            packages: [oc.pkgHost],
+            processToken,
+            ticket,
+        }, sdkHeaders);
+        if (!loginRes || Number(loginRes.code) !== 200 || !isPlainObject(loginRes.data)) {
+            delete gs.pendingQr.oppo;
+            saveState(state);
+            return { status: "error", msg: "OPPO 扫码换票失败 [login]: " + oppoExtractErr(loginRes, "无数据") };
+        }
+        const lr = loginRes.data;
+        if (!isPlainObject(lr.accountToken) || !lr.accountToken.idToken || !lr.ssoid) {
+            delete gs.pendingQr.oppo;
+            saveState(state);
+            return { status: "error", msg: "OPPO 扫码返回字段异常: keys=" + Object.keys(lr).join(",") };
+        }
+        const done = await completeOppoWebLogin(state, gid, lr);
+        delete gs.pendingQr.oppo;
+        saveState(state);
+        return { status: "ok", nick: done.nick };
     }
 
     async function prepareOppoSession(state, gameId) {
@@ -5878,7 +3856,7 @@ function buildVivoQrLoginHtml(gameId) {
             ok: true,
             kind: "img",
             qrImg: "data:image/png;base64," + qrB64,
-            tip: "请使用另一台设备的微信扫码确认（应用宝微信渠道）",
+            tip: "请使用另一台设备的微信扫码登录",
         };
     }
 
@@ -5959,7 +3937,7 @@ function buildVivoQrLoginHtml(gameId) {
         return { status: "ok", nick };
     }
 
-    async function prepareMyAppSession(state, gameId) {
+    async function prepareMyAppSession(state, gameId, forceRefresh) {
         const gid = resolveGameId(gameId);
         const cfg = getChannelCfg(gid, "myapp");
         const gs = getGameState(state, gid);
@@ -5969,7 +3947,7 @@ function buildVivoQrLoginHtml(gameId) {
         const now = Math.floor(Date.now() / 1000);
         let diag = "cached";
 
-        let valid = cred.issuedAt + cred.atkExpire > now + 120;
+        let valid = !forceRefresh && (cred.issuedAt + cred.atkExpire > now + 120);
         if (!valid && cred.rtk) {
             try {
                 const resp = await fetchDirect(
@@ -5992,6 +3970,19 @@ function buildVivoQrLoginHtml(gameId) {
                     saveState(state);
                     diag = "rt_ok";
                 }
+            } catch (_) {}
+        }
+        if (forceRefresh && diag === "cached" && !cred.rtk && cred.atk && cred.openid) {
+            try {
+                const resp = await fetchDirect(
+                    "https://api.weixin.qq.com/sns/auth?" + encodeForm({
+                        access_token: cred.atk,
+                        openid: cred.openid,
+                    }),
+                    "GET", {}
+                );
+                const d = JSON.parse(resp.body || "{}");
+                if (Number(d.errcode) === 0) diag = "wx_auth_ok";
             } catch (_) {}
         }
 
@@ -6148,7 +4139,7 @@ function buildVivoQrLoginHtml(gameId) {
     }
 
     async function resolveQqOAuthFromRedirect(sigUrl, initCookies, cfg, pending) {
-        const ua = getQqAuthUa(loadState());
+        const ua = getQqAuthUa(typeof state !== "undefined" ? state : null);
         let jar = Object.assign({}, initCookies || {});
         let curUrl = String(sigUrl || "").trim();
         let prevUrl = String((pending && pending.xloginUrl) || "https://xui.ptlogin2.qq.com/");
@@ -6327,7 +4318,7 @@ function buildVivoQrLoginHtml(gameId) {
         const cfg = getChannelCfg(gid, "myapp_qq");
         if (!cfg) return { ok: false, error: "当前游戏未配置应用宝 QQ 渠道" };
         const gs = getGameState(state, gid);
-        const ua = getQqAuthUa(loadState());
+        const ua = getQqAuthUa(typeof state !== "undefined" ? state : null);
         const mAuthUrl =
             "https://openmobile.qq.com/oauth2.0/m_authorize?client_id=" + quoteStrict(cfg.offer_id) +
             "&scope=all&redirect_uri=auth://tauth.qq.com/&style=qr&response_type=code";
@@ -6389,8 +4380,8 @@ function buildVivoQrLoginHtml(gameId) {
             kind: "text",
             qrText: qrUrl,
             webUrl: "wtloginmqq3://ptlogin/qlogin?qrcode=" + quoteStrict(qrUrl),
-            webLabel: "本机 QQ 一键授权",
-            tip: "用另一台设备的 QQ 扫码，或点击下方「本机 QQ 一键授权」；在 QQ 内确认后若提示二维码过期属正常现象，直接切回本页即可",
+            webLabel: "QQ 一键授权",
+            tip: "请使用 QQ 扫码或点下方「QQ 一键授权」，确认后切回本页即可",
         };
     }
 
@@ -6405,7 +4396,7 @@ function buildVivoQrLoginHtml(gameId) {
         }
         if (!cfg || !p || !p.qrsig || !p.xloginQs) return { status: "expired", msg: "请先生成二维码" };
 
-        const ua = getQqAuthUa(loadState());
+        const ua = getQqAuthUa(typeof state !== "undefined" ? state : null);
         const openLoginData = p.xloginQs + "&pt_flex=1";
         const pollUrl =
             "https://ssl.ptlogin2.qq.com/ptqrlogin?u1=http%3A%2F%2Fconnect.qq.com" +
@@ -6767,6 +4758,136 @@ function buildVivoQrLoginHtml(gameId) {
         return bigIntToBytes(c, pub.kLen);
     }
 
+
+    function sha1Bytes(messageBytes) {
+        const bytes = messageBytes instanceof Uint8Array ? messageBytes : new Uint8Array(messageBytes);
+        const bitLen = bytes.length * 8;
+        const padLen = ((56 - ((bytes.length + 1) % 64)) + 64) % 64;
+        const total = bytes.length + 1 + padLen + 8;
+        const buf = new Uint8Array(total);
+        buf.set(bytes, 0);
+        buf[bytes.length] = 0x80;
+        const hi = Math.floor(bitLen / 0x100000000);
+        const lo = bitLen >>> 0;
+        buf[total - 8] = (hi >>> 24) & 0xff; buf[total - 7] = (hi >>> 16) & 0xff;
+        buf[total - 6] = (hi >>> 8) & 0xff;  buf[total - 5] = hi & 0xff;
+        buf[total - 4] = (lo >>> 24) & 0xff; buf[total - 3] = (lo >>> 16) & 0xff;
+        buf[total - 2] = (lo >>> 8) & 0xff;  buf[total - 1] = lo & 0xff;
+        let h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
+        const w = new Int32Array(80);
+        const rol = (v, n) => (v << n) | (v >>> (32 - n));
+        for (let off = 0; off < total; off += 64) {
+            for (let i = 0; i < 16; i++) {
+                const p = off + i * 4;
+                w[i] = (buf[p] << 24) | (buf[p + 1] << 16) | (buf[p + 2] << 8) | buf[p + 3];
+            }
+            for (let i = 16; i < 80; i++) w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+            let a = h0, b = h1, c = h2, d = h3, e = h4;
+            for (let i = 0; i < 80; i++) {
+                let f, k;
+                if (i < 20) { f = (b & c) | ((~b) & d); k = 0x5a827999; }
+                else if (i < 40) { f = b ^ c ^ d; k = 0x6ed9eba1; }
+                else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8f1bbcdc; }
+                else { f = b ^ c ^ d; k = 0xca62c1d6; }
+                const t = (rol(a, 5) + f + e + k + w[i]) | 0;
+                e = d; d = c; c = rol(b, 30); b = a; a = t;
+            }
+            h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;
+        }
+        const out = new Uint8Array(20);
+        const hs = [h0, h1, h2, h3, h4];
+        for (let i = 0; i < 5; i++) {
+            out[i * 4] = (hs[i] >>> 24) & 0xff; out[i * 4 + 1] = (hs[i] >>> 16) & 0xff;
+            out[i * 4 + 2] = (hs[i] >>> 8) & 0xff; out[i * 4 + 3] = hs[i] & 0xff;
+        }
+        return out;
+    }
+
+    function hmacSha1Base64(keyStr, msgStr) {
+        let k = new Uint8Array(utf8ToBytes(keyStr));
+        const m = new Uint8Array(utf8ToBytes(msgStr));
+        if (k.length > 64) k = sha1Bytes(k);
+        const kp = new Uint8Array(64);
+        kp.set(k, 0);
+        const ipad = new Uint8Array(64 + m.length);
+        const opad = new Uint8Array(64 + 20);
+        for (let i = 0; i < 64; i++) { ipad[i] = kp[i] ^ 0x36; opad[i] = kp[i] ^ 0x5c; }
+        ipad.set(m, 64);
+        opad.set(sha1Bytes(ipad), 64);
+        return base64EncodeBytes(sha1Bytes(opad));
+    }
+
+    function aes128CtrCrypt(inputBytes, keyBytes, ivBytes) {
+        const rk = aes128ExpandKey(keyBytes);
+        const ctr = new Uint8Array(16);
+        ctr.set(ivBytes.subarray(0, 16), 0);
+        const out = new Uint8Array(inputBytes.length);
+        for (let off = 0; off < inputBytes.length; off += 16) {
+            const ks = aes128EncryptBlock(ctr, rk);
+            const end = Math.min(16, inputBytes.length - off);
+            for (let i = 0; i < end; i++) out[off + i] = inputBytes[off + i] ^ ks[i];
+            for (let i = 15; i >= 0; i--) {
+                ctr[i] = (ctr[i] + 1) & 0xff;
+                if (ctr[i] !== 0) break;
+            }
+        }
+        return out;
+    }
+
+    function mgf1Sha1(seed, len) {
+        const out = new Uint8Array(len);
+        let off = 0, ctr = 0;
+        while (off < len) {
+            const inp = new Uint8Array(seed.length + 4);
+            inp.set(seed, 0);
+            inp[seed.length] = (ctr >>> 24) & 0xff;
+            inp[seed.length + 1] = (ctr >>> 16) & 0xff;
+            inp[seed.length + 2] = (ctr >>> 8) & 0xff;
+            inp[seed.length + 3] = ctr & 0xff;
+            const h = sha1Bytes(inp);
+            const take = Math.min(20, len - off);
+            out.set(h.subarray(0, take), off);
+            off += take;
+            ctr++;
+        }
+        return out;
+    }
+
+    function rsaOaepSha1Encrypt(plainBytes, pub) {
+        const hLen = 20;
+        const k = pub.kLen;
+        const dbLen = k - hLen - 1;
+        if (plainBytes.length > dbLen - hLen - 1) throw new Error("rsa_oaep_msg_too_long");
+        const db = new Uint8Array(dbLen);
+        db.set(sha1Bytes(new Uint8Array(0)), 0);
+        db[dbLen - plainBytes.length - 1] = 0x01;
+        db.set(plainBytes, dbLen - plainBytes.length);
+        const seed = randomBytes(hLen);
+        const dbMask = mgf1Sha1(seed, dbLen);
+        for (let i = 0; i < dbLen; i++) db[i] ^= dbMask[i];
+        const seedMask = mgf1Sha1(db, hLen);
+        for (let i = 0; i < hLen; i++) seed[i] ^= seedMask[i];
+        const em = new Uint8Array(k);
+        em[0] = 0x00;
+        em.set(seed, 1);
+        em.set(db, 1 + hLen);
+        const c = bigModPow(bytesToBigInt(em), pub.e, pub.n);
+        return bigIntToBytes(c, k);
+    }
+
+    function bytesToHexLower(bytes) {
+        let s = "";
+        for (let i = 0; i < bytes.length; i++) s += hex2(bytes[i]);
+        return s;
+    }
+
+    function hexToBytes(hexStr) {
+        const s = String(hexStr || "").trim();
+        const out = new Uint8Array(Math.floor(s.length / 2));
+        for (let i = 0; i < out.length; i++) out[i] = parseInt(s.slice(i * 2, i * 2 + 2), 16);
+        return out;
+    }
+
     function randomBytes(n) {
         const out = new Uint8Array(n);
         for (let i = 0; i < n; i++) out[i] = Math.floor(Math.random() * 256);
@@ -6789,6 +4910,15 @@ function buildVivoQrLoginHtml(gameId) {
             };
             gs.devices.uc = d;
             saveState(state);
+        }
+        const ucSpoof = getDeviceSpoofProfile(state);
+        if (ucSpoof) {
+            d._spoof = {
+                model: ucSpoof.model, brand: ucSpoof.brand, androidVersion: ucSpoof.androidVersion,
+                sdkInt: ucSpoof.sdkInt, width: ucSpoof.width, height: ucSpoof.height,
+            };
+        } else if (d._spoof) {
+            delete d._spoof;
         }
         return d;
     }
@@ -6880,7 +5010,7 @@ function buildVivoQrLoginHtml(gameId) {
             d: base64EncodeBytes(aes128CbcEncrypt(plainBytes, aesKey, aesIv)),
             v: Number(dev.rsaVer) || ucCommon.initRsaVer,
         };
-        const host = ucCommon.hostMap[service] || ucCommon.defaultHost;
+        const host = ucCommon.hostMap[service] || (String(service || "").indexOf("unifiedAccount.") === 0 ? "sdk-account.9game.cn" : ucCommon.defaultHost);
         // UC SDK API MUST use HTTP (HTTPS resets connection)
         const url = "http://" + host + "/ng/client/" + service + "?ver=0&df=adat&os=android";
         const resp = await fetchDirect(url, "POST", {
@@ -6956,7 +5086,140 @@ function buildVivoQrLoginHtml(gameId) {
         return { ok: false, error: String(st.msg || ("发送失败 code=" + st.code)) };
     }
 
-    async function ucLoginBySms(state, gameId, mobile, smsCode, countryCode, serviceTicket, accountId) {
+
+    function ucFormatAidLabel(a, idx) {
+        if (!isPlainObject(a)) return "小号 " + ((idx || 0) + 1);
+        const rem = String(a.accountRemark || "").trim();
+        const desc = String(a.description || "").trim();
+        const sub = String(a.subDescription || "").trim();
+        const alias = String(a.accountAlias || "").trim();
+        let rolePart = "";
+        if (typeof a.accountRoleInfo === "string" && a.accountRoleInfo.trim().charAt(0) === "{") {
+            try {
+                const ri = JSON.parse(a.accountRoleInfo);
+                const rParts = [ri.zoneName, ri.roleName, ri.roleLevel ? ("Lv." + ri.roleLevel) : ""].filter(Boolean);
+                if (rParts.length) rolePart = rParts.join(" ");
+            } catch (_) {}
+        }
+        const parts = [];
+        for (const p of [rem, desc, sub, rolePart, alias]) {
+            if (p && parts.indexOf(p) === -1) parts.push(p);
+        }
+        if (parts.length === 0) return String(a.accountId || ("小号 " + ((idx || 0) + 1)));
+        return parts.slice(0, 2).join(" · ");
+    }
+
+    function ucNormalizeAidList(rawList) {
+        const out = [];
+        const seen = {};
+        const list = Array.isArray(rawList) ? rawList : [];
+        for (let i = 0; i < list.length; i++) {
+            const a = list[i];
+            const id = String((a && a.accountId) || "").trim();
+            if (!id || seen[id]) continue;
+            seen[id] = 1;
+            out.push({
+                subOpenId: id,
+                nickName: ucFormatAidLabel(a, out.length),
+            });
+        }
+        return out;
+    }
+
+    async function ucFetchAllSubAccounts(cfg, dev, serviceTicket, initialList, initialTotal) {
+        const st = String(serviceTicket || "").trim();
+        let allRaw = Array.isArray(initialList) ? initialList.slice() : [];
+        let total = Number(initialTotal || 0);
+        if (!st) return ucNormalizeAidList(allRaw);
+
+        if (allRaw.length === 0) {
+            try {
+                const r1 = await ucCallApi(cfg, dev, "unifiedAccount.loginAccountSwitch", { serviceTicket: st });
+                if (r1 && Number((r1.state || {}).code) === 1 && isPlainObject(r1.data)) {
+                    if (Array.isArray(r1.data.accountList)) allRaw = r1.data.accountList.slice();
+                    total = Number(r1.data.totalCount || allRaw.length);
+                }
+            } catch (_) {}
+        }
+        if (allRaw.length === 0) {
+            try {
+                const rp1 = await ucCallApi(cfg, dev, "unifiedAccount.pageQueryGameAccount", {
+                    serviceTicket: st,
+                    page: 1,
+                    size: 10,
+                });
+                if (rp1 && Number((rp1.state || {}).code) === 1 && isPlainObject(rp1.data)) {
+                    if (Array.isArray(rp1.data.accountList)) allRaw = rp1.data.accountList.slice();
+                    total = Number(rp1.data.totalCount || allRaw.length);
+                }
+            } catch (_) {}
+        }
+        for (let page = 2; page <= 5 && ((total > allRaw.length) || (total === 0 && allRaw.length >= (page - 1) * 10)); page++) {
+            try {
+                const rp = await ucCallApi(cfg, dev, "unifiedAccount.pageQueryGameAccount", {
+                    serviceTicket: st,
+                    page,
+                    size: 10,
+                });
+                if (!rp || Number((rp.state || {}).code) !== 1 || !isPlainObject(rp.data)) break;
+                const more = Array.isArray(rp.data.accountList) ? rp.data.accountList : [];
+                if (rp.data.totalCount) total = Number(rp.data.totalCount);
+                if (more.length === 0) break;
+                allRaw = allRaw.concat(more);
+                if (more.length < 10) break;
+            } catch (_) {
+                break;
+            }
+        }
+        return ucNormalizeAidList(allRaw);
+    }
+
+    async function ucLoginByServiceTicket(cfg, dev, serviceTicket, accountId, refreshToken) {
+        const req = {
+            clusterCode: "",
+            serviceTicket: String(serviceTicket || ""),
+            accountId: String(accountId || ""),
+            silent: false,
+        };
+        if (refreshToken) req.refreshToken = String(refreshToken);
+        return ucCallApi(cfg, dev, "unifiedAccount.loginByServiceTicket", req);
+    }
+
+    async function ucSwitchSubAccount(state, gameId, targetAid) {
+        const gid = resolveGameId(gameId);
+        const cfg = getChannelCfg(gid, "uc_platform");
+        const gs = getGameState(state, gid);
+        const c = getChannelCred(gs, "uc_platform");
+        const sub = String(targetAid || "").trim();
+        if (!cfg || !c || !sub) return { ok: false, error: "参数无效" };
+        if (!c.serviceTicket) return { ok: false, error: "当前账号缺少 serviceTicket，请重新短信登录一次以启用切小号" };
+        const dev = await ucInitConfig(state, gid, false);
+        const res = await ucLoginByServiceTicket(cfg, dev, c.serviceTicket, sub, c.refreshToken || "");
+        const st = (res && res.state) || {};
+        const d = isPlainObject(res && res.data) ? res.data : {};
+        if (Number(st.code) !== 1 || !d.sid) {
+            return { ok: false, error: String(st.msg || ("切小号失败 code=" + st.code)) };
+        }
+        const now = Math.floor(Date.now() / 1000);
+        const aid = String(d.accountId || d.ucid || sub).trim();
+        const found = (c.subAccounts || []).find((s) => s.subOpenId === aid || s.subOpenId === sub);
+        const baseNick = String(c.mobile || d.mobile || c.passportKey || "").trim();
+        const subLabel = found ? found.nickName : (isPlainObject(d.accountInfo) ? ucFormatAidLabel(d.accountInfo, 0) : aid);
+        const cred = Object.assign({}, c, {
+            sid: String(d.sid),
+            accountId: aid,
+            refreshToken: String(d.refreshToken || c.refreshToken || ""),
+            serviceTicket: String(d.serviceTicket || c.serviceTicket || ""),
+            sidExpireTime: now + Number(d.timeout || 86400),
+            nick: baseNick && baseNick !== subLabel ? (baseNick + "-" + subLabel) : subLabel,
+            updatedAt: Date.now(),
+        });
+        saveChannelCred(gs, "uc_platform", cred);
+        saveState(state);
+        return { ok: true, nick: cred.nick };
+    }
+
+    async function ucLoginBySms(state, gameId, mobile, smsCode, countryCode) {
         const gid = resolveGameId(gameId);
         const game = getGame(gid);
         const cfg = getChannelCfg(gid, "uc_platform");
@@ -6966,54 +5229,85 @@ function buildVivoQrLoginHtml(gameId) {
         const cc = String(countryCode || "86").trim() || "86";
         if (!m || !code) return { ok: false, error: "请输入手机号和验证码" };
         const dev = await ucInitConfig(state, gid, false);
-        const reqData = { mobile: m, countryCode: cc, smsCode: code, loginType: 1 };
-        if (serviceTicket) reqData.serviceTicket = String(serviceTicket);
-        if (accountId) reqData.accountId = String(accountId);
-        const res = await ucCallApi(cfg, dev, "unifiedAccount.loginBySmsCode", reqData);
-        const st = (res && res.state) || {};
-        const sc = Number(st.code);
+        const gs = getGameState(state, gid);
+        let res = await ucCallApi(cfg, dev, "unifiedAccount.loginBySmsCode", {
+            mobile: m,
+            countryCode: cc,
+            smsCode: code,
+            loginType: 1,
+        });
+        let st = (res && res.state) || {};
+        let sc = Number(st.code);
+        let preSubs = [];
+        let st214 = "";
+        let mob214 = m;
+
         if (sc === 214) {
-            const d = isPlainObject(res.data) ? res.data : {};
-            const rawList = Array.isArray(d.accountList) ? d.accountList : [];
-            const accounts = rawList.map((a, i) => {
-                const desc = String(a.description || "").trim();
-                const rem = String(a.accountRemark || "").trim();
-                const label = desc && rem ? (desc + " (" + rem + ")") : (desc || rem || ("账号 " + (i + 1)));
-                return { accountId: String(a.accountId || ""), label };
-            }).filter((a) => a.accountId);
-            return {
-                ok: true,
-                needSelect: true,
-                accounts,
-                serviceTicket: String(d.serviceTicket || ""),
-                mobile: String(d.mobile || m),
-            };
+            const d214 = isPlainObject(res.data) ? res.data : {};
+            st214 = String(d214.serviceTicket || "");
+            mob214 = String(d214.mobile || m);
+            const rawList = Array.isArray(d214.accountList) ? d214.accountList : [];
+            preSubs = await ucFetchAllSubAccounts(cfg, dev, st214, rawList, d214.totalCount);
+            if (preSubs.length === 0) {
+                return { ok: false, error: "未获取到可用的九游小号列表" };
+            }
+            const prevCred = findChannelCredById(gs, "uc_platform", mob214) || findChannelCredById(gs, "uc_platform", m) || {};
+            const target = (prevCred.accountId && preSubs.find((s) => s.subOpenId === String(prevCred.accountId))) || preSubs[0];
+            res = await ucCallApi(cfg, dev, "unifiedAccount.loginBySmsCode", {
+                mobile: m,
+                countryCode: cc,
+                smsCode: code,
+                loginType: 1,
+                serviceTicket: st214,
+                accountId: target.subOpenId,
+            });
+            st = (res && res.state) || {};
+            sc = Number(st.code);
         }
+
         if (sc === 1) {
             const d = isPlainObject(res.data) ? res.data : {};
             const sid = String(d.sid || "").trim();
             const aid = String(d.accountId || d.ucid || "").trim();
             if (!sid || !aid) return { ok: false, error: "九游未返回 sid 或 accountId" };
             const timeout = Number(d.timeout || 86400);
-            const nick = String(d.mobile || d.nickName || d.userName || aid);
-            const gs = getGameState(state, gid);
+            const savedSt = String(d.serviceTicket || st214 || "").trim();
+            const mob = String(d.mobile || mob214 || m || "").trim();
+            const passportKey = mob || String(d.localId || "") || aid;
+            let subAccounts = [];
+            if (savedSt) {
+                subAccounts = await ucFetchAllSubAccounts(cfg, dev, savedSt, null, 0);
+            }
+            if (preSubs.length > subAccounts.length) subAccounts = preSubs;
+            if (subAccounts.length === 0 && isPlainObject(d.accountInfo) && d.accountInfo.accountId) {
+                subAccounts = ucNormalizeAidList([d.accountInfo]);
+            }
+            const curSub = subAccounts.find((s) => s.subOpenId === aid);
+            const subLabel = curSub ? curSub.nickName : (isPlainObject(d.accountInfo) ? ucFormatAidLabel(d.accountInfo, 0) : "");
+            const baseNick = mob || String(d.nickName || d.userName || aid);
+            const nick = subLabel && subLabel !== baseNick ? (baseNick + "-" + subLabel) : baseNick;
             saveChannelCred(gs, "uc_platform", {
                 sid,
                 accountId: aid,
+                passportKey,
+                mobile: mob,
                 refreshToken: String(d.refreshToken || ""),
+                serviceTicket: savedSt,
+                subAccounts,
                 sidExpireTime: Math.floor(Date.now() / 1000) + timeout,
                 nick,
                 updatedAt: Date.now(),
             });
             gs.activeMode = "uc_platform";
             saveState(state);
-            notify((game ? game.name : gid) + " 九游 登录成功", nick, "已切换当前模式为九游");
+            const tip = subAccounts.length > 1 ? ("共 " + subAccounts.length + " 个小号，可在面板切换") : "已切换当前模式为九游";
+            notify((game ? game.name : gid) + " 九游 登录成功", nick, tip);
             return { ok: true, nick };
         }
         return { ok: false, error: String(st.msg || ("登录失败 code=" + st.code)) };
     }
 
-    async function prepareUcSession(state, gameId) {
+    async function prepareUcSession(state, gameId, forceRefresh) {
         const gid = resolveGameId(gameId);
         const cfg = getChannelCfg(gid, "uc_platform");
         const gs = getGameState(state, gid);
@@ -7023,27 +5317,60 @@ function buildVivoQrLoginHtml(gameId) {
         const now = Math.floor(Date.now() / 1000);
         let diag = "cached";
 
-        const needRefresh = !cred.sid || !cred.accountId || (cred.sidExpireTime > 0 && now >= cred.sidExpireTime - 300);
-        if (needRefresh && cred.refreshToken && cred.sid) {
-            try {
-                const dev = await ucInitConfig(state, gid, false);
-                const res = await ucCallApi(cfg, dev, "ucid.user.refreshLogin", {
-                    sid: cred.sid,
-                    refreshToken: cred.refreshToken,
-                });
-                const st = (res && res.state) || {};
-                const d = isPlainObject(res && res.data) ? res.data : {};
-                if (Number(st.code) === 1 && d.sid) {
-                    cred.sid = String(d.sid);
-                    if (d.accountId || d.ucid) cred.accountId = String(d.accountId || d.ucid);
-                    if (d.refreshToken) cred.refreshToken = String(d.refreshToken);
-                    cred.sidExpireTime = now + Number(d.timeout || 86400);
-                    cred.updatedAt = Date.now();
-                    saveChannelCred(gs, "uc_platform", cred);
-                    saveState(state);
-                    diag = "rt_ok";
-                }
-            } catch (_) {}
+        const needRefresh = Boolean(forceRefresh) || !cred.sid || !cred.accountId || (cred.sidExpireTime > 0 && now >= cred.sidExpireTime - 300);
+        if (needRefresh) {
+            let refreshed = false;
+            let dev = null;
+            if (cred.refreshToken && cred.sid) {
+                try {
+                    dev = await ucInitConfig(state, gid, false);
+                    const res = await ucCallApi(cfg, dev, "ucid.user.refreshLogin", {
+                        sid: cred.sid,
+                        refreshToken: cred.refreshToken,
+                    });
+                    const st = (res && res.state) || {};
+                    const d = isPlainObject(res && res.data) ? res.data : {};
+                    if (Number(st.code) === 1 && d.sid) {
+                        cred.sid = String(d.sid);
+                        if (d.accountId || d.ucid) cred.accountId = String(d.accountId || d.ucid);
+                        if (d.refreshToken) cred.refreshToken = String(d.refreshToken);
+                        if (d.serviceTicket) cred.serviceTicket = String(d.serviceTicket);
+                        cred.sidExpireTime = now + Number(d.timeout || 86400);
+                        cred.updatedAt = Date.now();
+                        refreshed = true;
+                        diag = "rt_ok";
+                    }
+                } catch (_) {}
+            }
+            if (!refreshed && cred.serviceTicket && cred.accountId) {
+                try {
+                    if (!dev) dev = await ucInitConfig(state, gid, false);
+                    const res = await ucLoginByServiceTicket(cfg, dev, cred.serviceTicket, cred.accountId, cred.refreshToken || "");
+                    const st = (res && res.state) || {};
+                    const d = isPlainObject(res && res.data) ? res.data : {};
+                    if (Number(st.code) === 1 && d.sid) {
+                        cred.sid = String(d.sid);
+                        if (d.accountId || d.ucid) cred.accountId = String(d.accountId || d.ucid);
+                        if (d.refreshToken) cred.refreshToken = String(d.refreshToken);
+                        if (d.serviceTicket) cred.serviceTicket = String(d.serviceTicket);
+                        cred.sidExpireTime = now + Number(d.timeout || 86400);
+                        cred.updatedAt = Date.now();
+                        refreshed = true;
+                        diag = "st_ok";
+                    }
+                } catch (_) {}
+            }
+            if (refreshed && forceRefresh && cred.serviceTicket) {
+                try {
+                    if (!dev) dev = await ucInitConfig(state, gid, false);
+                    const subs = await ucFetchAllSubAccounts(cfg, dev, cred.serviceTicket, null, 0);
+                    if (subs.length > 0) cred.subAccounts = subs;
+                } catch (_) {}
+            }
+            if (refreshed) {
+                saveChannelCred(gs, "uc_platform", cred);
+                saveState(state);
+            }
         }
 
         if (!cred.sid || !cred.accountId) return null;
@@ -7303,7 +5630,7 @@ function buildVivoQrLoginHtml(gameId) {
         }
     }
 
-    async function prepareKuaishouSession(state, gameId) {
+    async function prepareKuaishouSession(state, gameId, forceRefresh) {
         const gid = resolveGameId(gameId);
         const cfg = getChannelCfg(gid, "kuaishou_new");
         const gs = getGameState(state, gid);
@@ -7347,6 +5674,21 @@ function buildVivoQrLoginHtml(gameId) {
                 saveChannelCred(gs, "kuaishou_new", cred);
                 saveState(state);
                 diag = "kuaishou_refreshed";
+            } catch (_) {}
+        } else if (forceRefresh) {
+            try {
+                const ui = await kuaishouQueryUserInfo(cfg, dev, ksGameId, gameToken);
+                if (ui) {
+                    if (ui.nick) { nick = ui.nick; cred.nick = nick; }
+                    realnameType = kuaishouRealnameType(ui.certificated, ui.adult);
+                    cred.certificated = Boolean(ui.certificated);
+                    cred.adult = Boolean(ui.adult);
+                    cred.realnameType = realnameType;
+                    cred.updatedAt = Date.now();
+                    saveChannelCred(gs, "kuaishou_new", cred);
+                    saveState(state);
+                    diag = "kuaishou_info_ok";
+                }
             } catch (_) {}
         }
 
@@ -7405,7 +5747,10 @@ function buildVivoQrLoginHtml(gameId) {
     function ensureM233Device(state, gameId) {
         const gs = getGameState(state, gameId);
         const prev = isPlainObject(gs.devices.m233) ? gs.devices.m233 : null;
-        if (prev && prev.udid && prev.imei && String(prev.onlyId || "").length >= 16) return prev;
+        if (prev && prev.udid && prev.imei && String(prev.onlyId || "").length >= 16) {
+            const sp0 = getDeviceSpoofProfile(state);
+            return sp0 ? Object.assign({}, prev, { model: sp0.model, brand: sp0.brand.toLowerCase() }) : prev;
+        }
         const dev = {
             udid: randomUuid(),
             imei: "86" + randomDigits(13),
@@ -7415,7 +5760,8 @@ function buildVivoQrLoginHtml(gameId) {
         };
         gs.devices.m233 = dev;
         saveState(state);
-        return dev;
+        const m233Spoof = getDeviceSpoofProfile(state);
+        return m233Spoof ? Object.assign({}, dev, { model: m233Spoof.model, brand: m233Spoof.brand.toLowerCase() }) : dev;
     }
 
     function m233EncryptKey(onlyId) {
@@ -7498,67 +5844,274 @@ function buildVivoQrLoginHtml(gameId) {
         return m233ParseAccount(data, "");
     }
 
-    async function m233RefreshAccount(cfg, dev, uuid, combineToken) {
-        const data = await m233CombinePost(cfg, dev, CHANNEL_COMMON.m233.pathAccountCheck, {}, {
-            uuid,
-            Authorization: combineToken,
-        });
-        return m233ParseAccount(data, combineToken);
+    async function m233RefreshAccount(cfg, dev, uuid, combineToken, sessionId) {
+        if (combineToken) {
+            try {
+                const data = await m233CombinePost(cfg, dev, CHANNEL_COMMON.m233.pathAccountCheck, {}, {
+                    uuid,
+                    Authorization: combineToken,
+                });
+                return m233ParseAccount(data, combineToken);
+            } catch (err) {
+                if (!sessionId) throw err;
+            }
+        }
+        if (sessionId) {
+            const data = await m233CombinePost(cfg, dev, CHANNEL_COMMON.m233.pathAccountCheck, {}, {
+                uuid,
+                sessionId,
+            });
+            return m233ParseAccount(data, combineToken);
+        }
+        throw new Error("233 乐园缺少续期凭据");
     }
 
-    function m233BuildLoginUrl(cfg, gameId) {
-        const cbUrl = PANEL_BASE + "/m233/callback/" + encodeURIComponent(gameId);
-        return (
-            CHANNEL_COMMON.m233.authPageUrl +
-            "?appKey=" + encodeURIComponent(String(cfg.app_key || "").trim()) +
-            "&packageName=" + encodeURIComponent(String(cfg.package_name || "").trim()) +
-            "&biz=game" +
-            "&redirectUrl=" + encodeURIComponent(encodeURIComponent(cbUrl)) +
-            "&orientation=vertical"
-        );
+    async function m233AppRequest(dev, path, bodyObj, opts) {
+        const mc = CHANNEL_COMMON.m233;
+        const onlyId = String((dev && dev.onlyId) || "");
+        if (!onlyId) throw new Error("233 乐园设备标识缺失");
+        const encrypted = Boolean(opts && opts.encrypted);
+        const headers = Object.assign({
+            uuid: "",
+            onlyId,
+            appVersionCode: mc.appVersionCode,
+            channelId: "official",
+            apkChannelId: "official",
+            iosAndroid: "a",
+            selfPackageName: "com.meta.box",
+            supportAbi: "2",
+            appAbi: "2",
+            deviceBrand: String((dev && dev.brand) || "huawei"),
+            deviceModel: String((dev && dev.model) || "ALN-AL00"),
+            systemVersion: "13",
+            systemVersionCode: "33",
+            "Content-Type": encrypted ? "text/plain" : "application/json; charset=UTF-8",
+            Accept: "application/json",
+        }, (opts && opts.headers) || {});
+        if (encrypted) headers["Ed-Version"] = mc.edVersion;
+
+        const bodyText = JSON.stringify(bodyObj || {});
+        const reqBody = encrypted
+            ? base64EncodeBytes(aes128EcbEncrypt(new Uint8Array(utf8ToBytes(bodyText)), m233EncryptKey(onlyId)))
+            : bodyText;
+        const resp = await fetchDirect(mc.appApiBaseUrl + path, "POST", headers, reqBody);
+        const rawText = String(resp.body || "").trim();
+        if (!rawText) throw new Error("233 乐园主服务返回空响应 (HTTP " + resp.statusCode + ")");
+
+        const ct = getHeader(resp.headers, "Content-Type").toLowerCase();
+        const edVer = getHeader(resp.headers, "Ed-Version").trim().toUpperCase();
+        let jsonText = rawText;
+        if (edVer === mc.edVersion || ct.indexOf("text/plain") === 0 || !rawText.startsWith("{")) {
+            try {
+                jsonText = bytesToUtf8(aes128EcbDecrypt(base64DecodeBytes(rawText), m233DecryptKey(onlyId)));
+            } catch (_) {
+                jsonText = rawText;
+            }
+        }
+        let root = null;
+        try { root = JSON.parse(jsonText); } catch (_) {
+            throw new Error("233 乐园主服务响应解析失败 (HTTP " + resp.statusCode + ")");
+        }
+        return {
+            code: Number(root && root.code !== undefined ? root.code : -1),
+            message: String((root && root.message) || ""),
+            data: root ? root.data : null,
+        };
     }
 
-    async function handleM233Callback(state, gameId, q) {
+    async function m233AppPost(dev, path, bodyObj, opts) {
+        const res = await m233AppRequest(dev, path, bodyObj, opts);
+        if (res.code !== 200) {
+            throw new Error(String(res.message || "请求失败") + " (code=" + res.code + ")");
+        }
+        return res.data;
+    }
+
+    function m233PngDims(b64) {
+        try {
+            const b = base64DecodeBytes(String(b64 || ""));
+            if (b.length >= 24 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) {
+                const w = ((b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19]) >>> 0;
+                const h = ((b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23]) >>> 0;
+                if (w > 0 && h > 0) return { width: w, height: h };
+            }
+        } catch (_) {}
+        return { width: 0, height: 0 };
+    }
+
+    async function m233CaptchaCreate(state, gameId) {
+        const gid = resolveGameId(gameId);
+        if (!getChannelCfg(gid, "m233")) return { ok: false, error: "当前游戏未配置 233 乐园渠道" };
+        const mc = CHANNEL_COMMON.m233;
+        const dev = ensureM233Device(state, gid);
+        const res = await m233AppRequest(dev, mc.pathCaptchaCreate, {
+            bizCode: mc.captchaBizCode,
+            type: mc.captchaType,
+        }, { encrypted: true });
+        if (res.code !== 200 || !isPlainObject(res.data)) {
+            return { ok: false, error: res.message || ("获取滑块验证码失败 (code=" + res.code + ")") };
+        }
+        const d = res.data;
+        const param = isPlainObject(d.param) ? d.param : {};
+        const image = String(d.image || "");
+        const blockImage = String(param.blockImage || "");
+        if (!image || !blockImage) return { ok: false, error: "滑块验证码数据不完整" };
+        const bgDims = m233PngDims(image);
+        const pieceDims = m233PngDims(blockImage);
+        return {
+            ok: true,
+            token: String(d.token || ""),
+            bg: "data:image/png;base64," + image,
+            piece: "data:image/png;base64," + blockImage,
+            bgWidth: bgDims.width || 310,
+            bgHeight: bgDims.height || 155,
+            pieceWidth: pieceDims.width || 47,
+            pieceHeight: pieceDims.height || 155,
+        };
+    }
+
+    async function m233CaptchaVerify(state, gameId, token, x) {
+        const gid = resolveGameId(gameId);
+        if (!getChannelCfg(gid, "m233")) return { ok: false, error: "当前游戏未配置 233 乐园渠道" };
+        const tk = String(token || "").trim();
+        const numX = Number(x);
+        if (!tk) return { ok: false, error: "滑块验证凭证缺失" };
+        if (!isFinite(numX) || numX < 0) return { ok: false, error: "滑块位置无效" };
+        const dev = ensureM233Device(state, gid);
+        const rounded = Math.round(numX * 10) / 10;
+        const xStr = Number.isInteger(rounded) ? rounded.toFixed(1) : String(rounded);
+        const res = await m233AppRequest(dev, CHANNEL_COMMON.m233.pathCaptchaVerify, {
+            token: tk,
+            points: "{\"x\":" + xStr + ",\"y\":5.0}",
+        }, { encrypted: true });
+        if (res.code !== 200 || !isPlainObject(res.data)) {
+            return { ok: false, error: res.message || ("滑块验证失败 (code=" + res.code + ")") };
+        }
+        const vt = String(res.data.verificationToken || "").trim();
+        if (!vt) return { ok: false, error: "滑块验证未返回凭证" };
+        return { ok: true, verificationToken: vt };
+    }
+
+    async function m233RenewAppToken(dev, accessToken, refreshToken) {
+        const mc = CHANNEL_COMMON.m233;
+        const rt = String(refreshToken || "").trim();
+        if (!rt) throw new Error("233 乐园缺少 refreshToken");
+        const data = await m233AppPost(dev, mc.pathAppTokenRenew, {
+            accessToken: String(accessToken || "").trim(),
+            refreshToken: rt,
+        }, { headers: { isAuthorizable: "false" } });
+        const newAt = String((data && data.accessToken) || "").trim();
+        const newRt = String((data && data.refreshToken) || "").trim();
+        const expire = Number((data && data.accessTokenExpire) || 0);
+        if (!newAt) throw new Error("233 乐园刷新 accessToken 失败");
+        return { accessToken: newAt, refreshToken: newRt, accessTokenExpire: expire };
+    }
+
+    async function m233RefreshViaAppToken(cfg, dev, accessToken) {
+        const mc = CHANNEL_COMMON.m233;
+        const appKey = String(cfg.app_key || "").trim();
+        const pkg = String(cfg.package_name || "").trim();
+        const at = String(accessToken || "").trim();
+        if (!appKey || !pkg || !at) throw new Error("233 乐园缺少主 App 授权凭据");
+
+        const checkResp = await fetchDirect(mc.ssoBaseUrl + mc.pathEmpowerCheck, "POST", {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            appKey,
+        }, JSON.stringify({ selfPkgName: pkg, biz: "game" }));
+        let checkRoot = null;
+        try { checkRoot = JSON.parse(checkResp.body || "{}"); } catch (_) {}
+        const tempToken = String((checkRoot && checkRoot.data && checkRoot.data.tempToken) || "").trim();
+        if (!checkRoot || Number(checkRoot.code) !== 200 || !tempToken) {
+            throw new Error("233 乐园授权校验失败 (" + String((checkRoot && checkRoot.message) || ("HTTP " + checkResp.statusCode)) + ")");
+        }
+
+        const tokResp = await fetchDirect(mc.ssoBaseUrl + mc.pathEmpowerToken, "POST", {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            appKey,
+        }, JSON.stringify({
+            tempToken,
+            userAuthToken: at,
+            permissionList: ["user_info"],
+        }));
+        let tokRoot = null;
+        try { tokRoot = JSON.parse(tokResp.body || "{}"); } catch (_) {}
+        const authToken = String((tokRoot && tokRoot.data && tokRoot.data.authToken) || "").trim();
+        if (!tokRoot || Number(tokRoot.code) !== 200 || !authToken) {
+            throw new Error("233 乐园换取授权码失败 (" + String((tokRoot && tokRoot.message) || ("HTTP " + tokResp.statusCode)) + ")");
+        }
+
+        return m233ExchangeSsoToken(cfg, dev, authToken);
+    }
+
+    async function m233AppSendSms(state, gameId, mobile, verificationToken) {
+        const gid = resolveGameId(gameId);
+        if (!getChannelCfg(gid, "m233")) return { ok: false, error: "当前游戏未配置 233 乐园渠道" };
+        const phone = String(mobile || "").trim();
+        if (!/^1\d{10}$/.test(phone)) return { ok: false, error: "请输入正确的 11 位手机号" };
+        const dev = ensureM233Device(state, gid);
+        const body = { phoneNumber: phone };
+        const vt = String(verificationToken || "").trim();
+        if (vt) body.verificationToken = vt;
+        const res = await m233AppRequest(dev, CHANNEL_COMMON.m233.pathAppSendSms, body);
+        if (res.code === 151000) {
+            return { ok: false, needCaptcha: true, error: res.message || "请完成滑块验证" };
+        }
+        if (res.code !== 200) {
+            return { ok: false, error: String(res.message || "发送验证码失败") + " (code=" + res.code + ")" };
+        }
+        if (!isPlainObject(res.data) || res.data.success === false) {
+            return { ok: false, error: res.message || "验证码发送失败" };
+        }
+        return { ok: true, length: Number(res.data.length) === 4 ? 4 : 6 };
+    }
+
+    async function m233AppLoginBySms(state, gameId, mobile, smsCode) {
         const gid = resolveGameId(gameId);
         const game = getGame(gid);
         const cfg = getChannelCfg(gid, "m233");
-        if (!cfg) return { ok: false, gameId: gid, error: "当前游戏未配置 233 乐园渠道" };
-        const authToken = String((q && q.token) || "").trim();
-        const errCode = q && q.errCode !== undefined ? parseInt(String(q.errCode), 10) : NaN;
-        const errMsg = String((q && q.errMsg) || "").trim();
-        if (!authToken) {
-            const msg = errMsg || ((errCode === -4 || errCode === -3) ? "已取消 233 乐园授权" : ("233 乐园授权失败 (code=" + (Number.isFinite(errCode) ? errCode : "unknown") + ")"));
-            return { ok: false, gameId: gid, error: msg };
-        }
-        const appKey = String(cfg.app_key || "").trim();
-        if (!appKey) return { ok: false, gameId: gid, error: "缺少 233 乐园 App Key" };
+        if (!cfg) return { ok: false, error: "当前游戏未配置 233 乐园渠道" };
+        const phone = String(mobile || "").trim();
+        const code = String(smsCode || "").trim();
+        if (!/^1\d{10}$/.test(phone)) return { ok: false, error: "请输入正确的 11 位手机号" };
+        if (!code) return { ok: false, error: "请输入短信验证码" };
 
-        try {
-            const dev = ensureM233Device(state, gid);
-            const account = await m233ExchangeSsoToken(cfg, dev, authToken);
-            const nick = account.nickname || account.uuid;
-            const gs = getGameState(state, gid);
-            saveChannelCred(gs, "m233", {
-                m233Uuid: account.uuid,
-                m233CombineToken: account.combineToken,
-                m233SessionId: account.sessionId,
-                m233Nickname: account.nickname,
-                m233IsRealName: account.isRealName,
-                m233Age: account.age,
-                nick,
-                updatedAt: Date.now(),
-            });
-            gs.activeMode = "m233";
-            state.panelGame = gid;
-            saveState(state);
-            notify((game ? game.name : gid) + " 233 乐园 登录成功", nick, "已切换当前模式为 233 乐园");
-            return { ok: true, gameId: gid, nick };
-        } catch (err) {
-            return { ok: false, gameId: gid, error: formatErr(err) };
-        }
+        const dev = ensureM233Device(state, gid);
+        const loginData = await m233AppPost(dev, CHANNEL_COMMON.m233.pathAppPhoneLogin, {
+            phone,
+            phoneCode: code,
+            enableDoubleToken: true,
+        });
+        const accessToken = String((loginData && loginData.accessToken) || "").trim();
+        const refreshToken = String((loginData && loginData.refreshToken) || "").trim();
+        const accessTokenExpire = Number((loginData && loginData.accessTokenExpire) || 0);
+        if (!accessToken) return { ok: false, error: "233 乐园登录未返回 accessToken" };
+
+        const account = await m233RefreshViaAppToken(cfg, dev, accessToken);
+        const nick = account.nickname || String((loginData && loginData.myInfo && loginData.myInfo.nickname) || "") || account.uuid;
+        const gs = getGameState(state, gid);
+        saveChannelCred(gs, "m233", {
+            m233Uuid: account.uuid,
+            m233CombineToken: account.combineToken,
+            m233SessionId: account.sessionId,
+            m233AccessToken: accessToken,
+            m233RefreshToken: refreshToken,
+            m233AccessTokenExpire: accessTokenExpire,
+            m233Nickname: account.nickname,
+            m233IsRealName: account.isRealName,
+            m233Age: account.age,
+            nick,
+            updatedAt: Date.now(),
+        });
+        gs.activeMode = "m233";
+        state.panelGame = gid;
+        saveState(state);
+        notify((game ? game.name : gid) + " 233 乐园 登录成功", nick, "已切换当前模式为 233 乐园");
+        return { ok: true, gameId: gid, nick };
     }
 
-    async function prepareM233Session(state, gameId) {
+    async function prepareM233Session(state, gameId, opts) {
         const gid = resolveGameId(gameId);
         const cfg = getChannelCfg(gid, "m233");
         const gs = getGameState(state, gid);
@@ -7577,25 +6130,85 @@ function buildVivoQrLoginHtml(gameId) {
         let diag = "m233_direct_cached";
 
         const combineToken = String(cred.m233CombineToken || "");
-        if (uuid && combineToken) {
+        let appAccessToken = String(cred.m233AccessToken || "");
+        let appRefreshToken = String(cred.m233RefreshToken || "");
+        let appAccessExpire = Number(cred.m233AccessTokenExpire || 0);
+        let refreshed = null;
+        let refreshErr = "";
+
+        if (uuid && (combineToken || sessionId)) {
             try {
-                const refreshed = await m233RefreshAccount(cfg, dev, uuid, combineToken);
-                uuid = refreshed.uuid;
-                sessionId = refreshed.sessionId;
-                if (refreshed.nickname) nick = refreshed.nickname;
-                else if (!nick) nick = uuid;
-                cred.m233Uuid = refreshed.uuid;
-                if (refreshed.combineToken) cred.m233CombineToken = refreshed.combineToken;
-                cred.m233SessionId = refreshed.sessionId;
-                if (refreshed.nickname) cred.m233Nickname = refreshed.nickname;
-                cred.m233IsRealName = refreshed.isRealName;
-                cred.m233Age = refreshed.age;
-                cred.nick = nick;
-                cred.updatedAt = Date.now();
-                saveChannelCred(gs, "m233", cred);
-                saveState(state);
+                refreshed = await m233RefreshAccount(cfg, dev, uuid, combineToken, sessionId);
                 diag = "m233_direct_refresh_ok";
-            } catch (_) {}
+            } catch (err) {
+                refreshErr = formatErr(err);
+                log("m233_refresh_fail", "gid=" + gid + " err=" + refreshErr);
+            }
+        }
+        if (!refreshed && (appAccessToken || appRefreshToken)) {
+            const nowMs = Date.now();
+            const expMs = appAccessExpire > 0 && appAccessExpire < 1e12 ? appAccessExpire * 1000 : appAccessExpire;
+            let renewed = false;
+            const doRenew = async () => {
+                const r = await m233RenewAppToken(dev, appAccessToken, appRefreshToken);
+                appAccessToken = r.accessToken;
+                appAccessExpire = r.accessTokenExpire;
+                cred.m233AccessToken = appAccessToken;
+                if (r.refreshToken) {
+                    appRefreshToken = r.refreshToken;
+                    cred.m233RefreshToken = r.refreshToken;
+                }
+                cred.m233AccessTokenExpire = appAccessExpire;
+                renewed = true;
+            };
+            if (appRefreshToken && (!appAccessToken || (expMs > 0 && nowMs >= expMs - 300000))) {
+                try {
+                    await doRenew();
+                } catch (err) {
+                    refreshErr = formatErr(err);
+                    log("m233_app_renew_fail", "gid=" + gid + " err=" + refreshErr);
+                }
+            }
+            if (appAccessToken) {
+                try {
+                    refreshed = await m233RefreshViaAppToken(cfg, dev, appAccessToken);
+                    diag = renewed ? "m233_app_renew_ok" : "m233_app_token_ok";
+                    refreshErr = "";
+                } catch (err) {
+                    refreshErr = formatErr(err);
+                    log("m233_app_empower_fail", "gid=" + gid + " err=" + refreshErr);
+                    if (!renewed && appRefreshToken) {
+                        try {
+                            await doRenew();
+                            refreshed = await m233RefreshViaAppToken(cfg, dev, appAccessToken);
+                            diag = "m233_app_renew_retry_ok";
+                            refreshErr = "";
+                        } catch (err2) {
+                            refreshErr = formatErr(err2);
+                            log("m233_app_renew_retry_fail", "gid=" + gid + " err=" + refreshErr);
+                        }
+                    }
+                }
+            }
+        }
+        if (refreshed) {
+            uuid = refreshed.uuid;
+            sessionId = refreshed.sessionId;
+            if (refreshed.nickname) nick = refreshed.nickname;
+            else if (!nick) nick = uuid;
+            cred.m233Uuid = refreshed.uuid;
+            if (refreshed.combineToken) cred.m233CombineToken = refreshed.combineToken;
+            cred.m233SessionId = refreshed.sessionId;
+            if (refreshed.nickname) cred.m233Nickname = refreshed.nickname;
+            cred.m233IsRealName = refreshed.isRealName;
+            cred.m233Age = refreshed.age;
+            cred.nick = nick;
+            cred.updatedAt = Date.now();
+            saveChannelCred(gs, "m233", cred);
+            saveState(state);
+        } else if (!(opts && opts.silent) && refreshErr && /401|402|身份验证失败|过期|失效|token/i.test(refreshErr)) {
+            const game = getGame(gid);
+            notify((game ? game.name : gid) + " 233 乐园登录已过期", nick || uuid, "请回控制台重新短信登录 233 乐园");
         }
 
         if (!uuid || !sessionId) return null;
@@ -7616,6 +6229,267 @@ function buildVivoQrLoginHtml(gameId) {
             diag,
         };
     }
+
+    async function verifyMyAppQqSession(state, gameId) {
+        const gid = resolveGameId(gameId);
+        const cfg = getChannelCfg(gid, "myapp_qq");
+        const gs = getGameState(state, gid);
+        const c = getChannelCred(gs, "myapp_qq");
+        if (!cfg || !c) return { ok: true, status: "expired", message: "未找到 QQ 登录凭据，请重新登录" };
+        const openid = String(c.openid || "").trim();
+        const atk = String(c.atk || "").trim();
+        const qqAppId = String(cfg.offer_id || "").trim();
+        if (!openid || !atk || !qqAppId) {
+            return { ok: true, status: "expired", message: "QQ 登录凭据不完整，请重新登录" };
+        }
+        return withIoRecorder(async (io) => {
+            try {
+                const resp = await fetchDirect(
+                    "https://graph.qq.com/user/get_user_info?" + encodeForm({
+                        access_token: atk,
+                        oauth_consumer_key: qqAppId,
+                        openid,
+                    }),
+                    "GET", {}
+                );
+                let json = null;
+                try { json = JSON.parse(resp.body || "{}"); } catch (_) {}
+                if (Number(resp.statusCode) >= 200 && Number(resp.statusCode) < 300 && json && Number(json.ret) === 0) {
+                    const cred = Object.assign({}, c);
+                    const nick = String(json.nickname || "").trim() || String(cred.nick || "").trim() || openid;
+                    cred.nick = nick;
+                    cred.updatedAt = Date.now();
+                    saveChannelCred(gs, "myapp_qq", cred);
+                    saveState(state);
+                    return { ok: true, status: "valid", nick, diag: "qq_info_ok", message: "凭证有效" };
+                }
+                return { ok: true, status: "expired", message: "QQ 授权已过期或失效，请重新登录" };
+            } catch (_) {
+                if (io.httpResponses === 0 && io.ioErrors > 0) {
+                    return { ok: true, status: "network_error", message: "网络连接异常，请检查网络后重试" };
+                }
+                return { ok: true, status: "expired", message: "QQ 授权校验失败，请重新登录" };
+            }
+        });
+    }
+
+    function isLiveRefreshDiag(channelId, diag) {
+        if (channelId === "oppo") return true;
+        const d = String(diag || "");
+        return Boolean(d) && d !== "cached" && !d.endsWith("_cached");
+    }
+
+    async function verifyChannelSession(state, gameId, channelId) {
+        const gid = resolveGameId(gameId);
+        const ch = String(channelId || "").trim();
+        const cfg = getChannelCfg(gid, ch);
+        if (!cfg) return { ok: false, error: "当前游戏未配置该渠道" };
+        const gs = getGameState(state, gid);
+        const bucket = getChannelBucket(gs, ch);
+        const cred = getChannelCred(gs, ch);
+        if (!cred) return { ok: false, error: "该渠道尚未登录" };
+        const accountId = bucket.activeId || "";
+        if (ch === "douyin") {
+            if (cred.session && (cred.uid || cred.userId)) {
+                return { ok: true, status: "valid", channel: ch, accountId, nick: String(cred.nick || ""), message: "本地登录凭据已保存（抖音票据在游戏登录时实时验证）" };
+            }
+            return { ok: true, status: "expired", channel: ch, accountId, message: "本地登录凭据不完整，请重新登录抖音渠道" };
+        }
+        if (ch === "myapp_qq") {
+            const r = await verifyMyAppQqSession(state, gid);
+            r.channel = ch;
+            r.accountId = accountId;
+            return r;
+        }
+        return withIoRecorder(async (io) => {
+            let session = null;
+            try {
+                if (ch === "4399com") session = await prepare4399Session(state, gid);
+                else if (ch === "bilibili_sdk") session = await prepareBiliSession(state, gid);
+                else if (ch === "huawei") session = await prepareHuaweiSession(state, gid, true);
+                else if (ch === "honor_sdk") session = await prepareHonorSession(state, gid);
+                else if (ch === "nearme_vivo") session = await prepareVivoSession(state, gid, true);
+                else if (ch === "oppo") session = await prepareOppoSession(state, gid);
+                else if (ch === "myapp") session = await prepareMyAppSession(state, gid, true);
+                else if (ch === "uc_platform") session = await prepareUcSession(state, gid, true);
+                else if (ch === "kuaishou_new") session = await prepareKuaishouSession(state, gid, true);
+                else if (ch === "m233") session = await prepareM233Session(state, gid, { silent: true });
+                else return { ok: false, error: "不支持检测该渠道" };
+            } catch (_) {
+                session = null;
+            }
+            const liveVerified = Boolean(session) && isLiveRefreshDiag(ch, session.diag);
+            if (liveVerified) {
+                const latest = getChannelCred(gs, ch) || cred;
+                const nick = String((latest && latest.nick) || "").trim();
+                return {
+                    ok: true,
+                    status: "valid",
+                    channel: ch,
+                    accountId,
+                    nick,
+                    diag: String(session.diag || ""),
+                    message: (Array.isArray(latest && latest.subAccounts) && latest.subAccounts.length > 0)
+                        ? ("凭证有效，已同步 " + latest.subAccounts.length + " 个小号")
+                        : "凭证有效，已自动续期",
+                };
+            }
+            if (io.httpResponses === 0 && io.ioErrors > 0) {
+                return {
+                    ok: true,
+                    status: "network_error",
+                    channel: ch,
+                    accountId,
+                    message: "网络连接异常，请检查网络后重试",
+                };
+            }
+            return {
+                ok: true,
+                status: "expired",
+                channel: ch,
+                accountId,
+                message: "凭证已过期或失效，请重新登录",
+            };
+        });
+    }
+
+
+
+    function fetchWithTimeout(url, method, headers, timeoutMs) {
+        const p = fetchDirect(url, method, headers);
+        if (typeof setTimeout !== "function" || !(timeoutMs > 0)) return p;
+        return new Promise((resolve, reject) => {
+            let settled = false;
+            let t = null;
+            try {
+                t = setTimeout(() => {
+                    if (!settled) { settled = true; reject(new Error("timeout")); }
+                }, timeoutMs);
+            } catch (_) {
+                p.then(resolve, reject);
+                return;
+            }
+            p.then((v) => {
+                if (!settled) {
+                    settled = true;
+                    try { if (typeof clearTimeout === "function" && t !== null && t !== undefined) clearTimeout(t); } catch (_) {}
+                    resolve(v);
+                }
+            }, (e) => {
+                if (!settled) {
+                    settled = true;
+                    try { if (typeof clearTimeout === "function" && t !== null && t !== undefined) clearTimeout(t); } catch (_) {}
+                    reject(e);
+                }
+            });
+        });
+    }
+
+    function compareSemver(a, b) {
+        const pa = String(a || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+        const pb = String(b || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+        for (let i = 0; i < 3; i++) {
+            const d = (pa[i] || 0) - (pb[i] || 0);
+            if (d !== 0) return d > 0 ? 1 : -1;
+        }
+        return 0;
+    }
+
+    async function checkScriptUpdate(state, force) {
+        const now = Date.now();
+        let dirty = false;
+        if (!state.lastSeenVersion) {
+            state.lastSeenVersion = SCRIPT_VERSION;
+            dirty = true;
+        }
+        const prevSeen = String(state.lastSeenVersion || SCRIPT_VERSION);
+        let data = null;
+        if (
+            !force &&
+            isPlainObject(state.updateCache) &&
+            isPlainObject(state.updateCache.data) &&
+            now - Number(state.updateCache.checkedAt || 0) < UPDATE_CHECK_TTL_MS &&
+            compareSemver(SCRIPT_VERSION, state.updateCache.data.version) <= 0
+        ) {
+            data = state.updateCache.data;
+        } else {
+            for (const ep of VERSION_CHECK_ENDPOINTS) {
+                try {
+                    const resp = await fetchWithTimeout(ep.url, "GET", ep.headers, 5000);
+                    if (Number(resp.statusCode) >= 200 && Number(resp.statusCode) < 300) {
+                        let parsed = JSON.parse(resp.body || "{}");
+                        if (isPlainObject(parsed) && typeof parsed.content === "string" && parsed.encoding === "base64") {
+                            parsed = JSON.parse(base64DecodeUtf8(parsed.content.replace(/\s+/g, "")));
+                        }
+                        if (isPlainObject(parsed) && parsed.version) {
+                            data = parsed;
+                            state.updateCache = { checkedAt: now, data: parsed, source: ep.label };
+                            dirty = true;
+                            break;
+                        }
+                    }
+                } catch (_) {}
+            }
+        }
+        if (dirty) saveState(state);
+        if (!isPlainObject(data)) {
+            return {
+                ok: true, currentVersion: SCRIPT_VERSION, version: SCRIPT_VERSION, platform: PLATFORM_ID, hasUpdate: false,
+                summary: "本地更新日志（当前 " + SCRIPT_TAG + " · 基于原版 v2.1.4）",
+                changelog: ["全面更新至作者最新原版 v2.1.4 内核：合入官方九游游戏小号分页拉取与一键免短信切小号、长效凭证自动续期、233 乐园官方 App 手机号短信+拼图滑块验证与双 Token 自动续期、全渠道凭证在线验活与手动续期、荣耀未授权弹窗确认、深色主题与页脚检查更新加速","OPPO、vivo 渠道二维码登录完整采用作者 v2.1.4 原版完整实现（函数与协议参数未经任何修改，函数级 SHA-256 与原版逐一比对一致）：点「登录」优先弹出官方二维码，弹窗底部保留「本机网页登录」备用入口；移除旧版自研 OPPO/vivo 桥接拦截与面板域名偏移，恢复官方 mgbsdk.matrix.netease.com 面板通道，修复此前 OPPO 扫码无法登录问题","同步合入作者 v2.1.2～v2.1.4 修复：ProxyPin 环境检查更新与加载更新日志卡死超时修复（含前端 8 秒超时与防重复请求）、ProxyPin 配置 remoteUrl 按原版去除版本号查询参数防内置拉取命中旧缓存、脚本升级后旧更新日志缓存自动失效","保留全部二改功能：国密 SM3/SM4 加密与应用宝 QQ 授权 UA 保护、设备伪装（小米型号覆盖 SDK/UA/uni_sauth 字段）、抖音渠道服短信登录、液态玻璃界面与平板适配、右上角抖音群直达链接（已去除作者 GitHub 与 Bilibili 快捷按钮）、「清除网页缓存」按钮（只清缓存保留已存账号）与在线验活刷新圆钮","【重要：需重新获取并导入配置文件】本次配置同步更新：① ProxyPin 拦截正则恢复作者 v2.1.4 官方域段（移除旧版自研 vivo 桥与多余域段），并为官方域段兼容带 ?game= 等查询串链接（保留官方 OPPO 扫码桥）；② QX/SR 拦截正则与原版一致，内嵌远程脚本地址更新为 1334 版本参数防旧缓存；③ Loon 插件内嵌脚本地址更新，抖音接口组保留 requires-body=true 确保手机号与验证码参数完整传递。仅点「同步脚本」不会更新上述抓包规则与模块配置，请点击「重新获取配置文件」下载并重新导入四端最新配置","[1333] 面板新增「清除网页缓存」按钮（只清缓存、保留已保存账号）"],
+                mirrorUrl: String(CONFIG_DOWNLOAD_URL || "")
+            };
+        }
+        const latestVer = String(data.version || "").trim();
+        const notifyVer = String(data.notifyVersion || "").trim();
+        const dismissed = String(state.dismissedNotifyVersion || "").trim();
+        const configRequired = Boolean(data.configRequired);
+        const notDismissed = !dismissed || compareSemver(notifyVer, dismissed) > 0;
+        const jsOutdated = Boolean(notifyVer && compareSemver(notifyVer, SCRIPT_VERSION) > 0);
+        const latestOutdated = Boolean(latestVer && compareSemver(latestVer, SCRIPT_VERSION) > 0);
+        const proxypinConfigNotice = Boolean(
+            PLATFORM_ID === "proxypin" &&
+            configRequired &&
+            notifyVer &&
+            compareSemver(notifyVer, prevSeen) > 0
+        );
+        const hasUpdate = Boolean(
+            force
+                ? (latestOutdated || proxypinConfigNotice)
+                : (notDismissed && (jsOutdated || proxypinConfigNotice))
+        );
+        if (!hasUpdate && compareSemver(SCRIPT_VERSION, prevSeen) > 0) {
+            state.lastSeenVersion = SCRIPT_VERSION;
+            saveState(state);
+        }
+        const localChangelogFallback = ["全面更新至作者最新原版 v2.1.4 内核：合入官方九游游戏小号分页拉取与一键免短信切小号、长效凭证自动续期、233 乐园官方 App 手机号短信+拼图滑块验证与双 Token 自动续期、全渠道凭证在线验活与手动续期、荣耀未授权弹窗确认、深色主题与页脚检查更新加速","OPPO、vivo 渠道二维码登录完整采用作者 v2.1.4 原版完整实现（函数与协议参数未经任何修改，函数级 SHA-256 与原版逐一比对一致）：点「登录」优先弹出官方二维码，弹窗底部保留「本机网页登录」备用入口；移除旧版自研 OPPO/vivo 桥接拦截与面板域名偏移，恢复官方 mgbsdk.matrix.netease.com 面板通道，修复此前 OPPO 扫码无法登录问题","同步合入作者 v2.1.2～v2.1.4 修复：ProxyPin 环境检查更新与加载更新日志卡死超时修复（含前端 8 秒超时与防重复请求）、ProxyPin 配置 remoteUrl 按原版去除版本号查询参数防内置拉取命中旧缓存、脚本升级后旧更新日志缓存自动失效","保留全部二改功能：国密 SM3/SM4 加密与应用宝 QQ 授权 UA 保护、设备伪装（小米型号覆盖 SDK/UA/uni_sauth 字段）、抖音渠道服短信登录、液态玻璃界面与平板适配、右上角抖音群直达链接（已去除作者 GitHub 与 Bilibili 快捷按钮）、「清除网页缓存」按钮（只清缓存保留已存账号）与在线验活刷新圆钮","【重要：需重新获取并导入配置文件】本次配置同步更新：① ProxyPin 拦截正则恢复作者 v2.1.4 官方域段（移除旧版自研 vivo 桥与多余域段），并为官方域段兼容带 ?game= 等查询串链接（保留官方 OPPO 扫码桥）；② QX/SR 拦截正则与原版一致，内嵌远程脚本地址更新为 1334 版本参数防旧缓存；③ Loon 插件内嵌脚本地址更新，抖音接口组保留 requires-body=true 确保手机号与验证码参数完整传递。仅点「同步脚本」不会更新上述抓包规则与模块配置，请点击「重新获取配置文件」下载并重新导入四端最新配置","[1333] 面板新增「清除网页缓存」按钮（只清缓存、保留已保存账号）"];
+        const fmtLogItem = (x) => {
+            if (x && typeof x === "object" && Array.isArray(x.items)) {
+                return ("版本 " + String(x.version || "") + (x.configRequired ? "（需重新导入配置）" : "") + "：" + x.items.join("；"));
+            }
+            return String(x || "").trim();
+        };
+        const changelog = Array.isArray(data.changelog)
+            ? data.changelog.map(fmtLogItem).filter(Boolean)
+            : (typeof data.changelog === "string" && data.changelog.trim() ? [data.changelog.trim()] : localChangelogFallback);
+        return {
+            ok: true,
+            currentVersion: SCRIPT_VERSION,
+            platform: PLATFORM_ID,
+            hasUpdate,
+            version: latestVer || notifyVer,
+            notifyVersion: notifyVer,
+            configRequired,
+            proxypinReimport: Boolean(PLATFORM_ID === "proxypin" && configRequired),
+            summary: String(data.summary || "").trim(),
+            changelog,
+            url: String(data.ourRepoUrl || "https://github.com/Lunaoc123/netease-android").trim(),
+            mirrorUrl: PLATFORM_ID === "proxypin"
+                ? String(data.proxypinMirrorUrl || String(CONFIG_DOWNLOAD_URL || "https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json")).trim()
+                : "",
+        };
+    }
+
 
     // ── Universal MPay QR Login + Multi-Game Auto-Bridge ─────
 
@@ -7834,7 +6708,6 @@ function buildVivoQrLoginHtml(gameId) {
                             mode: gs.activeMode,
                             createdAt: Date.now(),
                         };
-                        state.lastBridgeQr = Object.assign({}, state.pendingBridgeQr);
                         saveState(state);
                         obj.query_interval = 1;
                         obj.scanner_guide_text = "正在自动注入安卓渠道服 (" + gs.activeMode + ")，无需扫码...";
@@ -7854,69 +6727,44 @@ function buildVivoQrLoginHtml(gameId) {
 
     function handleMpayQrQueryResponse() {
         const url = String($request.url || "");
-        const reqUuid = extractMpayBridgeUuid($request, url);
+        const uuid = getUrlQueryParam(url, "uuid");
         const state = loadState();
         const pb = state.pendingBridgeQr;
-        let pbGameId = isPlainObject(pb) ? String(pb.gameId || "") : "";
-        const pbCreatedAt = isPlainObject(pb) ? Number(pb.createdAt || 0) : 0;
-        const pbValid = isPlainObject(pb) && Boolean(pbGameId) && Date.now() - pbCreatedAt < 120000 && isQrBridgeReady(state, pbGameId);
-        const lb = isPlainObject(state.lastBridgeQr) ? state.lastBridgeQr : null;
-        const lbGameId = lb ? String(lb.gameId || "") : "";
-        const lbValid = Boolean(lb && lbGameId) && Date.now() - Number(lb.createdAt || 0) < 120000 && isQrBridgeReady(state, lbGameId);
-
-        const uuid = reqUuid || (pbValid ? String(pb.uuid || "") : (lbValid ? String(lb.uuid || "") : ""));
-        if (!pbValid && lbValid && lbGameId) pbGameId = lbGameId;
-
-        const reqGameRaw = getUrlQueryParam(url, "jf_game_id") || getUrlQueryParam(url, "game_id");
-        const reqSid = reqGameRaw ? shortMpayGameId(reqGameRaw) : "";
-        if (reqSid && getGame(reqSid) && pbGameId && reqSid !== pbGameId) return doneOnce({});
-
-        const uuidMatched =
-            pbValid ? (String(pb.uuid || "") === uuid || !reqUuid) :
-            (lbValid ? (String(lb.uuid || "") === uuid || !reqUuid) : false);
-        const isArmed = Boolean(uuid) && Boolean(pbGameId) && uuidMatched && (pbValid || lbValid);
-        if (!isArmed) return doneOnce({});
+        const pbGameId = isPlainObject(pb) ? String(pb.gameId || "") : "";
+        const isArmed =
+            Boolean(uuid) &&
+            isPlainObject(pb) &&
+            pb.uuid === uuid &&
+            Boolean(pbGameId) &&
+            Date.now() - Number(pb.createdAt || 0) < 120000 &&
+            isQrBridgeReady(state, pbGameId);
 
         const statusCode = getResponseStatus($response);
         const rawBody = typeof $response.body === "string" ? $response.body : "";
+        if (!isArmed || statusCode !== 200 || !rawBody) {
+            return doneOnce({});
+        }
+
         try {
-            let obj = null;
-            if (statusCode === 200 && rawBody) {
-                try { const parsed = JSON.parse(rawBody); if (isPlainObject(parsed)) obj = parsed; } catch (_) {}
-            }
-            if (!obj) obj = {};
-            const origKeys = Object.keys(obj).join(",");
-            delete obj.code;
-            delete obj.reason;
-            const qrObj = isPlainObject(obj.qrcode) ? obj.qrcode : {};
-            qrObj.status = 2;
-            qrObj.uuid = uuid;
-            qrObj.valid = 1;
-            obj.qrcode = qrObj;
-            obj.login_info = {
-                login_channel: "netease",
-                code: BRIDGE_CODE_PREFIX + uuid,
-            };
-            if (isPlainObject(state.pendingBridgeQr) && String(state.pendingBridgeQr.uuid || "") === uuid) {
-                state.pendingBridgeQr = Object.assign({}, state.pendingBridgeQr, { confirmedAt: Date.now() });
-            } else if (!isPlainObject(state.pendingBridgeQr)) {
-                const srcRec = (pbValid ? pb : lb) || {};
-                state.pendingBridgeQr = {
-                    uuid: uuid,
-                    gameId: pbGameId,
-                    mode: String(srcRec.mode || getGameState(state, pbGameId).activeMode || ""),
-                    createdAt: Date.now(),
-                    confirmedAt: Date.now(),
+            const obj = JSON.parse(rawBody);
+            if (isPlainObject(obj)) {
+                const origKeys = Object.keys(obj).join(",");
+                delete obj.code;
+                delete obj.reason;
+                const qrObj = isPlainObject(obj.qrcode) ? obj.qrcode : {};
+                qrObj.status = 2;
+                qrObj.uuid = uuid;
+                qrObj.valid = 1;
+                obj.qrcode = qrObj;
+                obj.login_info = {
+                    login_channel: "netease",
+                    code: BRIDGE_CODE_PREFIX + uuid,
                 };
+                state.pendingBridgeQr = Object.assign({}, pb, { confirmedAt: Date.now() });
+                saveState(state);
+                log("mpay qr_query", "autoBridge=confirmed game=" + pbGameId + " origKeys=" + origKeys);
+                return doneOnce({ body: JSON.stringify(obj) });
             }
-            state.lastBridgeQr = Object.assign({}, lb || {}, { uuid, gameId: pbGameId, createdAt: (lb && lb.createdAt) || Date.now(), confirmedAt: Date.now() });
-            saveState(state);
-            log("mpay qr_query", "autoBridge=confirmed game=" + pbGameId + " origKeys=" + origKeys + (statusCode === 200 ? "" : " (http=" + statusCode + ")"));
-            const bodyOut = JSON.stringify(obj);
-            if (statusCode !== 200) {
-                return doneOnce({ status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }, body: bodyOut });
-            }
-            return doneOnce({ body: bodyOut });
         } catch (e) {
             log("mpay qr_query err", String(e && e.message ? e.message : e));
         }
@@ -7940,23 +6788,15 @@ function buildVivoQrLoginHtml(gameId) {
         const state = loadState();
         const pb = state.pendingBridgeQr;
         const pbGameId = isPlainObject(pb) ? String(pb.gameId || "") : "";
-        const lbEx = isPlainObject(state.lastBridgeQr) ? state.lastBridgeQr : null;
-        const lbExGameId = lbEx ? String(lbEx.gameId || "") : "";
-        const bridgeGameId = (reqGameId && getGame(reqGameId)) ? reqGameId : (pbGameId || lbExGameId);
+        const bridgeGameId = (reqGameId && getGame(reqGameId)) ? reqGameId : pbGameId;
         const hasPlainBridge = url.indexOf(BRIDGE_CODE_PREFIX) !== -1 || bodyStr.indexOf(BRIDGE_CODE_PREFIX) !== -1;
         const hasArmedBridge =
-            (isPlainObject(pb) &&
-                Number(pb.confirmedAt || 0) > 0 &&
-                Date.now() - Number(pb.confirmedAt) < 90000 &&
-                Boolean(bridgeGameId) &&
-                (!reqGameId || !pbGameId || reqGameId === pbGameId) &&
-                isQrBridgeReady(state, bridgeGameId)) ||
-            (Boolean(lbEx) &&
-                Number(lbEx.confirmedAt || 0) > 0 &&
-                Date.now() - Number(lbEx.confirmedAt) < 90000 &&
-                Boolean(lbExGameId) &&
-                (!reqGameId || reqGameId === lbExGameId) &&
-                isQrBridgeReady(state, lbExGameId));
+            isPlainObject(pb) &&
+            Number(pb.confirmedAt || 0) > 0 &&
+            Date.now() - Number(pb.confirmedAt) < 15000 &&
+            Boolean(bridgeGameId) &&
+            (!reqGameId || !pbGameId || reqGameId === pbGameId) &&
+            isQrBridgeReady(state, bridgeGameId);
 
         if ((hasPlainBridge || hasArmedBridge) && bridgeGameId && isQrBridgeReady(state, bridgeGameId)) {
             const gs = getGameState(state, bridgeGameId);
@@ -8176,17 +7016,7 @@ function buildVivoQrLoginHtml(gameId) {
 
         const state = loadState();
         const gs = getGameState(state, pathGameId);
-        let mode = gs.activeMode || "ios";
-        if (mode === "official" || mode === "ios") {
-            const brRec = getActiveBridgeRecord(state, pathGameId);
-            if (brRec && isBridgeSauthPayload(payload)) {
-                const brMode = String(brRec.mode || "");
-                if (brMode && brMode !== "official" && brMode !== "ios" &&
-                    getChannelCfg(pathGameId, brMode) && getChannelCred(gs, brMode)) {
-                    mode = brMode;
-                }
-            }
-        }
+        const mode = gs.activeMode || "ios";
         const recentQrCh =
             isPlainObject(state.lastQrChannel) &&
             (!state.lastQrChannel.gameId || state.lastQrChannel.gameId === pathGameId) &&
@@ -8263,6 +7093,11 @@ function buildVivoQrLoginHtml(gameId) {
                     sdk_version: "5.21.0",
                 })
                 : Object.assign({}, payload, { platform: "ad" });
+            const officialSpoof = applyDeviceSpoofToPayload(rewritten, state, pathGameId);
+            if (officialSpoof) {
+                rewritten.platform = "ad";
+                applyDeviceSpoofUserAgent(headers, officialSpoof, ensureSpoofDeviceIds(state, pathGameId, officialSpoof));
+            }
             if (useSimBridge) {
                 delete rewritten.channel_gameid;
                 if (typeof rewritten.sdk_ext_info === "string" && rewritten.sdk_ext_info) {
@@ -8276,25 +7111,6 @@ function buildVivoQrLoginHtml(gameId) {
                         }
                     } catch (_) {}
                 }
-            }
-            const officialSpoof = applyDeviceSpoofToPayload(rewritten, state, pathGameId);
-            if (officialSpoof) {
-                rewritten.platform = "ad";
-                rewritten.app_channel = "netease";
-                rewritten.source_app_channel = "netease";
-                rewritten.source_platform = "ad";
-                if (rewritten.sdk_ext_info === undefined) rewritten.sdk_ext_info = "";
-                if (typeof rewritten.sdk_ext_info === "string" && rewritten.sdk_ext_info) {
-                    try {
-                        const ext = JSON.parse(rewritten.sdk_ext_info);
-                        if (isPlainObject(ext)) {
-                            ext.app_channel = "netease";
-                            ext.cp = "a";
-                            rewritten.sdk_ext_info = JSON.stringify(ext);
-                        }
-                    } catch (_) {}
-                }
-                applyDeviceSpoofUserAgent(headers, officialSpoof, ensureSpoofDeviceIds(state, pathGameId, officialSpoof));
             }
             const rewrittenBody = JSON.stringify(rewritten);
             const newSign = hmacSha256Hex(gameProfile.sign_key, signPrefix + rewrittenBody + gasSuffix);
@@ -8391,19 +7207,11 @@ function buildVivoQrLoginHtml(gameId) {
                 else if (mode === "douyin") session = await prepareDouyinSession(state, pathGameId);
             } catch (err) {
                 notify(gameProfile.name + " 渠道取票异常", mode, formatErr(err));
-                if (mode === "nearme_vivo") {
-                    notify("VIVO 登录票据失效", "为避免误入官服已拦截本次登录，请回面板重新扫码", "");
-                    return jsonReply(200, { code: 401, msg: "VIVO 渠道票据已失效，请回面板重新扫码登录" });
-                }
                 return passthrough("channel_prepare_err");
             }
         }
 
         if (!session) {
-            if (mode === "nearme_vivo") {
-                notify("VIVO 登录票据失效", "为避免误入官服已拦截本次登录，请回面板重新扫码", "");
-                return jsonReply(200, { code: 401, msg: "VIVO 渠道票据已失效，请回面板重新扫码登录" });
-            }
             notify(gameProfile.name + " 未登录渠道账号", mode, "请先在 Safari 打开 " + PANEL_BASE + " 登录");
             return passthrough("no_cred_" + mode);
         }
@@ -8714,6 +7522,10 @@ function buildVivoQrLoginHtml(gameId) {
                     acc.subAccounts = ec.subAccounts;
                     acc.subOpenId = ec.chosenAccountId || "";
                 }
+                if (m.id === "uc_platform" && Array.isArray(ec.subAccounts)) {
+                    acc.subAccounts = ec.subAccounts;
+                    acc.subOpenId = ec.accountId || "";
+                }
                 return acc;
             });
             const item = {
@@ -8737,14 +7549,22 @@ function buildVivoQrLoginHtml(gameId) {
                 item.subAccounts = c.subAccounts;
                 item.subOpenId = c.chosenAccountId || "";
             }
+            if (m.id === "uc_platform" && c && Array.isArray(c.subAccounts)) {
+                item.subAccounts = c.subAccounts;
+                item.subOpenId = c.accountId || "";
+            }
             return item;
         });
         const appScheme = String((game && game.app_scheme) || "").trim();
         return {
+            version: SCRIPT_VERSION,
+            platform: PLATFORM_ID,
+            platformLabel: PLATFORM_LABEL,
             gameId: gid,
             gameName: game ? game.name : gid,
             appScheme,
             qrRemember: Boolean(state.qrRemember),
+            scriptTag: SCRIPT_TAG,
             deviceSpoof: normalizeDeviceSpoofMode(state.deviceSpoof),
             games,
             activeMode: gs.activeMode,
@@ -8755,8 +7575,8 @@ function buildVivoQrLoginHtml(gameId) {
     function renderPanelHtml() {
         return `<!doctype html>
 <html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>网易多渠道 · 液态玻璃（Shadowrocket）</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="color-scheme" content="light dark">
+<title>网易多渠道控制台</title>
 <style>
 :root{--bg:#f2f4f8;--card:#fff;--text:#111827;--muted:#6b7280;--accent:#2563eb;--accent-bg:#eff6ff;--ok:#16a34a;--ok-bg:#dcfce7;--danger:#dc2626;--danger-bg:#fee2e2;--border:#e5e7eb;--soft:#f8fafc}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -8799,10 +7619,18 @@ body{margin:0;padding:12px 12px 24px;font-family:-apple-system,BlinkMacSystemFon
 .ctile.active{border-color:var(--accent);background:var(--accent-bg)}
 .ctile .cn{font-size:13px;font-weight:700;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ctile .cs{font-size:11px;font-weight:600;color:var(--muted);line-height:1.1}
-.ctile .cs.ok{color:var(--ok)}.ctile .cs.on{color:var(--accent)}
+.ctile .cs.ok{color:var(--ok)}.ctile .cs.on{color:var(--accent)}.ctile .cs.warn{color:var(--danger)}
 .detail{margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
 .dhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .dtitle{font-size:14px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dacts{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.vbtn{width:30px;height:30px;padding:0;border-radius:8px;background:var(--soft);border:1px solid var(--border);color:var(--muted);flex:0 0 30px}
+.vbtn:active{background:#e5e7eb}
+.vbtn.exp{color:var(--danger);border-color:#fca5a5;background:var(--danger-bg)}
+.vbtn:disabled{opacity:.7;cursor:default}
+.vbtn svg{width:15px;height:15px;display:block}
+.vbtn.spin svg{animation:vspin .85s linear infinite}
+@keyframes vspin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
 .dempty{font-size:12px;color:var(--muted);padding:4px 2px}
 .abar{display:flex;align-items:center;gap:6px}
 .asel{flex:1;min-width:0;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--border);background:var(--soft);color:var(--text);font-size:13px;font-weight:600}
@@ -8827,78 +7655,89 @@ body{margin:0;padding:12px 12px 24px;font-family:-apple-system,BlinkMacSystemFon
 .adel:active{background:var(--danger-bg);color:var(--danger)}
 .subwrap{padding:0 10px 8px 26px}
 .subsel{width:100%;padding:6px 8px;border-radius:8px;border:1px solid var(--border);font-size:12px;background:#fff;color:var(--text)}
+.upd{background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:10px 12px;margin-bottom:10px;display:none}
+.upd-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.upd-t{font-size:13px;font-weight:700;color:#92400e}
+.upd-d{font-size:12px;color:#78350f;margin:4px 0 8px;line-height:1.45}
+.upd-a{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .foot{font-size:11px;color:var(--muted);text-align:center;line-height:1.5;margin:6px 4px 0}
+.fver{margin-top:4px;font-size:11px;color:#9ca3af;display:flex;align-items:center;justify-content:center;gap:6px}
+.fver-btn{appearance:none;border:0;background:transparent;color:var(--accent);font-size:11px;font-weight:600;padding:0;cursor:pointer;text-decoration:underline}
+.cl-box{text-align:left;max-width:420px}
+.cl-body{margin:10px 0 12px;max-height:60vh;overflow-y:auto;-webkit-overflow-scrolling:touch;font-size:12.5px;line-height:1.55;color:#374151;border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:8px 2px}
+.cl-body h3{font-size:13.5px;font-weight:700;color:var(--text);margin:12px 0 5px}
+.cl-body h3:first-child{margin-top:2px}
+.cl-body ul{margin:0 0 6px;padding-left:18px}
+.cl-body li{margin:3px 0}
+.cl-body code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;background:var(--soft);border:1px solid var(--border);padding:0 4px;border-radius:4px}
+.cl-empty{text-align:center;color:var(--muted);padding:24px 8px}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
-button,a.btn{appearance:none;border:0;border-radius:9px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
-.sm{padding:5px 10px;font-size:12px;border-radius:8px}
+button,a.btn{appearance:none;border:0;margin:0;border-radius:9px;padding:7px 12px;font-family:inherit;font-size:13px;font-weight:600;line-height:1.25;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button.sm,a.btn.sm,.sm{padding:5px 10px;font-size:12px;line-height:1.25;border-radius:8px;min-height:28px}
 .primary{background:var(--accent);color:#fff}.ghost{background:#f3f4f6;color:var(--text)}.danger{background:var(--danger-bg);color:var(--danger)}
 select,input{padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:14px;background:#fff;max-width:100%}
 .frow{display:flex;gap:8px;margin:10px 0}.frow input{flex:1;min-width:0}
-.uc-acct{width:100%;text-align:left;padding:10px 12px;margin:6px 0;border:1px solid var(--border);border-radius:10px;background:#f9fafb;font-size:13px;font-weight:600;color:var(--text)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:16px;z-index:99}
 .modal.open{display:flex}.mbox{background:#fff;border-radius:16px;padding:18px;width:100%;max-width:360px;text-align:center}
 .title{font-size:16px;font-weight:700}
 #qrBox{margin:12px auto;min-height:220px;display:flex;align-items:center;justify-content:center}
 #qrBox img,#qrBox svg{width:220px;height:220px;border-radius:8px;border:1px solid var(--border);background:#fff}
 .tip{font-size:13px;color:var(--muted);margin:8px 0 12px;line-height:1.5}.status{font-size:13px;font-weight:600;margin:6px 0}
-.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:8px 14px;border-radius:999px;font-size:12px;display:none;z-index:120;white-space:nowrap}
-body{background:linear-gradient(155deg,#eef2ff 0%,#f5f3ff 38%,#ecfeff 100%) fixed;color:#111827}.card{background:rgba(255,255,255,.66);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.72);box-shadow:0 18px 42px -24px rgba(79,70,229,.28),inset 0 1px 0 rgba(255,255,255,.8)}.tab{background:rgba(255,255,255,.66);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}.off-btn{background:rgba(248,250,255,.72);backdrop-filter:blur(8px)}.act-bar{background:rgba(79,70,229,.1)}.fb-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px 0 6px}.fb-btn{font-size:12px;font-weight:600;text-decoration:none;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.85);color:#374151;backdrop-filter:blur(10px)}.foot{font-size:11px;color:#6b7280;text-align:center;line-height:1.7;margin-top:6px;padding:0 6px}
-.dacts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-.vbtn{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--border,#d0d5dd);background:var(--soft,rgba(120,120,140,.1));color:var(--muted,#667085);display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;flex-shrink:0;transition:all .18s ease;vertical-align:middle}
-.vbtn:active{transform:scale(.94)}
-.vbtn.ok{color:var(--ok,#12a150);border-color:var(--ok,#12a150);background:var(--ok-bg,rgba(18,161,80,.1))}
-.vbtn.exp{color:var(--danger,#d92d20);border-color:var(--danger,#d92d20);background:var(--danger-bg,rgba(217,45,32,.12))}
-.vbtn.spin{color:var(--accent,#2f6bff);border-color:var(--accent,#2f6bff)}
-.vbtn.spin svg{animation:verifySpin .85s linear infinite}
-@keyframes verifySpin{to{transform:rotate(360deg)}}
-.vtag{font-size:11px;font-weight:600;white-space:nowrap;color:var(--muted,#667085)}
-.vtag.ok{color:var(--ok,#12a150)}
-.vtag.exp{color:var(--danger,#d92d20)}
-.vtag.net{color:#d97706}
-.upd-bar{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
-.log-btn{border:1px solid var(--border,#d0d5dd);background:var(--soft,rgba(120,120,140,.1));color:var(--text,#101828);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;cursor:pointer;line-height:1.5}
-.log-btn:active{opacity:.8}
-.upd-ver-tag{font-size:11px;color:var(--muted,#667085)}
-.upd-banner{margin:10px 0;padding:12px 14px;border-radius:14px;border:1.5px solid var(--accent,#2f6bff);background:var(--accent-bg,rgba(47,107,255,.08));color:var(--text,#101828);text-align:left;font-size:13px;line-height:1.5}
-.upd-banner.imp{border-color:var(--danger,#d92d20);background:var(--danger-bg,rgba(217,45,32,.1))}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:8px 14px;border-radius:14px;font-size:12px;line-height:1.4;max-width:calc(100vw - 24px);text-align:center;display:none;z-index:120}
+.cap-box{display:none;margin:10px 0 4px}
+.cap-hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted);margin:0 auto 6px;max-width:310px}
+.cap-stage{position:relative;width:100%;max-width:310px;margin:0 auto;overflow:hidden;border-radius:10px;background:var(--soft);touch-action:none;user-select:none;-webkit-user-select:none}
+.cap-bg{display:block;width:100%;height:auto;pointer-events:none;-webkit-user-drag:none}
+.cap-piece{position:absolute;left:0;top:0;height:auto;pointer-events:none;-webkit-user-drag:none}
+.cap-track{position:relative;width:100%;max-width:310px;height:40px;margin:10px auto 0;border-radius:20px;background:var(--soft);border:1px solid var(--border);touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+.cap-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--accent-bg);pointer-events:none}
+.cap-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted);pointer-events:none;transition:opacity .12s}
+.cap-thumb{position:absolute;left:2px;top:2px;width:44px;height:34px;border-radius:17px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;cursor:grab;box-shadow:0 2px 6px rgba(0,0,0,.18);touch-action:none}
+.cap-thumb.busy{opacity:.6;cursor:default}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--card:#161b22;--text:#f3f4f6;--muted:#9ca3af;--accent:#60a5fa;--accent-bg:rgba(59,130,246,.16);--ok:#4ade80;--ok-bg:rgba(34,197,94,.16);--danger:#f87171;--danger-bg:rgba(239,68,68,.16);--border:#2b323d;--soft:#1f2630}.gh{background:rgba(59,130,246,.18);color:#93c5fd}.bili{background:rgba(232,83,130,.18);color:#f9a8d4}.tab .tmode{background:rgba(96,165,250,.18)}.tab.active,.primary{background:#2563eb;border-color:#2563eb;color:#fff}.sec-t,.cl-body{color:#d1d5db}.sw span{background:#374151}.ctile.sel{border-color:#93c5fd;background:#1f2937}.vbtn:active{background:#374151}.vbtn.exp{border-color:rgba(248,113,113,.45)}.subsel,select,input{background:#1f2630;color:var(--text)}.ghost{background:#252d3a;color:var(--text)}.mbox{background:var(--card);border:1px solid var(--border)}.upd{background:#2a2210;border-color:#6b4f15}.upd-t{color:#fcd34d}.upd-d{color:#fde68a}.fver{color:#6b7280}.toast{background:#262f3d;color:#f9fafb;border:1px solid var(--border)}#qrBox img,#qrBox svg{background:#fff;padding:6px}}
+
+/* 二改液态玻璃与更新通知样式（叠加在原版样式之上，兼容深浅色模式） */
+body{background-image:radial-gradient(1200px 600px at 10% -10%,rgba(120,170,255,.18),transparent 60%),radial-gradient(900px 500px at 100% 0%,rgba(120,230,220,.16),transparent 55%);background-attachment:fixed}
+.card{background:var(--card);background-color:rgba(255,255,255,.78);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);border:1px solid rgba(255,255,255,.45);box-shadow:0 10px 30px rgba(30,50,90,.07);border-radius:18px}
+@media (prefers-color-scheme:dark){.card{background-color:rgba(30,35,45,.72);border-color:rgba(255,255,255,.1)}}
+@media (min-width:768px){.wrap{max-width:780px;margin-left:auto;margin-right:auto}}
+.ctile{border-radius:14px;transition:transform .15s ease,box-shadow .15s ease}
+.ctile:active{transform:scale(.97)}
+.links .dy{display:inline-flex;align-items:center;gap:4px;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;text-decoration:none;background:rgba(254,44,85,.12);color:#fe2c55;border:1px solid rgba(254,44,85,.28)}
+.upd-banner{display:block;margin:10px 0;padding:12px 14px;border-radius:14px;border:1.5px solid var(--accent);background:var(--accent-bg);color:var(--text);text-align:left;font-size:13px;line-height:1.5}
+.upd-banner.imp{border-color:var(--danger);background:var(--danger-bg)}
 .ub-title{font-weight:700;font-size:14px;margin-bottom:4px}
-.upd-banner.imp .ub-title{color:var(--danger,#d92d20)}
-.ub-desc{color:var(--text,#101828);opacity:.9;font-size:12px;word-break:break-word}
+.upd-banner.imp .ub-title{color:var(--danger)}
+.ub-desc{color:var(--text);opacity:.9;font-size:12px;word-break:break-word}
 .ub-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
-.ub-btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border,#d0d5dd);background:var(--soft,#fff);color:var(--text,#101828);border-radius:9px;padding:6px 11px;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;line-height:1.3}
-.ub-btn.primary{background:var(--accent,#2f6bff);border-color:var(--accent,#2f6bff);color:#fff}
-.upd-banner.imp .ub-btn.primary{background:var(--danger,#d92d20);border-color:var(--danger,#d92d20);color:#fff}
-.cl-body{text-align:left;max-height:56vh;overflow-y:auto;margin-top:10px;-webkit-overflow-scrolling:touch}
-.cl-entry{border-bottom:1px solid var(--border,#e5e7eb);padding:10px 0}
+.ub-btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:9px;padding:6px 11px;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;line-height:1.3}
+.ub-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.cl-body{text-align:left;max-height:52vh;overflow-y:auto;margin-top:10px;-webkit-overflow-scrolling:touch}
+.cl-entry{border-bottom:1px solid var(--border);padding:10px 0}
 .cl-entry:last-child{border-bottom:none}
-.cl-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:700;font-size:14px;color:var(--text,#101828)}
-.cl-date{font-size:11px;font-weight:400;color:var(--muted,#667085)}
+.cl-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:700;font-size:14px;color:var(--text)}
+.cl-date{font-size:11px;font-weight:400;color:var(--muted)}
 .cl-badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:6px;font-weight:600}
-.cl-badge.new{background:var(--ok-bg,rgba(18,161,80,.12));color:var(--ok,#12a150)}
-.cl-badge.cfg{background:var(--danger-bg,rgba(217,45,32,.14));color:var(--danger,#d92d20)}
-.cl-list{margin:6px 0 0 18px;padding:0;font-size:12.5px;line-height:1.6;color:var(--text,#101828)}
-.cl-list li{margin-bottom:2px}
-.cl-note{font-size:12px;color:var(--muted,#667085);margin-top:8px;text-align:left;line-height:1.5}
-.imp-link-row{display:block;margin:12px 0;padding:10px 12px;border-radius:10px;background:var(--danger,#d92d20);color:#fff;font-weight:700;font-size:14px;text-align:center;text-decoration:none}
-.imp-input{width:100%;box-sizing:border-box;margin-top:6px;padding:7px 8px;border:1px solid var(--border,#d0d5dd);border-radius:8px;font-size:11px;background:var(--soft,#f5f6fa);color:var(--text,#101828)}
+.cl-badge.cfg{background:var(--danger-bg);color:var(--danger)}
+.cl-list{margin:6px 0 0 18px;padding:0;font-size:12.5px;line-height:1.6;color:var(--text)}
+.cl-note{font-size:12px;color:var(--muted);margin-top:8px;text-align:left;line-height:1.5}
+.imp-link-row{display:block;margin:12px 0;padding:10px 12px;border-radius:10px;background:var(--danger);color:#fff;font-weight:700;font-size:14px;text-align:center;text-decoration:none}
+.imp-input{width:100%;box-sizing:border-box;margin-top:6px;padding:7px 8px;border:1px solid var(--border);border-radius:8px;font-size:12px;background:var(--soft);color:var(--text)}
 
 </style></head><body>
 <div class="wrap">
   <div class="head">
     <h1>网易多渠道</h1>
     <div class="links">
-      <a class="bili" href="https://space.bilibili.com/330170655" target="_blank" rel="noopener noreferrer">Bilibili ↗</a>
-      <a class="gh" href="https://github.com/Naptila/netease-android" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      <a class="dy" href="https://v.douyin.com/group/503373568153" target="_blank" rel="noopener noreferrer">抖音群 ↗</a>
     </div>
   </div>
-  <div class="tabs" id="gameTabs"></div><div id="updateNoticeBox"></div>
+  <div class="tabs" id="gameTabs"></div>
+  <div id="updBar" class="upd"></div>
+  <div id="updateNoticeBox"></div>
   <div id="list"><div class="card" style="text-align:center;color:var(--muted);font-size:13px">加载中...</div></div>
-  <div class="fb-bar"><a class="fb-btn" href="https://wejot.pro/6404nazh" target="_blank" rel="noopener noreferrer">问题反馈</a><a class="fb-btn" href="https://qm.qq.com/q/Ndo1DG5w4M" target="_blank" rel="noopener noreferrer">QQ 交流群</a><a class="fb-btn" href="https://v.douyin.com/group/503373568153" target="_blank" rel="noopener noreferrer">抖音交流群</a></div>
-  <div class="card remote-update-card" id="remoteUpdateCard" style="margin-top:10px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.68);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.85);box-shadow:0 4px 18px rgba(0,0,0,.04)"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><span style="font-size:13px;font-weight:600;color:#1f2937">远程更新与订阅</span><a href="https://luna.2609026.xyz/" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#1677ff;text-decoration:none">NAS 更新中心 ↗</a></div><div style="margin-top:6px"><div style="font-size:11px;color:#5b6472;margin-bottom:3px">模块订阅地址（.sgmodule）</div><div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap"><input type="text" readonly="readonly" value="https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule" onclick="this.select()" style="flex:1 1 180px;min-width:0;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.8);color:#1f2937;box-sizing:border-box"><button type="button" data-url="https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule" onclick="var u=this.getAttribute('data-url');var self=this;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){self.textContent='已复制 ✓'},function(){prompt('请复制地址',u)})}else{prompt('请复制地址',u)}" style="flex:0 0 auto;padding:6px 12px;font-size:12px;border:none;border-radius:8px;background:#1677ff;color:#fff;cursor:pointer">复制</button></div></div><div style="margin-top:6px"><div style="font-size:11px;color:#5b6472;margin-bottom:3px">远程更新脚本地址（script-path）</div><div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap"><input type="text" readonly="readonly" value="https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js" onclick="this.select()" style="flex:1 1 180px;min-width:0;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.8);color:#1f2937;box-sizing:border-box"><button type="button" data-url="https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js" onclick="var u=this.getAttribute('data-url');var self=this;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){self.textContent='已复制 ✓'},function(){prompt('请复制地址',u)})}else{prompt('请复制地址',u)}" style="flex:0 0 auto;padding:6px 12px;font-size:12px;border:none;border-radius:8px;background:#1677ff;color:#fff;cursor:pointer">复制</button></div></div><div style="font-size:11px;color:#6b7280;margin-top:7px">由香港服务器 NAS 分发 · 远程更新已接入新域名 https://luna.2609026.xyz/</div><div style="margin-top:8px;padding-top:7px;border-top:1px dashed rgba(0,0,0,.08)"><div style="font-size:11px;color:#5b6472;margin-bottom:3px">GitHub 备用脚本下载直链（NAS 断线时备用）</div><div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap"><input type="text" readonly="readonly" value="https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/shadowrocket/netease-ios-all-channels.js" onclick="this.select()" style="flex:1 1 180px;min-width:0;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.8);color:#1f2937;box-sizing:border-box"><button type="button" data-url="https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/shadowrocket/netease-ios-all-channels.js" onclick="var u=this.getAttribute('data-url');var self=this;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){self.textContent='已复制 ✓'},function(){prompt('请复制地址',u)})}else{prompt('请复制地址',u)}" style="flex:0 0 auto;padding:6px 12px;font-size:12px;border:none;border-radius:8px;background:#1677ff;color:#fff;cursor:pointer">复制</button></div><div style="font-size:10px;color:#6b7280;margin-top:5px;line-height:1.5">NAS 断线时可先用上方 .js 直链下载脚本备用；订阅更新仍以上方 NAS 地址为准，NAS 恢复后切回主线路即可。 <a href="https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/shadowrocket/netease-ios-all-channels.js" target="_blank" rel="noopener noreferrer" style="color:#1677ff;text-decoration:none">打开备用直链 ↗</a></div></div></div>
-  <div class="foot"><div class="upd-bar"><button type="button" class="log-btn" id="openChangelogBtn">更新日志</button><button type="button" class="log-btn" id="checkUpdBtn">检查更新</button><button type="button" class="log-btn" id="clearWebCacheBtn">清除网页缓存</button><span class="upd-ver-tag" id="updCurVerTag"></span></div>脚本版本 SR-1333（部分功能由 AI 生成存在版本不稳定因素） ｜ 切换模式或账号后，划掉游戏后台重开生效；第三方渠道服请点「渠道服秒登(扫码)」。<br>此版本为原作者修改版本 ｜ 原作者：<a href="https://github.com/Naptila/netease-android" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Naptila</a></div>
+  <div class="foot">切换模式或账号后，在游戏内重新登录或重开生效；第三方渠道服请点「渠道服秒登(扫码)」或「扫码登录」。<div class="fver"><span>${SCRIPT_TAG} · 原版v2.1.4</span><span id="updCurVerTag" style="display:none"></span><span>·</span><button type="button" class="fver-btn" onclick="openChangelog()">更新日志</button><span>·</span><button type="button" class="fver-btn" id="chkUpdBtn" onclick="checkUpdate(true)">检查更新</button><span>·</span><button type="button" class="fver-btn" id="spoofPickerBtn">设备伪装</button><span>·</span><button type="button" class="fver-btn" id="clearWebCacheBtn">清除网页缓存</button></div></div>
 </div>
-<div class="modal" id="changelogModal"><div class="mbox" style="max-width:440px"><div class="title">更新日志</div><div id="clCurLine" style="font-size:12px;color:var(--muted);margin-top:4px"></div><div class="cl-body" id="changelogBody"></div><div class="btns" style="margin-top:14px"><button type="button" class="btn sm" id="closeChangelogBtn">关闭</button></div></div></div>
-<div class="modal" id="impUpdModal"><div class="mbox" style="max-width:440px"><div class="title" style="color:var(--danger)">重要更新通知</div><div class="cl-body" id="impUpdBody"></div><div class="btns" id="impUpdBtns" style="margin-top:14px;flex-wrap:wrap"></div></div></div>
 <div class="modal" id="qrModal"><div class="mbox">
   <div class="title" id="qrTitle">扫码登录</div>
   <div id="qrBox">加载中...</div>
@@ -8906,6 +7745,7 @@ body{background:linear-gradient(155deg,#eef2ff 0%,#f5f3ff 38%,#ecfeff 100%) fixe
   <div class="tip" id="qrTip"></div>
   <div class="btns" style="justify-content:center">
     <a class="btn primary" id="qrWebBtn" target="_blank" style="display:none">本机网页登录</a>
+    <button type="button" class="primary" id="qrGrantBtn" onclick="confirmQrGrant()" style="display:none">确认授权</button>
     <button class="ghost" onclick="closeQr()">关闭</button>
   </div>
 </div></div>
@@ -8920,291 +7760,37 @@ body{background:linear-gradient(155deg,#eef2ff 0%,#f5f3ff 38%,#ecfeff 100%) fixe
       <input id="ucCode" type="tel" maxlength="6" placeholder="短信验证码">
       <button class="ghost" id="ucSendBtn" onclick="ucSend()">发送验证码</button>
     </div>
+    <div id="m233CapBox" class="cap-box">
+      <div class="cap-hd"><span id="m233CapTip">向右拖动滑块完成拼图</span><button type="button" class="ghost sm" onclick="m233ReloadCaptcha()">换一张</button></div>
+      <div id="m233CapStage" class="cap-stage">
+        <img id="m233CapBg" class="cap-bg" alt="">
+        <img id="m233CapPiece" class="cap-piece" alt="">
+      </div>
+      <div id="m233CapTrack" class="cap-track">
+        <div id="m233CapFill" class="cap-fill"></div>
+        <div id="m233CapHint" class="cap-hint">向右拖动滑块对齐缺口</div>
+        <div id="m233CapThumb" class="cap-thumb">&rarr;</div>
+      </div>
+    </div>
     <div class="btns" style="justify-content:center;margin-top:12px">
       <button class="primary" id="ucLoginBtn" onclick="ucSubmit()">登录</button>
       <button class="ghost" onclick="closeUc()">关闭</button>
     </div>
   </div>
-  <div id="ucStep2" style="display:none">
-    <div class="tip" id="ucStep2Tip">该手机号下有多个游戏账号，请选择一个：</div>
-    <div id="ucAccts"></div>
-    <div class="btns" style="justify-content:center;margin-top:10px">
-      <button class="ghost" onclick="closeUc()">取消</button>
-    </div>
-  </div>
   <div class="status" id="ucStatus"></div>
 </div></div>
+<div class="modal" id="clModal"><div class="mbox cl-box">
+  <div class="title">更新日志</div>
+  <div class="cl-body" id="clBody"><div class="cl-empty">加载中...</div></div>
+  <div class="btns" style="justify-content:center">
+    <a class="btn ghost sm" href="https://github.com/Lunaoc123/netease-android/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">GitHub 查看 ↗</a>
+    <button class="primary sm" onclick="closeChangelog()">关闭</button>
+  </div>
+</div></div>
 <div class="toast" id="toast"></div>
+
+<div class="modal" id="impUpdModal"><div class="mbox" style="max-width:440px"><div class="title" style="color:var(--danger)">重要更新通知</div><div class="cl-body" id="impUpdBody"></div><div class="btns" id="impUpdBtns" style="margin-top:14px;flex-wrap:wrap"></div></div></div>
 <script>
-var verifyingKey="";
-var verifyState={};
-var lastUpdInfo=null;
-var autoPopupCfgVer=0;
-var manualUpdBusy=false;
-
-function vKey(ch,aid){return (curGame||"")+":"+String(ch||"")+":"+String(aid||"");}
-
-async function verifyChannel(ch,aid,name){
-  var key=vKey(ch,aid);
-  if(verifyingKey===key)return;
-  verifyingKey=key;
-  if(lastState)renderAll(lastState);
-  var shouldRefresh=false;
-  try{
-    var r=await api("verify?ch="+encodeURIComponent(ch)+"&aid="+encodeURIComponent(aid||""));
-    if(r&&r.ok){
-      var resKey=vKey(ch,r.accountId||aid);
-      verifyState[resKey]={status:r.status||"network_error",message:r.message||"",ts:Date.now()};
-      var label=name||ch;
-      if(r.status==="valid"){
-        toast("「"+label+"」"+(r.nick?r.nick+"：":"")+(r.message||"凭证有效"));
-        shouldRefresh=true;
-      }else if(r.status==="local_ok"){
-        toast("「"+label+"」"+(r.message||"本地凭据已保存"));
-      }else if(r.status==="expired"){
-        toast("「"+label+"」"+(r.message||"凭证已过期，请重新登录"));
-      }else{
-        toast("「"+label+"」"+(r.message||"网络异常，请稍后重试"));
-      }
-    }else{
-      toast("验活失败："+String((r&&r.error)||"该渠道尚未登录"));
-    }
-  }catch(e){
-    toast("验活请求异常，请检查网络后重试");
-  }finally{
-    verifyingKey="";
-    if(lastState)renderAll(lastState);
-    if(shouldRefresh)refresh();
-  }
-}
-
-function renderChangelogHtml(items,curNum){
-  if(!Array.isArray(items)||!items.length)return '<div class="cl-note">暂无更新日志。</div>';
-  var h="";
-  for(var i=0;i<items.length;i++){
-    var it=items[i]||{};
-    var vn=Number(it.version)||0;
-    var badges="";
-    if(curNum&&vn>curNum)badges+='<span class="cl-badge new">新版本</span>';
-    if(it.configRequired)badges+='<span class="cl-badge cfg">需重新导入配置</span>';
-    h+='<div class="cl-entry"><div class="cl-head"><span>版本 '+vn+'</span>'+badges+(it.date?'<span class="cl-date">'+esc(it.date)+'</span>':'')+'</div><ul class="cl-list">';
-    var arr=Array.isArray(it.items)?it.items:[];
-    for(var j=0;j<arr.length;j++)h+='<li>'+esc(String(arr[j]))+'</li>';
-    h+='</ul></div>';
-  }
-  return h;
-}
-
-function openModalById(id){var m=document.getElementById(id);if(m)m.classList.add("open");}
-function closeModalById(id){var m=document.getElementById(id);if(m)m.classList.remove("open");}
-
-async function openChangelog(){
-  openModalById("changelogModal");
-  var bodyEl=document.getElementById("changelogBody");
-  var lineEl=document.getElementById("clCurLine");
-  if(lastUpdInfo){
-    if(lineEl)lineEl.textContent="当前版本："+lastUpdInfo.currentTag+(lastUpdInfo.remoteTag?(" · 远端最新："+lastUpdInfo.remoteTag):"");
-    if(bodyEl)bodyEl.innerHTML=renderChangelogHtml(lastUpdInfo.changelog,lastUpdInfo.currentNum);
-  }else{
-    if(lineEl)lineEl.textContent="正在读取本地更新日志...";
-  }
-  try{
-    var r=await api("update/changelog");
-    if(r&&r.ok){
-      lastUpdInfo=r;
-      if(lineEl)lineEl.textContent="当前版本："+r.currentTag+(r.remoteTag?(" · 远端最新："+r.remoteTag):"");
-      if(bodyEl)bodyEl.innerHTML=renderChangelogHtml(r.changelog,r.currentNum);
-    }
-  }catch(e){}
-  try{
-    var r2=await api("update/check");
-    if(r2&&r2.ok){
-      lastUpdInfo=r2;
-      if(document.getElementById("changelogModal")&&document.getElementById("changelogModal").classList.contains("open")){
-        if(lineEl)lineEl.textContent="当前版本："+r2.currentTag+(r2.remoteTag?(" · 远端最新："+r2.remoteTag):"")+(r2.remoteOk?"":"（离线缓存/本地日志）");
-        if(bodyEl)bodyEl.innerHTML=renderChangelogHtml(r2.changelog,r2.currentNum);
-      }
-    }
-  }catch(e){}
-}
-
-function openImpUpdModal(info){
-  info=info||lastUpdInfo;
-  if(!info)return;
-  lastUpdInfo=info;
-  var bodyEl=document.getElementById("impUpdBody");
-  var btnsEl=document.getElementById("impUpdBtns");
-  var desc=info.summary||"本次更新更换了拦截规则或三端模块配置，仅点「同步脚本」不会完全生效，必须重新获取并导入最新配置文件。";
-  var bh='<div style="font-size:13px;line-height:1.6;color:var(--text)">'+esc(desc)+'</div>'
-    +'<div style="font-size:12px;line-height:1.6;color:var(--muted);margin-top:8px">重新导入配置文件不会删除面板里已保存的登录账号。导入后点下方「我已重新导入」即可关闭提醒。</div>'
-    +'<a class="imp-link-row" href="'+esc(info.configDownloadUrl)+'" target="_blank" rel="noopener noreferrer">重新获取配置文件 ↗</a>'
-    +'<div style="font-size:12px;color:var(--muted);margin-top:10px">脚本同步直链（便于核对脚本是否最新）：</div>'
-    +'<input class="imp-input" readonly value="'+esc(info.scriptDownloadUrl)+'" onclick="this.select()"/>';
-  var recentLogs=(info.changelog||[]).slice(0,2);
-  if(recentLogs.length)bh+='<div style="margin-top:10px;font-size:12px;font-weight:700;color:var(--text)">本次更新内容：</div>'+renderChangelogHtml(recentLogs,info.currentNum);
-  if(bodyEl)bodyEl.innerHTML=bh;
-  if(btnsEl){
-    btnsEl.innerHTML='<button type="button" class="btn sm primary" data-ua="confirm_cfg">我已重新导入，不再提醒</button>'
-      +'<button type="button" class="btn sm" data-ua="dismiss_close">稍后提醒</button>';
-  }
-  openModalById("impUpdModal");
-}
-
-function renderUpdateNotice(info,manual){
-  if(!info||!info.ok)return;
-  lastUpdInfo=info;
-  var vt=document.getElementById("updCurVerTag");
-  if(vt)vt.textContent=info.currentTag||"";
-  var box=document.getElementById("updateNoticeBox");
-  if(box){
-    if(info.needReimportBanner){
-      box.innerHTML='<div class="upd-banner imp"><div class="ub-title">⚠ 重要更新：需重新获取并导入配置文件</div>'
-        +'<div class="ub-desc">'+esc(info.summary||"当前版本包含配置变更，仅同步脚本不会完全生效，请重新获取并导入配置文件。")+'</div>'
-        +'<div class="ub-btns"><a class="ub-btn primary" href="'+esc(info.configDownloadUrl)+'" target="_blank" rel="noopener noreferrer">重新获取配置文件 ↗</a>'
-        +'<button type="button" class="ub-btn" data-ua="confirm_cfg">我已重新导入</button>'
-        +'<button type="button" class="ub-btn" data-ua="open_imp">查看详情</button></div></div>';
-    }else if(info.hasNewVersion&&(manual||Number(info.dismissedNum||0)<Number(info.remoteNum||0))){
-      box.innerHTML='<div class="upd-banner"><div class="ub-title">发现新版本 '+esc(info.remoteTag||"")+'</div>'
-        +'<div class="ub-desc">当前 '+esc(info.currentTag||"")+(info.summary?(' · '+esc(info.summary)):" · 更新内容已写入更新日志，可查看详情")+'</div>'
-        +'<div class="ub-btns"><button type="button" class="ub-btn primary" data-ua="open_log">查看更新日志</button>'
-        +'<a class="ub-btn" href="'+esc(info.configDownloadUrl)+'" target="_blank" rel="noopener noreferrer">获取配置文件</a>'
-        +'<button type="button" class="ub-btn" data-ua="dismiss">忽略此版本</button></div></div>';
-    }else{
-      box.innerHTML="";
-    }
-  }
-  if(info.showAutoPopup&&Number(info.cfgVer||0)!==autoPopupCfgVer){
-    autoPopupCfgVer=Number(info.cfgVer||0);
-    openImpUpdModal(info);
-  }
-}
-
-async function manualCheckUpdate(){
-  if(manualUpdBusy)return;
-  manualUpdBusy=true;
-  var btn=document.getElementById("checkUpdBtn");
-  if(btn){btn.disabled=true;btn.textContent="检查中...";}
-  try{
-    var r=await api("update/check?force=1");
-    if(r&&r.ok){
-      if(r.remoteOk){
-        renderUpdateNotice(r,true);
-        if(r.needReimportBanner){
-          openImpUpdModal(r);
-        }else if(r.hasNewVersion){
-          toast("发现新版本 "+(r.remoteTag||"")+"，查看最新更新日志");
-          openChangelog();
-        }else{
-          toast("当前已是最新版本（"+(r.currentTag||"")+"）");
-        }
-      }else{
-        toast("暂时连不上更新服务器，已打开本地更新日志");
-        openChangelog();
-      }
-    }else{
-      toast("检查更新失败，请稍后重试");
-    }
-  }catch(e){
-    toast("检查更新网络异常，请稍后重试");
-  }finally{
-    manualUpdBusy=false;
-    if(btn){btn.disabled=false;btn.textContent="检查更新";}
-  }
-}
-
-async function handleUpdateAction(act){
-  if(!lastUpdInfo)return;
-  if(act==="open_log"){openChangelog();return;}
-  if(act==="open_imp"){openImpUpdModal(lastUpdInfo);return;}
-  if(act==="dismiss"){
-    var v=String(lastUpdInfo.remoteNum||lastUpdInfo.notifyNum||lastUpdInfo.currentNum||"");
-    try{
-      var r=await api("update/dismiss?v="+encodeURIComponent(v));
-      if(r&&r.ok){r.remoteOk=lastUpdInfo.remoteOk;renderUpdateNotice(r,false);toast("已忽略该版本更新提示");}
-    }catch(e){toast("操作失败，请稍后重试");}
-    return;
-  }
-  if(act==="dismiss_close"){
-    closeModalById("impUpdModal");
-    var v2=String(lastUpdInfo.cfgVer||lastUpdInfo.notifyNum||lastUpdInfo.remoteNum||"");
-    try{await api("update/dismiss?v="+encodeURIComponent(v2));}catch(e){}
-    try{var r2=await api("update/changelog");if(r2&&r2.ok){r2.remoteOk=lastUpdInfo.remoteOk;renderUpdateNotice(r2,false);}}catch(e){}
-    return;
-  }
-  if(act==="confirm_cfg"){
-    var cv=String(lastUpdInfo.cfgVer||lastUpdInfo.currentNum||"");
-    try{
-      var r3=await api("update/confirm_cfg?v="+encodeURIComponent(cv));
-      if(r3&&r3.ok){
-        r3.remoteOk=lastUpdInfo.remoteOk;
-        renderUpdateNotice(r3,false);
-        closeModalById("impUpdModal");
-        toast("已记录重新导入确认，本次配置提醒已关闭");
-      }
-    }catch(e){toast("操作失败，请稍后重试");}
-  }
-}
-
-async function autoCheckUpdateOnce(){
-  try{
-    var r=await api("update/check");
-    if(r&&r.ok)renderUpdateNotice(r,false);
-  }catch(e){}
-}
-
-(function bindUpdateUi(){
-  var cBtn=document.getElementById("openChangelogBtn");
-  if(cBtn)cBtn.addEventListener("click",function(){openChangelog();});
-  var ccBtn=document.getElementById("closeChangelogBtn");
-  if(ccBtn)ccBtn.addEventListener("click",function(){closeModalById("changelogModal");});
-  var clM=document.getElementById("changelogModal");
-  if(clM)clM.addEventListener("click",function(e){if(e.target===clM)closeModalById("changelogModal");});
-  var impM=document.getElementById("impUpdModal");
-  if(impM)impM.addEventListener("click",function(e){
-    if(e.target===impM)closeModalById("impUpdModal");
-    var b=e.target&&e.target.closest?e.target.closest("[data-ua]"):null;
-    if(b)handleUpdateAction(b.getAttribute("data-ua"));
-  });
-  var ckBtn=document.getElementById("checkUpdBtn");
-  if(ckBtn)ckBtn.addEventListener("click",function(){manualCheckUpdate();});
-  var ccbBtn=document.getElementById("clearWebCacheBtn");
-  if(ccbBtn)ccbBtn.addEventListener("click",function(){clearWebCacheAction();});
-  var clearCacheBusy=false;
-  async function clearWebCacheAction(){
-    if(clearCacheBusy)return;
-    clearCacheBusy=true;
-    var btn=document.getElementById("clearWebCacheBtn");
-    if(btn){btn.disabled=true;btn.textContent="清理中...";}
-    var backendOk=false;
-    try{
-      var r=await api("cache/clear",{cache:"no-store"});
-      backendOk=!!(r&&r.ok);
-    }catch(e){backendOk=false;}
-    try{
-      if(window.caches&&typeof window.caches.keys==="function"){
-        var ckeys=await window.caches.keys();
-        for(var ci=0;ci<ckeys.length;ci++){try{await window.caches.delete(ckeys[ci]);}catch(e1){}}
-      }
-    }catch(e){}
-    try{if(typeof apiInflightGet==="object"&&apiInflightGet){for(var ck in apiInflightGet){if(Object.prototype.hasOwnProperty.call(apiInflightGet,ck))delete apiInflightGet[ck];}}}catch(e){}
-    try{fetch(location.href.split("#")[0],{cache:"reload",credentials:"same-origin"}).catch(function(){});}catch(e){}
-    try{api("update/changelog").then(function(u){if(u&&u.ok&&typeof renderUpdateNotice==="function")renderUpdateNotice(u,false);}).catch(function(){});}catch(e){}
-    try{if(typeof refresh==="function")refresh();}catch(e){}
-    if(btn){btn.disabled=false;btn.textContent="已清理 ✓";}
-    if(backendOk){toast("已清除网页缓存，已保存账号不受影响");}
-    else{toast("网页缓存已清理，面板缓存稍后自动重试");}
-    setTimeout(function(){if(btn){btn.textContent="清除网页缓存";}clearCacheBusy=false;},1800);
-  }
-  var nb=document.getElementById("updateNoticeBox");
-  if(nb)nb.addEventListener("click",function(e){
-    var b=e.target&&e.target.closest?e.target.closest("[data-ua]"):null;
-    if(b)handleUpdateAction(b.getAttribute("data-ua"));
-  });
-  var vt=document.getElementById("updCurVerTag");
-  if(vt)vt.textContent="";
-  setTimeout(function(){autoCheckUpdateOnce();},1500);
-})();
-
 // Minimal pure-JS QR Code (Byte mode, ECC-L, Versions 1..14, up to 458 UTF-8 bytes)
 const QR=(()=>{
 const EXP=new Uint8Array(512),LOG=new Uint8Array(256);
@@ -9296,10 +7882,13 @@ const PANEL_PREFIX="${PANEL_PATH}";
 let curGame=(new URLSearchParams(location.search)).get("game")||"";
 let curGameName="当前游戏";
 let curSelCh="",lastState=null;
-let pollTimer=null,activeQrCh=null,polling=false,toastTimer=null;
+let pollTimer=null,activeQrCh=null,polling=false,pollAbort=null,pollSeq=0,qrDone=true,lastResumeAt=0,toastTimer=null;
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function toast(m){const t=document.getElementById("toast");t.textContent=m;t.style.display="block";if(toastTimer)clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display="none",2200);}
 function withGame(p){if(!curGame)return p;return p+(p.indexOf("?")>=0?"&":"?")+"game="+encodeURIComponent(curGame);}
+let verifyingKey="";const verifyState={};
+function vKey(ch,aid){return curGame+":"+ch+":"+(aid||"");}
+function clearVerifyChannel(ch){const p=curGame+":"+ch+":";for(const k of Object.keys(verifyState)){if(k.indexOf(p)===0)delete verifyState[k];}}
 async function api(p,opt){const r=await fetch(PANEL_PREFIX+"/api/"+withGame(p),opt);return r.json();}
 function renderAll(st){
   if(!st)return;
@@ -9334,16 +7923,6 @@ function renderAll(st){
   }
   html+='<div class="div"></div>';
   html+='<div class="opt"><div><div class="ot">记住扫码账号</div><div class="od">通用扫码登录免重复扫码</div></div><label class="sw"><input type="checkbox" id="qrRemToggle"'+(st.qrRemember?' checked':'')+'><span></span></label></div>';
-  const spCur=st.deviceSpoof||"off";
-  html+='<div class="div"></div>';
-  html+='<div class="opt" style="display:block"><div><div class="ot">设备伪装（安卓）</div><div class="od">改写渠道登录与网易 uni_sauth 上报的设备机型；仅作设备指纹伪装，不保证避免封号</div></div>';
-  html+='<div class="off-grid" style="grid-template-columns:repeat(3,1fr);margin-top:9px">';
-  [["off","关闭"],["mi15","小米 15"],["mi18","小米 18"]].forEach(function(sp){
-    html+='<button type="button" class="off-btn'+(spCur===sp[0]?' active':'')+'" data-act="spoof" data-id="'+sp[0]+'" style="justify-content:center;padding:9px 6px;font-size:12px">'+sp[1]+'</button>';
-  });
-  html+='</div>';
-  if(spCur!=="off") html+='<div class="od" style="margin-top:7px;color:var(--accent)">当前伪装：'+(spCur==="mi18"?"小米 18（安卓 17）":"小米 15（安卓 15）")+' · 重启游戏后生效</div>';
-  html+='</div>';
   if(st.appScheme){
     html+='<div class="div"></div>';
     html+='<div class="opt"><div class="ot">启动 '+esc(curGameName)+'</div><a class="btn sm primary" style="white-space:nowrap" href="'+esc(st.appScheme)+'://">打开游戏 ↗</a></div>';
@@ -9356,42 +7935,40 @@ function renderAll(st){
     html+='<div class="cgrid">'+chModes.map(m=>{
       const cnt=Array.isArray(m.accounts)?m.accounts.length:(m.loggedIn?1:0);
       const cls=(m.active?' active':'')+(selCh&&selCh.id===m.id?' sel':'');
-      const stTxt=m.active?'生效中':(cnt>1?(cnt+'个号'):(cnt===1?'已存':'未登录'));
-      const stCls=m.active?' on':(cnt>0?' ok':'');
+      const curAid=m.activeAccountId||(Array.isArray(m.accounts)&&m.accounts[0]?m.accounts[0].id:"");
+      const vst=curAid?verifyState[vKey(m.id,curAid)]:null;
+      const isExp=Boolean(vst&&vst.status==="expired");
+      const stTxt=isExp?'已过期':(m.active?'生效中':(cnt>1?(cnt+'个号'):(cnt===1?'已存':'未登录')));
+      const stCls=isExp?' warn':(m.active?' on':(cnt>0?' ok':''));
       return '<button type="button" class="ctile'+cls+'" data-act="focus_ch" data-id="'+esc(m.id)+'"><span class="cn">'+esc(m.shortName||m.name)+'</span><span class="cs'+stCls+'">'+stTxt+'</span></button>';
     }).join("")+'</div>';
 
     if(selCh){
       const accts=Array.isArray(selCh.accounts)?selCh.accounts:[];
-      const addLabel=accts.length>0?'+ 添加账号':(selCh.id==="douyin"?'短信登录':(selCh.auth==="redirect"?'网页登录':(selCh.auth==="sms"?'短信登录':'扫码登录')));
+      const curAcct=accts.length>0?(accts.find(a=>a.id===selCh.activeAccountId)||accts[0]):null;
+      const curAid=curAcct?curAcct.id:"";
+      const vk=curAid?vKey(selCh.id,curAid):"";
+      const isVer=Boolean(vk&&verifyingKey===vk);
+      const vst=vk?(verifyState[vk]||null):null;
+      const addLabel=accts.length>0?'+ 添加账号':'登录';
       let addBtn="";
-      if(selCh.id==="nearme_vivo"){
-        addBtn='<span style="display:inline-flex;gap:8px;align-items:center"><a class="btn sm" href="'+PANEL_PREFIX+'/start/nearme_vivo?game='+encodeURIComponent(curGame)+'&web=1">网页登录</a><button type="button" class="sm primary" data-act="qr" data-id="nearme_vivo" data-name="VIVO">扫码登录</button></span>';
-      }else if(selCh.id==="oppo"){
-        addBtn='<span style="display:inline-flex;gap:8px;align-items:center"><a class="btn sm" href="'+PANEL_PREFIX+'/start/oppo?game='+encodeURIComponent(curGame)+'">网页登录</a><button type="button" class="sm primary" data-act="qr" data-id="oppo" data-name="OPPO">扫码登录</button></span>';
-      }else if(selCh.id==="douyin"){
-        addBtn='<button type="button" class="sm primary" data-act="sms" data-id="douyin" data-name="抖音">'+addLabel+'</button>';
+      if(selCh.id==="nearme_vivo"||selCh.id==="oppo"){
+        addBtn='<button type="button" class="sm primary" data-act="qr" data-id="'+esc(selCh.id)+'" data-name="'+esc(selCh.name)+'">'+addLabel+'</button>';
       }else if(selCh.auth==="redirect"){
         addBtn='<a class="btn sm primary" href="'+PANEL_PREFIX+'/start/'+encodeURIComponent(selCh.id)+'?game='+encodeURIComponent(curGame)+'">'+addLabel+'</a>';
+      }else if(selCh.auth==="douyin_sms"){
+        addBtn='<button type="button" class="sm primary" data-act="douyin" data-id="'+esc(selCh.id)+'" data-name="'+esc(selCh.shortName||selCh.name)+'">'+addLabel+'</button>';
       }else if(selCh.auth==="sms"){
         addBtn='<button type="button" class="sm primary" data-act="sms" data-id="'+esc(selCh.id)+'" data-name="'+esc(selCh.shortName||selCh.name)+'">'+addLabel+'</button>';
       }else{
         addBtn='<button type="button" class="sm primary" data-act="qr" data-id="'+esc(selCh.id)+'" data-name="'+esc(selCh.name)+'">'+addLabel+'</button>';
       }
-      var __vAcct=accts.find(a=>a.id===selCh.activeAccountId)||accts[0],__vAid=__vAcct?__vAcct.id:"",__vKey=(curGame||"")+":"+selCh.id+":"+__vAid,__vSt=verifyState[__vKey],__vCls="vbtn",__vTag="";
-if(__vSt&&__vSt.status==="valid"){__vCls+=" ok";__vTag='<span class="vtag ok">有效</span>';}
-else if(__vSt&&__vSt.status==="local_ok"){__vCls+=" ok";__vTag='<span class="vtag ok">已保存</span>';}
-else if(__vSt&&__vSt.status==="expired"){__vCls+=" exp";__vTag='<span class="vtag exp">已过期</span>';}
-else if(__vSt&&__vSt.status==="network_error"){__vTag='<span class="vtag net">网络异常</span>';}
-if(accts.length>0&&verifyingKey===__vKey)__vCls+=" spin";
-var __vBtnHtml=accts.length>0?('<button type="button" class="'+__vCls+'" data-act="verify" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(__vAid)+'" data-name="'+esc(selCh.name)+'" title="检测并刷新当前凭据是否有效" aria-label="验活"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>'):"";
-html+='<div class="detail"><div class="dhead"><div class="dtitle">'+esc(selCh.name)+'</div><div class="dacts">'+__vTag+__vBtnHtml+addBtn+'</div></div>';
-      if(selCh.id==="oppo"||selCh.id==="nearme_vivo"){const _srcDoc=selCh.id==="oppo"?"https://github.com/Lunaoc123/netease-android/tree/main/references/oppo-vivo-qr/oppo-qr":"https://github.com/Lunaoc123/netease-android/tree/main/references/oppo-vivo-qr/vivo-qr";html+='<div style="margin:4px 0 6px;font-size:10px;color:#6b7280;line-height:1.5">参考来源：KKeygen/idv-login 等开源实现 <a href="'+_srcDoc+'" target="_blank" rel="noopener noreferrer" style="color:#1677ff;text-decoration:underline">查看来源与说明 ↗</a></div>';}
+      const vCls="vbtn"+(isVer?" spin":(vst&&vst.status==="expired"?" exp":""));
+      const verBtn=accts.length>0?('<button type="button" class="'+vCls+'" title="刷新并检测凭证" aria-label="刷新并检测凭证" data-act="verify" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(curAid)+'" data-name="'+esc(selCh.shortName||selCh.name)+'"'+(verifyingKey?' disabled':'')+'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></button>'):"";
+      html+='<div class="detail"><div class="dhead"><div class="dtitle">'+esc(selCh.name)+'</div><div class="dacts">'+verBtn+addBtn+'</div></div>';
       if(accts.length===0){
         html+='<div class="dempty">暂无已存账号 · '+esc(selCh.desc)+'</div>';
       }else{
-        const curAcct=accts.find(a=>a.id===selCh.activeAccountId)||accts[0];
-        const curAid=curAcct?curAcct.id:"";
         html+='<div class="abar"><select class="asel'+(selCh.active?' on':'')+'" data-act="acct_sel" data-ch="'+esc(selCh.id)+'">'+
           accts.map(a=>{
             const isSel=a.id===curAid;
@@ -9400,8 +7977,9 @@ html+='<div class="detail"><div class="dhead"><div class="dtitle">'+esc(selCh.na
           }).join("")+'</select>'+
           (selCh.active?'':'<button type="button" class="usebtn primary" data-act="pick_acct" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(curAid)+'">启用</button>')+
           '<button type="button" class="adel" title="移除当前账号" data-act="del_acct" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(curAid)+'">&times;</button></div>';
-        if(curAcct&&(selCh.id==="nearme_vivo"||selCh.id==="oppo")&&Array.isArray(curAcct.subAccounts)&&curAcct.subAccounts.length>1){
-          html+='<div class="subrow"><select class="subsel" data-act="'+(selCh.id==="oppo"?"oppo_sub":"vivo_sub")+'">'+
+        if(curAcct&&(selCh.id==="nearme_vivo"||selCh.id==="oppo"||selCh.id==="uc_platform")&&Array.isArray(curAcct.subAccounts)&&curAcct.subAccounts.length>1){
+          const subAct=selCh.id==="oppo"?"oppo_sub":(selCh.id==="uc_platform"?"uc_sub":"vivo_sub");
+          html+='<div class="subrow"><select class="subsel" data-act="'+subAct+'">'+
             curAcct.subAccounts.map(s=>'<option value="'+esc(s.subOpenId)+'"'+(s.subOpenId===curAcct.subOpenId?' selected':'')+'>小号：'+esc(s.nickName)+'</option>').join("")+
             '</select></div>';
         }
@@ -9432,7 +8010,7 @@ document.getElementById("list").addEventListener("click",e=>{
   else if(act==="del_acct")removeAccount(b.dataset.ch,b.dataset.aid);
   else if(act==="verify")verifyChannel(b.dataset.ch,b.dataset.aid,b.dataset.name||b.dataset.ch);
   else if(act==="qr")openQr(id,b.dataset.name||id);
-  else if(act==="spoof")setSpoof(id);
+  else if(act==="douyin")openDouyinModal(id);
   else if(act==="sms"||act==="uc")openUc(id||"uc_platform",b.dataset.name||"");
 });
 document.getElementById("list").addEventListener("change",async e=>{
@@ -9448,70 +8026,230 @@ document.getElementById("list").addEventListener("change",async e=>{
   if(s.dataset.act==="acct_sel")selectAccount(s.dataset.ch,s.value);
   else if(s.dataset.act==="vivo_sub")selectVivoSub(s.value);
   else if(s.dataset.act==="oppo_sub")selectOppoSub(s.value);
+  else if(s.dataset.act==="uc_sub")selectUcSub(s.value);
 });
 async function setMode(id){await api("mode?id="+encodeURIComponent(id));toast("已切换，请重新登录 "+curGameName);refresh();}
-async function setSpoof(id){const r=await api("device_spoof?mode="+encodeURIComponent(id));toast(r&&r.ok?(id==="mi15"?"已切换设备伪装：小米 15（重启游戏生效）":id==="mi18"?"已切换设备伪装：小米 18（重启游戏生效）":"已关闭设备伪装"):"设备伪装设置失败");refresh();}
 async function selectAccount(ch,aid){const r=await api("account/select?ch="+encodeURIComponent(ch)+"&aid="+encodeURIComponent(aid));if(r.ok){curSelCh=ch;toast("已切换账号，请重新登录 "+curGameName);}else toast("切换失败");refresh();}
-async function removeAccount(ch,aid){const r=await api("account/remove?ch="+encodeURIComponent(ch)+"&aid="+encodeURIComponent(aid));toast(r.ok?"已移除账号":"移除失败");refresh();}
+async function removeAccount(ch,aid){const r=await api("account/remove?ch="+encodeURIComponent(ch)+"&aid="+encodeURIComponent(aid));if(r.ok)delete verifyState[vKey(ch,aid)];toast(r.ok?"已移除账号":"移除失败");refresh();}
+async function verifyChannel(ch,aid,name){
+  if(!ch||verifyingKey)return;
+  const g=curGame,vk=g+":"+ch+":"+(aid||"");
+  verifyingKey=vk;renderAll(lastState);
+  toast("正在检测并刷新「"+name+"」凭证...");
+  try{
+    const r=await api("verify?ch="+encodeURIComponent(ch));
+    verifyingKey="";
+    if(curGame!==g){renderAll(lastState);return;}
+    if(!r||!r.ok){
+      toast("「"+name+"」"+((r&&r.error)||"检测失败"));
+      renderAll(lastState);return;
+    }
+    const resKey=g+":"+ch+":"+(r.accountId||aid||"");
+    verifyState[resKey]={status:r.status,message:r.message||"",ts:Date.now()};
+    if(r.status==="valid"){
+      toast("「"+name+"」"+(r.nick?"（"+r.nick+"）":"")+(r.message||"凭证有效"));
+      await refresh();
+    }else if(r.status==="expired"){
+      toast("「"+name+"」"+(r.message||"凭证已过期，请重新登录"));
+      renderAll(lastState);
+    }else{
+      toast("「"+name+"」检测失败："+(r.message||"网络异常"));
+      renderAll(lastState);
+    }
+  }catch(e){
+    verifyingKey="";
+    toast("「"+name+"」检测异常："+e);
+    renderAll(lastState);
+  }
+}
 async function selectVivoSub(sub){const r=await api("vivo_sub?sub="+encodeURIComponent(sub));toast(r.ok?"已切换 VIVO 小号":"切换失败");refresh();}
 async function selectOppoSub(sub){const r=await api("oppo_sub?sub="+encodeURIComponent(sub));toast(r.ok?"已切换 OPPO 小号":"切换失败");refresh();}
+async function selectUcSub(sub){toast("正在切换九游小号...");const r=await api("uc_sub?sub="+encodeURIComponent(sub));toast(r&&r.ok?"已切换九游小号":((r&&r.error)||"切换失败"));refresh();}
 async function openQr(ch,name){
-  closeQr();activeQrCh=ch;
+  closeQr();activeQrCh=ch;qrDone=true;
   document.getElementById("qrTitle").textContent=curGameName+" · "+name;
-  document.getElementById("qrBox").innerHTML="正在获取二维码...";
+  const qb=document.getElementById("qrBox");qb.style.display="";qb.innerHTML="正在获取二维码...";
   document.getElementById("qrStatus").textContent="初始化中...";
   document.getElementById("qrTip").textContent="";
   document.getElementById("qrWebBtn").style.display="none";
+  const gb=document.getElementById("qrGrantBtn");gb.disabled=false;gb.style.display="none";
   document.getElementById("qrModal").classList.add("open");
   try{
     const r=await api("qr/start?ch="+encodeURIComponent(ch));
-    if(!r.ok){document.getElementById("qrStatus").textContent=r.error||"获取失败";document.getElementById("qrBox").innerHTML="";return;}
+    if(activeQrCh!==ch)return;
+    if(!r.ok){document.getElementById("qrStatus").textContent=r.error||"获取失败";document.getElementById("qrBox").innerHTML="";if(r.webUrl){const wb=document.getElementById("qrWebBtn");wb.href=r.webUrl;wb.textContent=r.webLabel||"网页登录";if(r.webUrl.indexOf("http")===0)wb.setAttribute("target","_blank");else wb.removeAttribute("target");wb.style.display="inline-flex";}return;}
     if(r.kind==="img")document.getElementById("qrBox").innerHTML='<img src="'+r.qrImg+'">';
     else document.getElementById("qrBox").innerHTML=QR.renderSvg(r.qrText);
     document.getElementById("qrTip").textContent=r.tip||"";
     document.getElementById("qrStatus").textContent="等待扫码确认...";
     if(r.webUrl){const wb=document.getElementById("qrWebBtn");wb.href=r.webUrl;wb.textContent=r.webLabel||"本机网页登录";if(r.webUrl.indexOf("http")===0)wb.setAttribute("target","_blank");else wb.removeAttribute("target");wb.style.display="inline-flex";}
-    pollLoop();
+    qrDone=false;pollLoop();
   }catch(e){document.getElementById("qrStatus").textContent="请求异常："+e;}
 }
 async function pollLoop(){
-  if(!activeQrCh||polling)return;
+  if(!activeQrCh||qrDone||polling)return;
+  const ch=activeQrCh,seq=++pollSeq;
   polling=true;
+  let ctrl=null,tm=null;
   try{
-    const ch=activeQrCh;
-    const r=await api("qr/poll?ch="+encodeURIComponent(ch));
-    if(activeQrCh!==ch)return;
+    if(typeof AbortController!=="undefined"){
+      ctrl=new AbortController();pollAbort=ctrl;
+      tm=setTimeout(()=>{try{ctrl.abort();}catch(_){}},10000);
+    }
+    const r=await api("qr/poll?ch="+encodeURIComponent(ch),ctrl?{signal:ctrl.signal}:undefined);
+    if(activeQrCh!==ch||pollSeq!==seq)return;
     if(r.status==="ok"){
-      curSelCh=ch;
+      qrDone=true;curSelCh=ch;clearVerifyChannel(ch);
       document.getElementById("qrStatus").textContent="登录成功："+(r.nick||"");
       toast("登录成功，请重新登录 "+curGameName);setTimeout(()=>{closeQr();refresh();},900);return;
+    }else if(r.status==="need_grant"){
+      qrDone=true;
+      document.getElementById("qrBox").style.display="none";
+      document.getElementById("qrWebBtn").style.display="none";
+      document.getElementById("qrStatus").textContent=r.msg||"该账号尚未授权此游戏";
+      document.getElementById("qrTip").textContent=r.tip||"";
+      const gb=document.getElementById("qrGrantBtn");gb.disabled=false;gb.style.display="inline-flex";
+      return;
     }else if(r.status==="scanned"){
       document.getElementById("qrStatus").textContent="已扫码，请在手机上确认...";
     }else if(r.status==="expired"||r.status==="error"){
+      qrDone=true;
       document.getElementById("qrStatus").textContent=r.msg||"登录失败或已过期";return;
     }
     pollTimer=setTimeout(pollLoop,(ch==="myapp"||ch==="myapp_qq")?1200:1800);
   }catch(e){
-    if(activeQrCh)pollTimer=setTimeout(pollLoop,2500);
-  }finally{polling=false;}
+    if(activeQrCh===ch&&pollSeq===seq&&!qrDone)pollTimer=setTimeout(pollLoop,2000);
+  }finally{
+    if(tm)clearTimeout(tm);
+    if(pollSeq===seq){polling=false;pollAbort=null;}
+  }
 }
-function closeQr(){activeQrCh=null;if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}document.getElementById("qrModal").classList.remove("open");}
-let ucCdTimer=null,ucPendingTicket="",activeSmsCh="uc_platform",activeSmsName="九游";
+function resumeQrPoll(){
+  if(!activeQrCh||qrDone||document.hidden)return;
+  const now=Date.now();if(now-lastResumeAt<300)return;lastResumeAt=now;
+  if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}
+  if(pollAbort){try{pollAbort.abort();}catch(_){}pollAbort=null;}
+  polling=false;pollLoop();
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)resumeQrPoll();});
+window.addEventListener("pageshow",resumeQrPoll);
+window.addEventListener("focus",resumeQrPoll);
+async function confirmQrGrant(){
+  if(!activeQrCh)return;
+  const ch=activeQrCh,gb=document.getElementById("qrGrantBtn");
+  gb.disabled=true;
+  document.getElementById("qrStatus").textContent="正在授权登录...";
+  try{
+    const r=await api("qr/poll?ch="+encodeURIComponent(ch)+"&confirm=1");
+    if(activeQrCh!==ch)return;
+    if(r.status==="ok"){
+      curSelCh=ch;clearVerifyChannel(ch);
+      gb.style.display="none";
+      document.getElementById("qrStatus").textContent="登录成功："+(r.nick||"");
+      toast("登录成功，请重新登录 "+curGameName);setTimeout(()=>{closeQr();refresh();},900);return;
+    }
+    gb.style.display="none";
+    document.getElementById("qrStatus").textContent=r.msg||"授权失败";
+  }catch(e){
+    gb.disabled=false;
+    document.getElementById("qrStatus").textContent="请求异常："+e;
+  }
+}
+function closeQr(){activeQrCh=null;qrDone=true;pollSeq++;polling=false;if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}if(pollAbort){try{pollAbort.abort();}catch(_){}pollAbort=null;}document.getElementById("qrModal").classList.remove("open");}
+let ucCdTimer=null,activeSmsCh="uc_platform",activeSmsName="九游";
+let m233Cap=null,m233CapBusy=false,m233CapTimer=null,m233Drag=null;
+function m233SetSlider(frac){
+  const f=Math.max(0,Math.min(1,Number(frac)||0));
+  const track=document.getElementById("m233CapTrack"),thumb=document.getElementById("m233CapThumb"),fill=document.getElementById("m233CapFill"),piece=document.getElementById("m233CapPiece"),hint=document.getElementById("m233CapHint");
+  if(!track||!thumb||!piece)return;
+  const maxThumb=Math.max(1,track.clientWidth-thumb.offsetWidth-4);
+  const px=f*maxThumb;
+  thumb.style.left=(px+2).toFixed(1)+"px";
+  if(fill)fill.style.width=(px+thumb.offsetWidth/2+2).toFixed(1)+"px";
+  if(hint)hint.style.opacity=f>0.03?"0":"1";
+  if(m233Cap){
+    const maxPct=Math.max(0,1-m233Cap.pieceWidth/m233Cap.bgWidth)*100;
+    piece.style.left=(f*maxPct).toFixed(3)+"%";
+    m233Cap.frac=f;
+  }
+}
+function m233HideCaptcha(){
+  if(m233CapTimer){clearTimeout(m233CapTimer);m233CapTimer=null;}
+  m233Drag=null;m233Cap=null;m233CapBusy=false;
+  const box=document.getElementById("m233CapBox"),thumb=document.getElementById("m233CapThumb");
+  if(box)box.style.display="none";
+  if(thumb)thumb.classList.remove("busy");
+  m233SetSlider(0);
+}
+function ucStartCountdown(len){
+  const btn=document.getElementById("ucSendBtn"),st=document.getElementById("ucStatus"),ci=document.getElementById("ucCode");
+  if(ci&&len)ci.maxLength=len;
+  st.textContent="验证码已发送，请查收短信";
+  btn.disabled=true;let sec=60;btn.textContent=sec+"s";
+  if(ucCdTimer)clearInterval(ucCdTimer);
+  ucCdTimer=setInterval(()=>{sec--;if(sec<=0){clearInterval(ucCdTimer);ucCdTimer=null;btn.disabled=false;btn.textContent="重新发送";}else btn.textContent=sec+"s";},1000);
+}
+async function m233ReloadCaptcha(){
+  if(activeSmsCh!=="m233")return;
+  const box=document.getElementById("m233CapBox"),bg=document.getElementById("m233CapBg"),piece=document.getElementById("m233CapPiece"),tip=document.getElementById("m233CapTip"),st=document.getElementById("ucStatus"),btn=document.getElementById("ucSendBtn");
+  if(!box||!bg||!piece)return;
+  m233HideCaptcha();
+  st.textContent="正在获取滑块验证码...";
+  try{
+    const r=await api("m233/captcha/create",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:curGame})});
+    if(activeSmsCh!=="m233")return;
+    if(!r.ok){st.textContent=r.error||"获取滑块验证码失败";if(btn)btn.disabled=false;return;}
+    const bgW=Number(r.bgWidth)||310,pieceW=Number(r.pieceWidth)||47;
+    m233Cap={token:r.token,bgWidth:bgW,pieceWidth:pieceW,frac:0};
+    bg.src=r.bg;piece.src=r.piece;
+    piece.style.width=((pieceW/bgW)*100).toFixed(4)+"%";
+    box.style.display="block";
+    m233SetSlider(0);
+    if(tip)tip.textContent="向右拖动滑块完成拼图";
+    st.textContent="请完成滑块验证，通过后自动发送短信";
+  }catch(e){st.textContent="请求异常："+e;if(btn)btn.disabled=false;}
+}
+async function m233SubmitCaptcha(){
+  if(!m233Cap||m233CapBusy)return;
+  const st=document.getElementById("ucStatus"),tip=document.getElementById("m233CapTip"),thumb=document.getElementById("m233CapThumb"),btn=document.getElementById("ucSendBtn");
+  const phone=document.getElementById("ucPhone").value.trim();
+  const x=Math.round((m233Cap.bgWidth-m233Cap.pieceWidth)*(m233Cap.frac||0)*10)/10;
+  if(x<5){m233SetSlider(0);return;}
+  if(!/^1[0-9]{10}$/.test(phone)){m233HideCaptcha();st.textContent="请输入正确的 11 位手机号";if(btn)btn.disabled=false;return;}
+  const token=m233Cap.token;
+  m233CapBusy=true;if(thumb)thumb.classList.add("busy");
+  st.textContent="正在验证滑块...";
+  try{
+    const v=await api("m233/captcha/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:curGame,token:token,x:x})});
+    if(activeSmsCh!=="m233")return;
+    if(!v.ok){
+      if(tip)tip.textContent=v.error||"验证失败，请重试";
+      st.textContent="验证未通过，正在刷新滑块...";
+      m233CapBusy=false;if(thumb)thumb.classList.remove("busy");
+      m233CapTimer=setTimeout(m233ReloadCaptcha,550);
+      return;
+    }
+    m233HideCaptcha();
+    st.textContent="验证通过，正在发送短信...";
+    const r=await api("m233/send_sms",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:curGame,mobile:phone,verificationToken:v.verificationToken})});
+    if(r.ok){ucStartCountdown(r.length);return;}
+    if(r.needCaptcha){await m233ReloadCaptcha();return;}
+    st.textContent=r.error||"发送失败";if(btn)btn.disabled=false;
+  }catch(e){m233CapBusy=false;if(thumb)thumb.classList.remove("busy");st.textContent="请求异常："+e;if(btn)btn.disabled=false;}
+}
 function openUc(ch,name){
+  m233HideCaptcha();
   activeSmsCh=ch||"uc_platform";
   activeSmsName=name||"九游";
-  ucPendingTicket="";
   document.getElementById("ucTitle").textContent=activeSmsName+"短信登录";
   document.getElementById("ucCc").style.display=activeSmsCh==="uc_platform"?"":"none";
-  document.getElementById("ucStep2Tip").textContent="该手机号下有多个"+activeSmsName+"游戏账号，请选择一个：";
-  document.getElementById("ucStep1").style.display="block";
-  document.getElementById("ucStep2").style.display="none";
   document.getElementById("ucStatus").textContent="";
   document.getElementById("ucCode").value="";
   document.getElementById("ucModal").classList.add("open");
 }
 function closeUc(){
   if(ucCdTimer){clearInterval(ucCdTimer);ucCdTimer=null;}
+  m233HideCaptcha();
   document.getElementById("ucSendBtn").disabled=false;
   document.getElementById("ucSendBtn").textContent="发送验证码";
   document.getElementById("ucModal").classList.remove("open");
@@ -9520,318 +8258,302 @@ async function ucSend(){
   const phone=document.getElementById("ucPhone").value.trim();
   const cc=document.getElementById("ucCc").value.trim()||"86";
   if(!phone){document.getElementById("ucStatus").textContent="请输入手机号";return;}
+  if(activeSmsCh==="m233"&&!/^1[0-9]{10}$/.test(phone)){document.getElementById("ucStatus").textContent="请输入正确的 11 位手机号";return;}
   const btn=document.getElementById("ucSendBtn");
   btn.disabled=true;document.getElementById("ucStatus").textContent="正在发送验证码...";
+  if(activeSmsCh==="m233")m233HideCaptcha();
   try{
-    const ep=activeSmsCh==="douyin"?"douyin/send_sms":"uc/send_sms";
+    const ep=activeSmsCh==="m233"?"m233/send_sms":"uc/send_sms";
     const r=await api(ep,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:curGame,mobile:phone,countryCode:cc})});
-    if(!r.ok){document.getElementById("ucStatus").innerHTML=esc(r.error||"发送失败")+(r.verifyUrl?'<br><a href="'+esc(r.verifyUrl)+'" target="_blank" rel="noopener noreferrer">点击完成安全验证 ↗</a>':"");btn.disabled=false;return;}
-    document.getElementById("ucStatus").textContent="验证码已发送，请查收短信";
-    let sec=60;btn.textContent=sec+"s";
-    ucCdTimer=setInterval(()=>{sec--;if(sec<=0){clearInterval(ucCdTimer);ucCdTimer=null;btn.disabled=false;btn.textContent="重新发送";}else btn.textContent=sec+"s";},1000);
+    if(activeSmsCh==="m233"&&r.needCaptcha){await m233ReloadCaptcha();return;}
+    if(!r.ok){document.getElementById("ucStatus").textContent=r.error||"发送失败";btn.disabled=false;return;}
+    ucStartCountdown(r.length);
   }catch(e){document.getElementById("ucStatus").textContent="请求异常："+e;btn.disabled=false;}
 }
-async function ucSubmit(accountId){
+async function ucSubmit(){
   const phone=document.getElementById("ucPhone").value.trim();
   const cc=document.getElementById("ucCc").value.trim()||"86";
   const code=document.getElementById("ucCode").value.trim();
   if(!phone||!code){document.getElementById("ucStatus").textContent="请输入手机号和验证码";return;}
+  if(activeSmsCh==="m233"&&!/^1[0-9]{10}$/.test(phone)){document.getElementById("ucStatus").textContent="请输入正确的 11 位手机号";return;}
   document.getElementById("ucStatus").textContent="正在登录...";
   try{
-    const ep=activeSmsCh==="douyin"?"douyin/login":"uc/login";
-    const body=activeSmsCh==="douyin"?{game:curGame,mobile:phone,smsCode:code}:{game:curGame,mobile:phone,countryCode:cc,smsCode:code};
-    if(accountId){if(activeSmsCh==="douyin"){body.relationId=accountId;body.ticket=ucPendingTicket;}else{body.accountId=accountId;body.serviceTicket=ucPendingTicket;}}
+    const ep=activeSmsCh==="m233"?"m233/login":"uc/login";
+    const body={game:curGame,mobile:phone,countryCode:cc,smsCode:code};
     const r=await api(ep,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
     if(!r.ok){document.getElementById("ucStatus").textContent=r.error||"登录失败";return;}
-    if(r.needSelect&&r.accounts&&r.accounts.length){
-      ucPendingTicket=r.ticket||r.serviceTicket||"";
-      document.getElementById("ucStep1").style.display="none";
-      document.getElementById("ucStep2").style.display="block";
-      document.getElementById("ucStatus").textContent="";
-      const box=document.getElementById("ucAccts");
-      box.innerHTML=r.accounts.map(a=>'<button type="button" class="uc-acct" data-aid="'+esc(a.accountId)+'">'+esc(a.label)+'</button>').join("");
-      return;
-    }
-    curSelCh=activeSmsCh;
+    curSelCh=activeSmsCh;clearVerifyChannel(activeSmsCh);
     document.getElementById("ucStatus").textContent="登录成功："+(r.nick||"");
     toast(activeSmsName+"登录成功，请重新登录 "+curGameName);setTimeout(()=>{closeUc();refresh();},800);
   }catch(e){document.getElementById("ucStatus").textContent="请求异常："+e;}
 }
-document.getElementById("ucAccts").addEventListener("click",e=>{
-  const b=e.target.closest("button[data-aid]");if(b)ucSubmit(b.dataset.aid);
-});
-refresh();
+(function(){
+  const thumb=document.getElementById("m233CapThumb"),track=document.getElementById("m233CapTrack");
+  if(!thumb||!track)return;
+  const startDrag=e=>{
+    if(!m233Cap||m233CapBusy)return;
+    const x=e.touches?e.touches[0].clientX:e.clientX;
+    m233Drag={startX:x,startFrac:m233Cap.frac||0};
+    if(e.cancelable)e.preventDefault();
+  };
+  const moveDrag=e=>{
+    if(!m233Drag||!m233Cap||m233CapBusy)return;
+    const x=e.touches?e.touches[0].clientX:e.clientX;
+    const maxThumb=Math.max(1,track.clientWidth-thumb.offsetWidth-4);
+    m233SetSlider(m233Drag.startFrac+(x-m233Drag.startX)/maxThumb);
+    if(e.cancelable)e.preventDefault();
+  };
+  const endDrag=()=>{if(!m233Drag)return;m233Drag=null;m233SubmitCaptcha();};
+  thumb.addEventListener("pointerdown",startDrag);
+  window.addEventListener("pointermove",moveDrag);
+  window.addEventListener("pointerup",endDrag);
+  window.addEventListener("pointercancel",endDrag);
+  const ph=document.getElementById("ucPhone");
+  if(ph)ph.addEventListener("input",()=>{if(activeSmsCh==="m233"&&m233Cap&&!ucCdTimer){const b=document.getElementById("ucSendBtn");if(b)b.disabled=false;}});
+})();
+let lastUpdateInfo=null,checkingUpdate=false,updateReqPromise=null;
+function fetchUpdateApi(force){
+  if(!force&&updateReqPromise)return updateReqPromise;
+  let ctrl=null,tm=null;
+  if(typeof AbortController!=="undefined"){
+    ctrl=new AbortController();
+    tm=setTimeout(()=>{try{ctrl.abort();}catch(_){}},8000);
+  }
+  const p=api(force?"check_update?force=1":"check_update",ctrl?{signal:ctrl.signal}:undefined).finally(()=>{
+    if(tm)clearTimeout(tm);
+    if(updateReqPromise===p)updateReqPromise=null;
+  });
+  updateReqPromise=p;
+  return p;
+}
+async function checkUpdate(force){
+  if(force&&checkingUpdate)return;
+  const btn=force?document.getElementById("chkUpdBtn"):null;
+  if(force){checkingUpdate=true;if(btn){btn.disabled=true;btn.textContent="检查中...";}toast("正在检查更新...");}
+  try{
+    const r=await fetchUpdateApi(Boolean(force));
+    if(r&&r.ok){lastUpdateInfo=r;const mb=document.getElementById("clMirrorBtn");if(mb&&r.mirrorUrl)mb.href=r.mirrorUrl;}
+    const el=document.getElementById("updBar");
+    if(!r||!r.ok){if(force)toast("检查更新失败，请稍后重试");return;}
+    if(!r.hasUpdate){
+      if(el)el.style.display="none";
+      if(force)toast(r.version?("已是最新版本 (v"+(r.currentVersion||r.version)+")"):"检查更新失败，请稍后重试");
+      return;
+    }
+    if(!el)return;
+    const tip=r.proxypinReimport
+      ?"本次更新涉及抓包规则变更，ProxyPin 请重新下载并导入配置"
+      :(r.configRequired
+        ?"本次更新涉及规则变更，请在客户端内点击更新模块/插件"
+        :(r.platform==="proxypin"?"请在 ProxyPin 中刷新脚本或重新导入配置":"请在客户端内点击更新模块/插件"));
+    const desc=(r.summary?r.summary+" · ":"")+tip;
+    el.innerHTML='<div class="upd-h"><span class="upd-t">发现新版本 v'+esc(r.version||r.notifyVersion)+'</span></div>'+
+      '<div class="upd-d">'+esc(desc)+'</div>'+
+      '<div class="upd-a"><button type="button" class="sm primary" id="updLogBtn">更新日志</button>'+
+      (r.mirrorUrl?'<a class="btn sm ghost" href="'+esc(r.mirrorUrl)+'" target="_blank" rel="noopener noreferrer">镜像下载 ↗</a>':'')+
+      '<a class="btn sm ghost" href="'+esc(r.url||"https://github.com/Lunaoc123/netease-android")+'" target="_blank" rel="noopener noreferrer">GitHub ↗</a>'+
+      '<button type="button" class="sm ghost" id="updDismissBtn">忽略</button></div>';
+    el.style.display="block";
+    const lb=document.getElementById("updLogBtn");
+    if(lb)lb.addEventListener("click",()=>openChangelog());
+    const db=document.getElementById("updDismissBtn");
+    if(db)db.addEventListener("click",()=>{
+      el.style.display="none";
+      api("dismiss_update?v="+encodeURIComponent(r.notifyVersion||r.version||"")).catch(()=>{});
+    });
+    if(force){toast("发现新版本 v"+(r.version||r.notifyVersion));el.scrollIntoView({behavior:"smooth",block:"nearest"});}
+  }catch(_){if(force)toast("检查更新失败，请稍后重试");}
+  finally{if(force){checkingUpdate=false;if(btn){btn.disabled=false;btn.textContent="检查更新";}}}
+}
+function renderUpdateNotes(r){
+  const ver=r&&(r.version||r.notifyVersion||r.currentVersion)||"";
+  const items=r&&Array.isArray(r.changelog)&&r.changelog.length?r.changelog:(r&&r.summary?[r.summary]:[]);
+  if(!items.length)return '<div class="cl-empty">暂未获取到当前版本更新日志</div>';
+  let out=ver?'<h3>v'+esc(ver)+' 更新内容</h3>':'';
+  out+='<ul>'+items.map(it=>'<li>'+esc(it)+'</li>').join("")+'</ul>';
+  if(r&&r.configRequired){
+    const hint=r.proxypinReimport
+      ?"注意：本次更新涉及抓包规则变更，ProxyPin 请重新下载并导入配置。"
+      :"注意：本次更新涉及规则变更，请在客户端内点击更新模块/插件。";
+    out+='<p style="margin:8px 0 2px;color:#b45309;font-weight:600">'+esc(hint)+'</p>';
+  }
+  return out;
+}
+async function openChangelog(){
+  const modal=document.getElementById("clModal"),body=document.getElementById("clBody");
+  if(!modal||!body)return;
+  modal.classList.add("open");
+  if(lastUpdateInfo&&(lastUpdateInfo.version||lastUpdateInfo.summary||(Array.isArray(lastUpdateInfo.changelog)&&lastUpdateInfo.changelog.length))){
+    body.innerHTML=renderUpdateNotes(lastUpdateInfo);
+    return;
+  }
+  body.innerHTML='<div class="cl-empty">正在加载更新日志...</div>';
+  try{
+    const r=await (updateReqPromise||fetchUpdateApi(true));
+    if(r&&r.ok){
+      lastUpdateInfo=r;
+      body.innerHTML=renderUpdateNotes(r);
+    }else{
+      body.innerHTML='<div class="cl-empty">暂无法获取更新日志，请稍后重试</div>';
+    }
+  }catch(e){
+    body.innerHTML='<div class="cl-empty">加载超时或失败，请稍后重试</div>';
+  }
+}
+function closeChangelog(){const m=document.getElementById("clModal");if(m)m.classList.remove("open");}
+refresh().then(()=>checkUpdate());
 
-
-
+var lastUpdInfo=null,autoPopupCfgVer=0,manualUpdBusy=false,clearCacheBusy=false;
+function openModalById(id){var m=document.getElementById(id);if(m)m.classList.add("open");}
+function closeModalById(id){var m=document.getElementById(id);if(m)m.classList.remove("open");}
+function renderImpChangelogHtml(items){
+  if(!Array.isArray(items)||!items.length)return '<div class="cl-note">暂无更新日志。</div>';
+  var h="";
+  for(var i=0;i<items.length;i++){
+    var it=items[i]||{};var arr=Array.isArray(it.items)?it.items:[];
+    h+='<div class="cl-entry"><div class="cl-head"><span>版本 '+esc(String(it.version||""))+'</span>'+(it.configRequired?'<span class="cl-badge cfg">需重新导入配置</span>':'')+(it.date?'<span class="cl-date">'+esc(it.date)+'</span>':'')+'</div><ul class="cl-list">';
+    for(var j=0;j<arr.length;j++)h+='<li>'+esc(String(arr[j]))+'</li>';
+    h+='</ul></div>';
+  }
+  return h;
+}
+function openImpUpdModal(info){
+  info=info||lastUpdInfo;if(!info)return;lastUpdInfo=info;
+  var bodyEl=document.getElementById("impUpdBody"),btnsEl=document.getElementById("impUpdBtns");
+  var desc=info.summary||"本次更新更换了拦截规则或三端模块配置，仅点「同步脚本」不会完全生效，必须重新获取并导入最新配置文件。";
+  var bh='<div style="font-size:13px;line-height:1.6;color:var(--text)">'+esc(desc)+'</div>'
+    +'<div style="font-size:12px;line-height:1.6;color:var(--muted);margin-top:8px">重新导入配置文件不会删除面板里已保存的登录账号。导入后点下方「我已重新导入」即可关闭提醒。</div>'
+    +'<a class="imp-link-row" href="'+esc(info.configDownloadUrl)+'" target="_blank" rel="noopener noreferrer">重新获取配置文件 ↗</a>'
+    +'<div style="font-size:12px;color:var(--muted);margin-top:10px">当前端脚本直链（便于核对脚本是否最新）：</div>'
+    +'<input class="imp-input" readonly value="'+esc(info.scriptDownloadUrl)+'" onclick="this.select()"/>';
+  var recentLogs=(info.changelog||[]).slice(0,1);
+  if(recentLogs.length)bh+='<div style="margin-top:10px;font-size:12px;font-weight:700;color:var(--text)">本次更新内容：</div>'+renderImpChangelogHtml(recentLogs);
+  if(bodyEl)bodyEl.innerHTML=bh;
+  if(btnsEl)btnsEl.innerHTML='<button type="button" class="btn sm primary" data-ua="confirm_cfg">我已重新导入，不再提醒</button><button type="button" class="btn sm" data-ua="dismiss_close">稍后提醒</button>';
+  openModalById("impUpdModal");
+}
+function renderUpdateNotice(info,manual){
+  if(!info||!info.ok)return;
+  lastUpdInfo=info;
+  var vt=document.getElementById("updCurVerTag");if(vt)vt.textContent=info.currentTag||"";
+  var box=document.getElementById("updateNoticeBox");
+  if(box){
+    if(info.needReimportBanner){
+      box.innerHTML='<div class="upd-banner imp"><div class="ub-title">重要更新：需重新获取并导入配置文件</div>'
+        +'<div class="ub-desc">'+esc(info.summary||"当前版本包含配置变更，仅同步脚本不会完全生效，请重新获取并导入配置文件。")+'</div>'
+        +'<div class="ub-btns"><a class="ub-btn primary" href="'+esc(info.configDownloadUrl)+'" target="_blank" rel="noopener noreferrer">重新获取配置文件 ↗</a>'
+        +'<button type="button" class="ub-btn" data-ua="confirm_cfg">我已重新导入</button>'
+        +'<button type="button" class="ub-btn" data-ua="open_imp">查看详情</button></div></div>';
+    }else if(info.hasNewVersion&&(manual||Number(info.dismissedNum||0)<Number(info.remoteNum||0))){
+      box.innerHTML='<div class="upd-banner"><div class="ub-title">发现新版本 '+esc(info.remoteTag||"")+'</div>'
+        +'<div class="ub-desc">当前 '+esc(info.currentTag||"")+' · 更新内容已写入更新日志，可查看详情</div>'
+        +'<div class="ub-btns"><button type="button" class="ub-btn primary" data-ua="open_imp">查看更新详情</button>'
+        +'<button type="button" class="ub-btn" data-ua="dismiss">忽略此版本</button></div></div>';
+    }else{box.innerHTML="";}
+  }
+  if(info.showAutoPopup&&Number(info.cfgVer||0)!==autoPopupCfgVer){autoPopupCfgVer=Number(info.cfgVer||0);openImpUpdModal(info);}
+}
+async function handleImpUpdateAction(act){
+  if(act==="open_imp"){openImpUpdModal(lastUpdInfo);return;}
+  if(act==="dismiss_close"){
+    closeModalById("impUpdModal");
+    var v2=String((lastUpdInfo&&lastUpdInfo.cfgVer)||(lastUpdInfo&&lastUpdInfo.notifyNum)||"");
+    try{await api("update/dismiss?v="+encodeURIComponent(v2));}catch(e){}
+    try{var r2=await api("update/changelog");if(r2&&r2.ok){r2.remoteOk=lastUpdInfo.remoteOk;renderUpdateNotice(r2,false);}}catch(e){}
+    return;
+  }
+  if(act==="dismiss"){
+    var v=String((lastUpdInfo&&lastUpdInfo.remoteNum)||"");
+    try{var r=await api("update/dismiss?v="+encodeURIComponent(v));if(r&&r.ok){r.remoteOk=lastUpdInfo.remoteOk;renderUpdateNotice(r,false);toast("已忽略该版本更新提示");}}catch(e){toast("操作失败，请稍后重试");}
+    return;
+  }
+  if(act==="confirm_cfg"){
+    var cv=String((lastUpdInfo&&lastUpdInfo.cfgVer)||"1334");
+    try{
+      var r3=await api("update/confirm_cfg?v="+encodeURIComponent(cv));
+      if(r3&&r3.ok){r3.remoteOk=lastUpdInfo.remoteOk;renderUpdateNotice(r3,false);closeModalById("impUpdModal");toast("已记录重新导入确认，本次配置提醒已关闭");}
+    }catch(e){toast("操作失败，请稍后重试");}
+  }
+}
+async function autoCheckUpdateOnce(){
+  try{var r=await api("update/check");if(r&&r.ok)renderUpdateNotice(r,false);}catch(e){}
+}
+async function clearWebCacheAction(){
+  if(clearCacheBusy)return;clearCacheBusy=true;
+  var btn=document.getElementById("clearWebCacheBtn");
+  if(btn){btn.disabled=true;btn.textContent="清理中...";}
+  var backendOk=false;
+  try{var r=await api("cache/clear",{cache:"no-store"});backendOk=!!(r&&r.ok);}catch(e){backendOk=false;}
+  try{if(window.caches&&typeof window.caches.keys==="function"){var ckeys=await window.caches.keys();for(var ci=0;ci<ckeys.length;ci++){try{await window.caches.delete(ckeys[ci]);}catch(e1){}}}}catch(e){}
+  try{await api("update/changelog");}catch(e){}
+  try{refresh();}catch(e){}
+  if(btn){btn.disabled=false;btn.textContent="已清理 ✓";}
+  if(backendOk){toast("已清除网页缓存，已保存账号不受影响");}else{toast("网页缓存已清理，面板缓存稍后自动重试");}
+  setTimeout(function(){if(btn){btn.disabled=false;btn.textContent="清除网页缓存";}clearCacheBusy=false;},1800);
+}
+function openSpoofPicker(){
+  var ov=document.getElementById("spoofModalOv");
+  if(!ov){
+    ov=document.createElement("div");ov.id="spoofModalOv";ov.className="modal";
+    ov.innerHTML='<div class="mbox" style="max-width:420px"><div class="title">设备型号伪装</div><div class="tip" style="margin:8px 0 12px;text-align:left">开启后登录请求中的设备型号、品牌与 UA 将统一伪装为所选机型（覆盖安卓 SDK 与 official 模式），重启游戏生效。</div><div id="spoofOpts"></div><div class="btns" style="margin-top:14px"><button type="button" class="btn sm" id="spoofCloseBtn">关闭</button></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener("click",function(e){if(e.target===ov)ov.classList.remove("open");});
+    ov.querySelector("#spoofCloseBtn").onclick=function(){ov.classList.remove("open");};
+  }
+  var cur=(lastState&&lastState.deviceSpoof)||"off";
+  var opts=[{id:"off",label:"关闭伪装（默认真实设备参数）"},{id:"mi15",label:"小米 15（Android 15）"},{id:"mi18",label:"小米 18"}];
+  var box=ov.querySelector("#spoofOpts");
+  box.innerHTML=opts.map(function(o){return '<button type="button" class="btn sm '+(cur===o.id?"primary":"")+'" style="display:block;width:100%;margin-bottom:8px;text-align:left" data-sp="'+o.id+'">'+(cur===o.id?'✓ ':'')+o.label+'</button>';}).join("");
+  box.onclick=async function(e){
+    var b=e.target.closest("[data-sp]");if(!b)return;
+    var id=b.getAttribute("data-sp");
+    try{var r=await api("device_spoof?mode="+encodeURIComponent(id));if(r&&r.ok){ov.classList.remove("open");toast("设备伪装已切换，重启游戏后生效");refresh();}else toast("切换失败");}catch(err){toast("切换失败：网络异常");}
+  };
+  ov.classList.add("open");
+}
+function openDouyinModal(ch){
+  var ov=document.getElementById("dyModalOv");
+  if(!ov){
+    ov=document.createElement("div");ov.id="dyModalOv";ov.className="modal";
+    ov.innerHTML='<div class="mbox" style="max-width:420px"><div class="title">抖音渠道服登录</div><div class="tip" style="margin:8px 0;text-align:left">使用抖音服绑定的网易手机账号短信登录</div><input id="dyMobile" class="imp-input" style="margin-top:8px;font-size:15px;padding:10px" placeholder="请输入手机号" maxlength="11" inputmode="numeric"/><div id="dySmsRow" style="display:none;margin-top:8px;display:none;gap:8px"><input id="dyCode" class="imp-input" style="margin-top:0;font-size:15px;padding:10px;flex:1" placeholder="短信验证码" maxlength="8" inputmode="numeric"/></div><div id="dyStatus" class="status" style="margin-top:8px;font-size:12px;color:var(--muted)"></div><div class="btns" style="margin-top:14px"><button type="button" class="btn sm primary" id="dyMainBtn">发送验证码</button><button type="button" class="btn sm" id="dyCancelBtn">关闭</button></div></div>';
+    document.body.appendChild(ov);
+    ov.querySelector("#dyCancelBtn").onclick=function(){ov.classList.remove("open");};
+    ov.addEventListener("click",function(e){if(e.target===ov)ov.classList.remove("open");});
+  }
+  ov.classList.add("open");
+  var mobileIn=ov.querySelector("#dyMobile"),codeRow=ov.querySelector("#dySmsRow"),codeIn=ov.querySelector("#dyCode"),stEl=ov.querySelector("#dyStatus"),mainBtn=ov.querySelector("#dyMainBtn");
+  codeRow.style.display="none";stEl.textContent="";mainBtn.textContent="发送验证码";mainBtn.disabled=false;
+  mainBtn.onclick=async function(){
+    var m=String(mobileIn.value||"").trim();
+    if(!/^1\\d{10}$/.test(m)){stEl.textContent="请输入正确的 11 位手机号";return;}
+    mainBtn.disabled=true;
+    try{
+      if(mainBtn.textContent==="发送验证码"||mainBtn.textContent==="重新发送"){
+        stEl.textContent="正在发送短信验证码...";
+        var r=await fetch(PANEL_PREFIX+"/api/douyin/send_sms?game="+encodeURIComponent(curGame),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:curGame,mobile:m})});
+        var j=await r.json();
+        if(j&&j.ok){codeRow.style.display="flex";mainBtn.textContent="确认登录";stEl.textContent="验证码已发送，请查收短信";}else{stEl.textContent="发送失败："+((j&&j.error)||"请稍后重试");mainBtn.textContent="重新发送";}
+      }else{
+        var c=String(codeIn.value||"").trim();
+        if(!c){stEl.textContent="请输入短信验证码";mainBtn.disabled=false;return;}
+        stEl.textContent="正在登录抖音渠道服...";
+        var r2=await fetch(PANEL_PREFIX+"/api/douyin/login?game="+encodeURIComponent(curGame),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:curGame,mobile:m,smsCode:c})});
+        var j2=await r2.json();
+        if(j2&&j2.ok){ov.classList.remove("open");toast("抖音渠道登录成功，请重进游戏");setMode("douyin");refresh();}else{stEl.textContent="登录失败："+((j2&&(j2.error||j2.msg))||"请检查验证码");}
+      }
+    }catch(err){stEl.textContent="请求异常，请稍后重试";}
+    mainBtn.disabled=false;
+  };
+}
+(function initCustomFrontUi(){
+  var cb=document.getElementById("clearWebCacheBtn");if(cb)cb.addEventListener("click",clearWebCacheAction);
+  var sb=document.getElementById("spoofPickerBtn");if(sb)sb.addEventListener("click",openSpoofPicker);
+  var ub=document.getElementById("updateNoticeBox");if(ub)ub.addEventListener("click",function(e){var b=e.target.closest("[data-ua]");if(b)handleImpUpdateAction(b.getAttribute("data-ua"));});
+  var im=document.getElementById("impUpdModal");if(im)im.addEventListener("click",function(e){if(e.target===im)closeModalById("impUpdModal");var b=e.target.closest("[data-ua]");if(b)handleImpUpdateAction(b.getAttribute("data-ua"));});
+  setTimeout(function(){autoCheckUpdateOnce();},1200);
+})();
 
 </script></body></html>`;
-    }
-
-    // OPPO QR login (usercenter-sdk scheme, same-origin panel host)
-    const OPPO_QR_PAGE_JS = "var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw\"code length overflow. (\"+o.getLengthInBits()+\">\"+8*u+\")\";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||\"Byte\"){case\"Numeric\":e=M(t);break;case\"Alphanumeric\":e=x(t);break;case\"Byte\":e=m(t);break;case\"Kanji\":e=L(t);break;default:throw\"mode:\"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+\",\"+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e=\"\";e+='<table style=\"',e+=\" border-width: 0px; border-style: none;\",e+=\" border-collapse: collapse;\",e+=\" padding: 0px; margin: \"+(r=void 0===r?4*t:r)+\"px;\",e+='\">',e+=\"<tbody>\";for(var n=0;n<f.getModuleCount();n+=1){e+=\"<tr>\";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style=\"',e+=\" border-width: 0px; border-style: none;\",e+=\" border-collapse: collapse;\",e+=\" padding: 0px; margin: 0px;\",e+=\" width: \"+t+\"px;\",e+=\" height: \"+t+\"px;\",e+=\" background-color: \",e+=f.isDark(n,o)?\"#000000\":\"#ffffff\",e+=\";\",e+='\"/>';e+=\"</tr>\"}return e+=\"</tbody>\",e+=\"</table>\"},f.createSvgTag=function(t,r,e,n){var o={};\"object\"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e=\"string\"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||\"qrcode-description\":null,(n=\"string\"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||\"qrcode-title\":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l=\"\";for(c=\"l\"+t+\",0 0,\"+t+\" -\"+t+\",0 0,-\"+t+\"z \",l+='<svg version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\"',l+=o.scalable?\"\":' width=\"'+g+'px\" height=\"'+g+'px\"',l+=' viewBox=\"0 0 '+g+\" \"+g+'\" ',l+=' preserveAspectRatio=\"xMinYMin meet\"',l+=n.text||e.text?' role=\"img\" aria-labelledby=\"'+y([n.id,e.id].join(\" \").trim())+'\"':\"\",l+=\">\",l+=n.text?'<title id=\"'+y(n.id)+'\">'+y(n.text)+\"</title>\":\"\",l+=e.text?'<description id=\"'+y(e.id)+'\">'+y(e.text)+\"</description>\":\"\",l+='<rect width=\"100%\" height=\"100%\" fill=\"white\" cx=\"0\" cy=\"0\"/>',l+='<path d=\"',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+=\"M\"+(i*t+r)+\",\"+u+c);return l+='\" stroke=\"transparent\" fill=\"black\"/>',l+=\"</svg>\"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1})},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o=\"\";return o+=\"<img\",o+=' src=\"',o+=f.createDataURL(t,r),o+='\"',o+=' width=\"',o+=n,o+='\"',o+=' height=\"',o+=n,o+='\"',e&&(o+=' alt=\"',o+=y(e),o+='\"'),o+=\"/>\"};var y=function(t){for(var r=\"\",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case\"<\":r+=\"&lt;\";break;case\">\":r+=\"&gt;\";break;case\"&\":r+=\"&amp;\";break;case'\"':r+=\"&quot;\";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={\"██\":\"█\",\"█ \":\"▀\",\" █\":\"▄\",\"  \":\" \"},l={\"██\":\"▀\",\"█ \":\"▀\",\" █\":\" \",\"  \":\" \"},h=\"\";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i=\"█\",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=\" \"),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=\" \":i+=\"█\",h+=t<1&&r+1>=c?l[i]:g[i];h+=\"\\n\"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join(\"▀\"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join(\"██\"),l=Array(t+1).join(\"  \"),h=\"\",s=\"\";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s=\"\",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+\"\\n\"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?\"black\":\"white\",t.fillRect(o*r,n*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw\"eof\";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+\" != \"+r;return i}(),n=\"?\".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];\"number\"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw\"bad maskPattern:\"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw\"mode:\"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw\"mode:\"+t}else{if(!(r<41))throw\"type:\"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw\"mode:\"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw\"glog(\"+t+\")\";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+\"/\"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw\"bad rs block @ typeNumber:\"+e+\"/errorCorrectionLevel:\"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if(\"0\"<=t&&t<=\"9\")return t.charCodeAt(0)-\"0\".charCodeAt(0);throw\"illegal char :\"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if(\"0\"<=t&&t<=\"9\")return t.charCodeAt(0)-\"0\".charCodeAt(0);if(\"A\"<=t&&t<=\"Z\")return t.charCodeAt(0)-\"A\".charCodeAt(0)+10;switch(t){case\" \":return 36;case\"$\":return 37;case\"%\":return 38;case\"*\":return 39;case\"+\":return 40;case\"-\":return 41;case\".\":return 42;case\"/\":return 43;case\":\":return 44;default:throw\"illegal char :\"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw\"sjis not supported.\";!function(){var t=n(\"友\");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw\"sjis not supported.\"}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw\"illegal char at \"+(e+1)+\"/\"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw\"illegal char at \"+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r=\"\";r+=\"[\";for(var e=0;e<t.length;e+=1)e>0&&(r+=\",\"),r+=t[e];return r+=\"]\"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw\"unexpected end of file./\"+o}var t=r.charAt(e);if(e+=1,\"=\"==t)return o=0,-1;t.match(/^\\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw\"c:\"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString(\"GIF87a\"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(\",\"),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(\";\")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw\"length over\";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw\"dup key:\"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n=\"\",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw\"n:\"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+=\"=\"},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),\"data:image/gif;base64,\"+u};return t}();qrcode.stringToBytesFuncs[\"UTF-8\"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){\"function\"==typeof define&&define.amd?define([],t):\"object\"==typeof exports&&(module.exports=t())}(function(){return qrcode});\n(function(){\n  if (window.__oppoQrClient) return;\n  var BASE = 'https://id-cn.heytap.com';\n  var RSA_PUB = 'MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDpgSW5VkZ6/xvh+wMXezrOokNdiupuvuMj4RVJy44byWDupl4H37z907A26RVdFzMeyLUQB4rsDIaXdxCODlljWW+/K96uF5MsDtOFUBw7VlOclIjcYTv/YDQEul8JoXoOuy1Yf3b5sbTpTuVTcl97tAuLJ8PoGe2K7N3B1eUQqQIDAQAB';\n  var CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz123456789';\n  var APPKEY = '4iAEb620alQ8s8c8ss8o0K8sS';\n  var SECRET = '80620774fE983aab1E8C564e3f213b62';\n  var enc = new TextEncoder();\n  var dec = new TextDecoder();\n\n  function b64enc(buf){ var u = new Uint8Array(buf), s = ''; for (var i=0;i<u.length;i++) s += String.fromCharCode(u[i]); return btoa(s); }\n  function b64dec(s){ var bin = atob(s), u = new Uint8Array(bin.length); for (var i=0;i<bin.length;i++) u[i] = bin.charCodeAt(i); return u; }\n  function randHex(n){ var u = new Uint8Array(n), h=''; crypto.getRandomValues(u); for (var i=0;i<u.length;i++) h += ('0'+u[i].toString(16)).slice(-2); return h; }\n  function randChars(n){ var u = new Uint8Array(n), s=''; crypto.getRandomValues(u); for (var i=0;i<n;i++) s += CHARS[u[i]%CHARS.length]; return s; }\n  function traceId(){ return 'LG_' + randChars(33); }\n  function md5hex(str){\n    function rl(n,c){ return (n<<c)|(n>>>(32-c)); }\n    function au(x,y){ var l=(x&0xFFFF)+(y&0xFFFF), m=(x>>16)+(y>>16)+(l>>16); return (m<<16)|(l&0xFFFF); }\n    function cmn(q,a,b,x,s,t){ return au(rl(au(au(a,q),au(x,t)),s),b); }\n    function ff(a,b,c,d,x,s,t){ return cmn((b&c)|((~b)&d),a,b,x,s,t); }\n    function gg(a,b,c,d,x,s,t){ return cmn((b&d)|(c&(~d)),a,b,x,s,t); }\n    function hh(a,b,c,d,x,s,t){ return cmn(b^c^d,a,b,x,s,t); }\n    function ii(a,b,c,d,x,s,t){ return cmn(c^(b|(~d)),a,b,x,s,t); }\n    var bytes = enc.encode(str), len = bytes.length, nblk = ((len+8)>>6)+1, blks = new Array(nblk*16);\n    for (var i=0;i<nblk*16;i++) blks[i]=0;\n    for (i=0;i<len;i++) blks[i>>2] |= bytes[i] << ((i%4)*8);\n    blks[len>>2] |= 0x80 << ((len%4)*8);\n    blks[nblk*16-2] = len*8;\n    var a=1732584193,b=-271733879,c=-1732584194,d=271733878;\n    for (i=0;i<blks.length;i+=16){\n      var oa=a,ob=b,oc=c,od=d;\n      a=ff(a,b,c,d,blks[i],7,-680876936); d=ff(d,a,b,c,blks[i+1],12,-389564586); c=ff(c,d,a,b,blks[i+2],17,606105819); b=ff(b,c,d,a,blks[i+3],22,-1044525330);\n      a=ff(a,b,c,d,blks[i+4],7,-176418897); d=ff(d,a,b,c,blks[i+5],12,1200080426); c=ff(c,d,a,b,blks[i+6],17,-1473231341); b=ff(b,c,d,a,blks[i+7],22,-45705983);\n      a=ff(a,b,c,d,blks[i+8],7,1770035416); d=ff(d,a,b,c,blks[i+9],12,-1958414417); c=ff(c,d,a,b,blks[i+10],17,-42063); b=ff(b,c,d,a,blks[i+11],22,-1990404162);\n      a=ff(a,b,c,d,blks[i+12],7,1804603682); d=ff(d,a,b,c,blks[i+13],12,-40341101); c=ff(c,d,a,b,blks[i+14],17,-1502002290); b=ff(b,c,d,a,blks[i+15],22,1236535329);\n      a=gg(a,b,c,d,blks[i+1],5,-165796510); d=gg(d,a,b,c,blks[i+6],9,-1069501632); c=gg(c,d,a,b,blks[i+11],14,643717713); b=gg(b,c,d,a,blks[i],20,-373897302);\n      a=gg(a,b,c,d,blks[i+5],5,-701558691); d=gg(d,a,b,c,blks[i+10],9,38016083); c=gg(c,d,a,b,blks[i+15],14,-660478335); b=gg(b,c,d,a,blks[i+4],20,-405537848);\n      a=gg(a,b,c,d,blks[i+9],5,568446438); d=gg(d,a,b,c,blks[i+14],9,-1019803690); c=gg(c,d,a,b,blks[i+3],14,-187363961); b=gg(b,c,d,a,blks[i+8],20,1163531501);\n      a=gg(a,b,c,d,blks[i+13],5,-1444681467); d=gg(d,a,b,c,blks[i+2],9,-51403784); c=gg(c,d,a,b,blks[i+7],14,1735328473); b=gg(b,c,d,a,blks[i+12],20,-1926607734);\n      a=hh(a,b,c,d,blks[i+5],4,-378558); d=hh(d,a,b,c,blks[i+8],11,-2022574463); c=hh(c,d,a,b,blks[i+11],16,1839030562); b=hh(b,c,d,a,blks[i+14],23,-35309556);\n      a=hh(a,b,c,d,blks[i+1],4,-1530992060); d=hh(d,a,b,c,blks[i+4],11,1272893353); c=hh(c,d,a,b,blks[i+7],16,-155497632); b=hh(b,c,d,a,blks[i+10],23,-1094730640);\n      a=hh(a,b,c,d,blks[i+13],4,681279174); d=hh(d,a,b,c,blks[i],11,-358537222); c=hh(c,d,a,b,blks[i+3],16,-722521979); b=hh(b,c,d,a,blks[i+6],23,76029189);\n      a=hh(a,b,c,d,blks[i+9],4,-640364487); d=hh(d,a,b,c,blks[i+12],11,-421815835); c=hh(c,d,a,b,blks[i+15],16,530742520); b=hh(b,c,d,a,blks[i+2],23,-995338651);\n      a=ii(a,b,c,d,blks[i],6,-198630844); d=ii(d,a,b,c,blks[i+7],10,1126891415); c=ii(c,d,a,b,blks[i+14],15,-1416354905); b=ii(b,c,d,a,blks[i+5],21,-57434055);\n      a=ii(a,b,c,d,blks[i+12],6,1700485571); d=ii(d,a,b,c,blks[i+3],10,-1894986606); c=ii(c,d,a,b,blks[i+10],15,-1051523); b=ii(b,c,d,a,blks[i+1],21,-2054922799);\n      a=ii(a,b,c,d,blks[i+8],6,1873313359); d=ii(d,a,b,c,blks[i+15],10,-30611744); c=ii(c,d,a,b,blks[i+6],15,-1560198380); b=ii(b,c,d,a,blks[i+13],21,1309151649);\n      a=ii(a,b,c,d,blks[i+4],6,-145523070); d=ii(d,a,b,c,blks[i+11],10,-1120210379); c=ii(c,d,a,b,blks[i+2],15,718787259); b=ii(b,c,d,a,blks[i+9],21,-343485551);\n      a=au(a,oa); b=au(b,ob); c=au(c,oc); d=au(d,od);\n    }\n    function hex(v){ var s=''; for (var i=0;i<4;i++) s += ('0'+((v>>(i*8))&0xFF).toString(16)).slice(-2); return s; }\n    return hex(a)+hex(b)+hex(c)+hex(d);\n  }\n  function sortedObj(o){ var r={}; Object.keys(o||{}).sort().forEach(function(k){ r[k]=o[k]; }); return r; }\n\n  function getStableDeviceId(){\n    try {\n      var k = '_oppo_qr_device_id';\n      var v = localStorage.getItem(k) || '';\n      if (!/^[0-9a-f]{32}$/.test(v)) { v = randHex(16); localStorage.setItem(k, v); }\n      return v;\n    } catch (e) { return randHex(16); }\n  }\n  function makeCtx(){\n    return { key: randChars(16), iv: randChars(16), deviceId: getStableDeviceId(), traceId: traceId(), encKey: '', encIv: '', pubPromise: null };\n  }\n  async function ensureKeys(ctx){\n    if (ctx.encKey && ctx.encIv) return;\n    if (!ctx.pubPromise){\n      var der = b64dec(RSA_PUB);\n      ctx.pubPromise = crypto.subtle.importKey('spki', der, {name:'RSA-OAEP', hash:'SHA-1'}, false, ['encrypt']);\n    }\n    var pub = await ctx.pubPromise;\n    var ek = await crypto.subtle.encrypt({name:'RSA-OAEP'}, pub, enc.encode(ctx.key));\n    var eiv = await crypto.subtle.encrypt({name:'RSA-OAEP'}, pub, enc.encode(ctx.iv));\n    ctx.encKey = b64enc(ek); ctx.encIv = b64enc(eiv);\n  }\n  async function encryptBody(ctx, plain){\n    await ensureKeys(ctx);\n    var k = await crypto.subtle.importKey('raw', enc.encode(ctx.key), {name:'AES-CTR'}, false, ['encrypt']);\n    var ct = await crypto.subtle.encrypt({name:'AES-CTR', counter: enc.encode(ctx.iv), length: 64}, k, enc.encode(plain));\n    return ctx.encKey + '.' + ctx.encIv + '.' + b64enc(ct);\n  }\n  async function decryptResp(ctx, b64){\n    var k = await crypto.subtle.importKey('raw', enc.encode(ctx.key), {name:'AES-CTR'}, false, ['decrypt']);\n    var pt = await crypto.subtle.decrypt({name:'AES-CTR', counter: enc.encode(ctx.iv), length: 64}, k, b64dec(b64));\n    return dec.decode(pt);\n  }\n  async function hmacSign(plain, t){\n    var str = 'requestBody=' + md5hex(plain) + '&requestTime=' + t + '&signAlgorithm=HMAC1_SK' + APPKEY;\n    var k = await crypto.subtle.importKey('raw', enc.encode(SECRET), {name:'HMAC', hash:'SHA-1'}, false, ['sign']);\n    var sig = await crypto.subtle.sign('HMAC', k, enc.encode(str));\n    return b64enc(sig);\n  }\n\n  async function api(ctx, path, data, extraHeaders, opts){\n    var plain = JSON.stringify(data);\n    var t = String(Date.now());\n    var body = await encryptBody(ctx, plain);\n    var headers = {\n      'accept': 'application/json, text/plain, */*',\n      'content-type': 'application/json;charset=UTF-8',\n      'x-web-client-type': 'pc',\n      'x-app-traceid': ctx.traceId || (ctx.traceId = traceId()),\n      'x-timezone': 'GMT+8',\n      'x-requesttime': t,\n      'x-sign-key': APPKEY,\n      'x-biz-appkey': 'TZeSXfQXxrCyjhvARaVrmw',\n      'x-app-fromht': 'true',\n      'x-envelope-version': 'V1',\n      'x-app-deviceid': ctx.deviceId,\n      'x-device-brand': 'HEYTAP',\n      'x-app-overseaclient': 'false',\n      'x-app-acappkey': 'CuGsbe6HdAe6vDBHFew2Di',\n      'x-device-clienttype': 'WEB',\n      'x-sign': await hmacSign(plain, t)\n    };\n    if (extraHeaders) Object.keys(extraHeaders).forEach(function(k){ headers[k.toLowerCase()] = extraHeaders[k]; });\n\n    // Official interceptor order: HMAC sign computed first, then bspWwas.random receives FULL headers and plain data object\n    var eulerMark = '';\n    if (path === '/identity/v1/authn/check' && !(opts && opts.noBsp)) {\n      try {\n        var eh = await bspRandomSafe('POST', sortedObj(data), BASE + path, Object.assign({}, headers));\n        if (eh && typeof eh === 'object') {\n          Object.keys(eh).forEach(function(k){ if (eh[k] !== undefined && eh[k] !== null) headers[k] = String(eh[k]); });\n          eulerMark = eh['x-euler-const'] ? 'ok' : 'partial';\n        } else {\n          eulerMark = 'raw';\n        }\n      } catch (ee) { eulerMark = { _eulerErr: String(ee) }; }\n    }\n\n    var canDirect = (typeof location !== 'undefined' && (location.origin === BASE || location.hostname === 'muc.heytap.com'));\n    var lastErr = null;\n    if (canDirect && !(ctx && ctx._preferBridge)) {\n      var directHeaders = Object.assign({}, headers);\n      try { delete directHeaders['x-app']; } catch (e) {}\n      var directFailed = false;\n      for (var dAttempt = 0; dAttempt < 2; dAttempt++) {\n        var acD = (typeof AbortController !== 'undefined') ? new AbortController() : null;\n        var toD = setTimeout(function(){ try { if (acD) acD.abort(); } catch(e){} }, 10000);\n        try {\n          var dopts = { method:'POST', credentials:'include', cache:'no-store', headers: directHeaders, body: body };\n          if (acD) dopts.signal = acD.signal;\n          var rD = await fetch(BASE + path, dopts);\n          var txtD = await rD.text();\n          if (!txtD && rD.status !== 204) txtD = '';\n          clearTimeout(toD);\n          if (txtD.charAt(0) === '{') {\n            try {\n              var jo = JSON.parse(txtD);\n              if (jo && typeof jo === 'object' && path === '/identity/v1/authn/check') jo._euler = eulerMark;\n              return jo;\n            } catch (pe) {}\n          }\n          if (txtD) {\n            try {\n              var jd = JSON.parse(await decryptResp(ctx, txtD));\n              if (jd && typeof jd === 'object' && path === '/identity/v1/authn/check') jd._euler = eulerMark;\n              return jd;\n            } catch (de) { return { _http: rD.status, _raw: txtD.slice(0, 200) }; }\n          }\n          return { _http: rD.status, _empty: true };\n        } catch (eD) {\n          clearTimeout(toD);\n          lastErr = eD;\n          directFailed = true;\n          if (dAttempt === 0) await new Promise(function(r){ setTimeout(r, 250); });\n        }\n      }\n      if (directFailed) {\n        if (ctx) ctx._preferBridge = true;\n        try { if (window.__oppoLog) window.__oppoLog('QR_direct_failed_use_bridge', String(lastErr && lastErr.message || lastErr).slice(0, 90)); } catch(e){}\n      }\n    }\n\n    var onMuc = (typeof location !== 'undefined' && location.hostname === 'muc.heytap.com');\n    var canBridge = !!window.__oppoPanelFrame || onMuc || (typeof location !== 'undefined' && location.pathname.indexOf('/netease-panel') === 0);\n    var status = 200, txt = '';\n    if (canBridge) {\n      var payload = JSON.stringify({ path:path, headers:headers, body:body });\n      var bj = null;\n      var bridgeBase = (typeof window !== 'undefined' && typeof window.__oppoBridgeBase === 'string' && window.__oppoBridgeBase) ? window.__oppoBridgeBase : 'https://safe.heytap.com/__np_oppo_bridge';\n      if (bridgeBase.charAt(0) !== '/') bridgeBase = 'https://safe.heytap.com/__np_oppo_bridge';\n      var bUrl = bridgeBase + '/qr_api';\n      for (var attempt = 0; attempt < 3 && !bj; attempt++) {\n        var ac = (typeof AbortController !== 'undefined') ? new AbortController() : null;\n        var to = setTimeout(function(){ try { if (ac) ac.abort(); } catch(e){} }, 9000);\n        try {\n          var bopts = { method:'POST', cache:'no-store', headers:{'Content-Type':'text/plain'}, body: payload };\n          if (ac) bopts.signal = ac.signal;\n          var br = await fetch(bUrl + '?t=' + Date.now() + '_' + attempt, bopts);\n          var bt = await br.text();\n          var tmp = null;\n          try { tmp = JSON.parse(bt); } catch(e){}\n          if (!tmp) throw new Error('桥接响应异常 HTTP ' + (br.status || '?'));\n          if (tmp.ok !== true) throw new Error(String(tmp.error || 'bridge failed').slice(0, 100));\n          bj = tmp;\n        } catch (fe) {\n          lastErr = fe;\n          if (attempt < 2) await new Promise(function(r){ setTimeout(r, 400); });\n        } finally { clearTimeout(to); }\n      }\n      if (bj) { status = Number(bj.status || 200); txt = String(bj.body || ''); }\n    }\n    if (!txt) {\n      if (lastErr) throw (lastErr instanceof Error ? lastErr : new Error(String(lastErr)));\n      return { _http: status, _empty: true };\n    }\n    if (txt.charAt(0) === '{') { try { return JSON.parse(txt); } catch(e){} }\n    try { return JSON.parse(await decryptResp(ctx, txt)); } catch(e) { return { _http: status, _raw: txt.slice(0,200) }; }\n  }\n\n  var bspPromise = null;\n  function withBspTimeout(p, ms, tag){\n    return Promise.race([\n      Promise.resolve(p),\n      new Promise(function(_, rej){ setTimeout(function(){ rej(new Error(tag || 'bsp_timeout')); }, ms); })\n    ]);\n  }\n  async function ensureBsp(){\n    if (!window.bspWwas || typeof window.bspWwas.random !== 'function'){\n      await withBspTimeout(new Promise(function(res, rej){\n        var s = document.createElement('script');\n        s.src = 'https://id.heytap.com/assets/js/bspWwas.js';\n        s.onload = res; s.onerror = function(){ rej(new Error('bspWwas load failed')); };\n        document.head.appendChild(s);\n      }), 12000, 'bspWwas script timeout');\n    }\n    if (!window.bspWwas) throw new Error('bspWwas missing');\n    if (!bspPromise){\n      bspPromise = withBspTimeout(Promise.resolve().then(function(){ return window.bspWwas.init({}); }), 10000, 'bspWwas init timeout')\n        .then(function(v){ return v; }, function(err){ bspPromise = null; throw err; });\n    }\n    await bspPromise;\n  }\n  async function bspRandomSafe(method, data, url, headers){\n    await ensureBsp();\n    return await withBspTimeout(Promise.resolve().then(function(){ return window.bspWwas.random(method, data, url, headers); }), 12000, 'bspWwas random timeout');\n  }\n  async function eulerFor(path, data, method, headers){\n    try {\n      var res = await bspRandomSafe((method||'POST').toUpperCase(), sortedObj(data), BASE + path, headers || {});\n      if (res && typeof res === 'object') return res;\n      return { _eulerRaw: res };\n    } catch(e) { return { _eulerErr: String(e) }; }\n  }\n\n  async function apiNative(ctx, path, data, hostKey){\n    ctx = ctx || makeCtx();\n    var plain = JSON.stringify(data || {});\n    var directBase = 'https://id-cn.heytap.com';\n    var pkg0 = (data && data.packages && data.packages[0]) ? String(data.packages[0]) : 'com.heytap.htms';\n    async function buildReq(){\n      var t = String(Date.now());\n      var b = await encryptBody(ctx, plain);\n      var sg = await hmacSign(plain, t);\n      if (!ctx.traceId) ctx.traceId = traceId();\n      return {\n        headers: {\n          'accept': 'application/json, text/plain, */*',\n          'content-type': 'application/json;charset=UTF-8',\n          'x-requesttime': t,\n          'x-sign-key': APPKEY,\n          'x-sign': sg,\n          'x-envelope-version': 'V1',\n          'x-app-traceid': ctx.traceId,\n          'x-biz-appkey': 'TZeSXfQXxrCyjhvARaVrmw',\n          'x-app-acappkey': 'CuGsbe6HdAe6vDBHFew2Di',\n          'x-app-deviceid': ctx.deviceId,\n          'x-biz-package': pkg0,\n          'x-biz-version': '2.1.27_efe796d_250819_outgoing_dom',\n          'x-sdk-type': 'open',\n          'x-sdk-version': '2.2.2',\n          'x-protocol-version': '3.0',\n          'x-device-brand': 'HEYTAP',\n          'x-device-clienttype': 'MOBILE'\n        },\n        body: b\n      };\n    }\n    async function parseTxt(txt){\n      var s = String(txt || '').trim();\n      if (!s) return null;\n      try {\n        if (s.charAt(0) === '{') {\n          var j = JSON.parse(s);\n          return (j && typeof j === 'object') ? j : null;\n        }\n        var plainText = await decryptResp(ctx, s);\n        if (typeof plainText === 'string') {\n          var ptTrim = plainText.trim();\n          if (ptTrim.charAt(0) === '{') { var pj = JSON.parse(ptTrim); return (pj && typeof pj === 'object') ? pj : null; }\n        }\n        return null;\n      } catch(e) { return null; }\n    }\n    async function fetchOnce(url, hdrs, bdy, ms, cred){\n      var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;\n      var timer = ctrl ? setTimeout(function(){ try { ctrl.abort(); } catch(e){} }, ms) : null;\n      try {\n        var opts = { method: 'POST', headers: hdrs, body: bdy, cache: 'no-store' };\n        if (cred) opts.credentials = cred;\n        if (ctrl) opts.signal = ctrl.signal;\n        var r = await fetch(url, opts);\n        var txt = await r.text();\n        if (timer) clearTimeout(timer);\n        return { status: r.status, text: txt };\n      } catch(e) {\n        if (timer) clearTimeout(timer);\n        throw e;\n      }\n    }\n    var startApi = Date.now();\n    var lastErr = '';\n    for (var attempt = 0; attempt < 2; attempt++) {\n      if (attempt > 0 && (Date.now() - startApi) > 10000) break;\n      try {\n        var p0 = await buildReq();\n        var r0 = await fetchOnce(directBase + path, p0.headers, p0.body, 8500, 'include');\n        var o0 = await parseTxt(r0.text);\n        if (o0) return o0;\n        lastErr = 'HTTP_' + r0.status + '_non_json';\n      } catch(eD) {\n        lastErr = String(eD && eD.message || eD || 'net_err').slice(0, 80);\n      }\n      if (attempt === 0) await new Promise(function(res){ setTimeout(res, 300); });\n    }\n    if ((Date.now() - startApi) < 13000) {\n      try {\n        var p1 = await buildReq();\n        var bBaseN = 'https://safe.heytap.com/__np_oppo_bridge'; var bUrl = bBaseN + '/qr_api';\n        var rB = await fetchOnce(bUrl, { 'Content-Type': 'text/plain', 'Accept': 'application/json' },\n          JSON.stringify({ path: path, host: 'id-cn', native: true, headers: p1.headers, body: p1.body }), 7000, 'omit');\n        var tmp = null;\n        try { tmp = JSON.parse(rB.text); } catch(e){}\n        if (tmp && tmp.ok && tmp.body) {\n          var oB = await parseTxt(String(tmp.body));\n          if (oB) return oB;\n        }\n        if (!lastErr) lastErr = 'bridge_status_' + (rB && rB.status);\n      } catch(eB) {\n        if (!lastErr) lastErr = String(eB && eB.message || eB || 'bridge_err').slice(0, 80);\n      }\n    }\n    return { code: -1, _netErr: lastErr || 'native_network_unavailable' };\n  }\n  async function generate(ctx){\n    return api(ctx, '/identity/v1/authn/scan-code/generate-qrcode', { appId: 'usercenter-sdk' });\n  }\n  async function checkQr(ctx, qid){\n    return api(ctx, '/identity/v1/authn/scan-code/check-qrcode', { qid: qid });\n  }\n  async function checkAuth(ctx, qid, sceneId, captchaCode){\n    qid = String(qid || '').trim();\n    if (!qid) return { code: -100, error: { message: '二维码凭证为空，请刷新二维码重新扫码' } };\n    var data = { accountId: qid, sceneId: String(sceneId || '99m1eE15MAUPz7pEtMUw'), fromRegisterPage: false, deviceToken: '{}', captchaAppId: '4060aaa7cc8011b8664cb83cf655c3c0' };\n    if (captchaCode) data.captchaCode = String(captchaCode);\n    return api(ctx, '/identity/v1/authn/check', data, { 'x-validation-method': 'scan' }, { noBsp: true });\n  }\n  async function validate(ctx, processToken){\n    return api(ctx, '/identity/v1/authn/validate', { validateParam: {}, processToken: processToken }, { 'x-validation-method': 'scan' });\n  }\n  async function redirectJudge(ctx, processToken, ticket){\n    return api(ctx, '/completion/v1/redirect-judge', { reRegister:false, processToken: processToken, ticket: ticket });\n  }\n  function oppoBizPkg(){\n    var p = '';\n    try { p = String(window.__oppoBizPkg || ''); } catch(e){}\n    return p || 'com.heytap.htms';\n  }\n  function oppoPkgList(packages){\n    var bp = oppoBizPkg() || 'com.heytap.htms';\n    var list = ['com.heytap.htms'];\n    if (bp !== 'com.heytap.htms') list.push(bp);\n    (packages || []).forEach(function(p){ if (p && list.indexOf(p) < 0) list.push(String(p)); });\n    return { pkg: 'com.heytap.htms', list: list };\n  }\n  function oppoNativeHeaders(pkg){\n    var app = { appPackage: pkg, hostPackage: pkg, appVersion: 1, ucPackage: 'com.oplus.account.open.sdk', fromHT: 'true' };\n    return {\n      'x-biz-package': pkg,\n      'x-biz-version': '2.1.27_efe796d_250819_outgoing_dom',\n      'x-sdk-type': 'open',\n      'x-sdk-version': '2.2.2',\n      'x-protocol-version': '3.0',\n      'x-app': JSON.stringify(app)\n    };\n  }\n  function normLoginResp(lr){\n    if (!lr || typeof lr !== 'object') return lr;\n    var out = Object.assign({}, lr);\n    if (lr.data && typeof lr.data === 'object' && !Array.isArray(lr.data)) {\n      var d = lr.data;\n      var keys = ['ssoid', 'accountToken', 'secondaryTokenMap', 'deviceId', 'idToken', 'accessToken', 'refreshToken', 'nick', 'accountName'];\n      for (var i = 0; i < keys.length; i++) { if (!out[keys[i]] && d[keys[i]]) out[keys[i]] = d[keys[i]]; }\n    }\n    var at = {};\n    var cand = out.accountToken || out.account_token;\n    if (typeof cand === 'string') { try { cand = JSON.parse(cand); } catch(e){} }\n    if (cand && typeof cand === 'object') {\n      for (var k in cand) { if (Object.prototype.hasOwnProperty.call(cand, k)) at[k] = cand[k]; }\n    }\n    if (!at.idToken) at.idToken = out.idToken || out.id_token || at.id_token || '';\n    if (!at.accessToken) at.accessToken = out.accessToken || out.access_token || at.access_token || '';\n    if (!at.refreshToken) at.refreshToken = out.refreshToken || out.refresh_token || at.refresh_token || '';\n    if (!at.idToken && at.accessToken) at.idToken = String(at.accessToken);\n    if (at.idToken || at.accessToken || at.refreshToken) out.accountToken = at;\n    if (!out.ssoid && (out.ssoId || out.sso_id)) out.ssoid = String(out.ssoId || out.sso_id);\n    var mergeSecObj = function(base, extra){\n      var dst = {};\n      if (base && typeof base === 'string') { try { base = JSON.parse(base); } catch(e){ base = null; } }\n      if (extra && typeof extra === 'string') { try { extra = JSON.parse(extra); } catch(e){ extra = null; } }\n      if (extra && typeof extra === 'object') { for (var k2 in extra) { if (extra[k2] && typeof extra[k2] === 'string') dst[k2] = extra[k2]; } }\n      if (base && typeof base === 'object') { for (var k1 in base) { if (base[k1] && typeof base[k1] === 'string' && !dst[k1]) dst[k1] = base[k1]; } }\n      return dst;\n    };\n    var secM = mergeSecObj(out.secondaryTokenMap, lr.data && lr.data.secondaryTokenMap);\n    if (Object.keys(secM).length) out.secondaryTokenMap = secM;\n    return out;\n  }\n  async function loginNative(ctx, processToken, ticket, packages, hostKey){\n    var pk = (packages && packages.length) ? packages.slice() : ['com.heytap.htms'];\n    var body = { packages: pk, processToken: processToken, ticket: ticket };\n    var lr = await apiNative(ctx, '/identity/v1/authn/login', body, 'id-cn');\n    return normLoginResp(lr);\n  }\n  async function loginSdk(ctx, processToken, ticket, packages){\n    var gamePkg = '';\n    if (packages && packages.length && packages[0]) gamePkg = String(packages[0]);\n    if (!gamePkg) gamePkg = oppoBizPkg() || 'com.heytap.htms';\n    var cands = [gamePkg];\n    if (gamePkg !== 'com.heytap.htms') cands.push('com.heytap.htms');\n    var lastLr = null;\n    for (var idx = 0; idx < cands.length; idx++) {\n      var pkg = cands[idx];\n      var body = { packages: [pkg], processToken: processToken, ticket: ticket };\n      var lr = null;\n      try {\n        lr = await api(ctx, '/identity/v1/authn/login', body, { 'x-biz-package': pkg }, { noBsp: true });\n      } catch (eL) {\n        lr = { code: -1, _netErr: String(eL && eL.message || eL || 'login_err').slice(0, 90) };\n      }\n      lastLr = lr;\n      var nd = normLoginResp(lr) || {};\n      var at = nd.accountToken || {};\n      var hasTok = !!(at.idToken || at.accessToken || at.refreshToken);\n      var hasSec = !!(nd.secondaryTokenMap && Object.keys(nd.secondaryTokenMap).length);\n      if ((lr && Number(lr.code) === 200) && (hasTok || hasSec)) {\n        return lr;\n      }\n      var cd = (lr && lr.code !== undefined && lr.code !== null) ? Number(lr.code) : -1;\n      if (idx === 0 && cd === 100001 && cands.length > 1) {\n        try { if (window.__oppoLog) window.__oppoLog('QR_login_pkg_retry', pkg + '->' + cands[1] + ' 100001'); } catch(e){}\n        await new Promise(function(r){ setTimeout(r, 300); });\n        continue;\n      }\n      break;\n    }\n    return lastLr || { code: -1, _netErr: 'login_empty_response' };\n  }\n  async function loginWeb(ctx, processToken, ticket){\n    var body = { callback:'', codeChallenge:'', processToken: processToken, ticket: ticket };\n    return api(ctx, '/identity/web/v1/authn/login', body, null);\n  }\n\n  window.__oppoQrClient = {\n    makeCtx: makeCtx, md5hex: md5hex, api: api, generate: generate, checkQr: checkQr,\n    checkAuth: checkAuth, validate: validate, redirectJudge: redirectJudge, loginSdk: loginSdk, loginNative: loginNative, apiNative: apiNative, loginWeb: loginWeb, normLoginResp: normLoginResp,\n    _debug: { encryptBody: encryptBody, decryptResp: decryptResp, hmacSign: hmacSign }\n  };\n})();\n(function(){\n  if (window.__oppoQrUi) return;\n  window.__oppoQrUi = 1;\n  if (window !== window.top && !window.__oppoPanelFrame) return;\n  if (location.pathname.indexOf('/account-external-sdk/login') !== 0 && !window.__oppoPanelFrame) return;\n\n  var C = window.__oppoQrClient;\n  if (!C) return;\n  var __logBuf = [], __logTimer = null;\n  function __flushLogs(){\n    if (__logTimer) { clearTimeout(__logTimer); __logTimer = null; }\n    if (!__logBuf.length || !window.__oppoLog) return;\n    var lines = __logBuf.slice(0, 30); __logBuf = [];\n    var txt = lines.join(' | ').slice(0, 1500);\n    try { window.__oppoLog('QR_flow', txt); } catch(e) {}\n  }\n  function log(m, p){\n    try {\n      if (m === 'qr_poll') return;\n      var s = '';\n      try { s = (typeof p === 'string') ? p : JSON.stringify(p); } catch(e) { s = String(p || ''); }\n      if (m === 'script_ver') { if (window.__oppoLog) window.__oppoLog('QR_' + m, p); return; }\n      __logBuf.push(m + ':' + String(s || '').slice(0, 180));\n      if (__logBuf.length >= 12) { __flushLogs(); return; }\n      if (!__logTimer) __logTimer = setTimeout(__flushLogs, 900);\n    } catch(e) {}\n  }\n  log('script_ver', 'QQ-1328');\n\nwindow.addEventListener('message', function(ev){\n  var d = ev && ev.data && ev.data.__oppoQrDebug;\n  if (!d) return;\n  var text = '';\n  try { text = typeof d.p === 'string' ? d.p : JSON.stringify(d.p); } catch(e) { text = String(d.p); }\n  text = String(text || '');\n  for (var i = 0; i < text.length; i += 180) {\n    log('v_' + d.kind + '_' + Math.floor(i / 180), text.slice(i, i + 180));\n  }\n});\n\n  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }\n  function short(o){ try { var s = typeof o === 'string' ? o : JSON.stringify(o); return (s || '').slice(0, 180); } catch(e){ return String(o); } }\n  function findKey(o, key, depth, seen){\n    depth = depth || 0; seen = seen || [];\n    if (!o || depth > 6 || seen.indexOf(o) >= 0) return '';\n    if (typeof o === 'string') {\n      if (o.charAt(0) === '{' || o.charAt(0) === '[') { try { return findKey(JSON.parse(o), key, depth + 1, seen); } catch(e){} }\n      return '';\n    }\n    if (typeof o !== 'object') return '';\n    seen.push(o);\n    if (typeof o[key] === 'string' && o[key]) return o[key];\n    if (typeof o[key] === 'number' && key === 'processToken') return String(o[key]);\n    for (var k in o) {\n      try { var r = findKey(o[k], key, depth + 1, seen); if (r) return r; } catch(e){}\n    }\n    return '';\n  }\n  function findTicket(o){\n    var t = findKey(o, 'ticket', 0, []);\n    if (t) return t;\n    return findKey(o, 'ticketNo', 0, []);\n  }\n  function findLoginResp(o){\n    var seen = [];\n    function isJwt(v){ return typeof v === 'string' && v.length > 0; }\n    function tokenObj(x){\n      var cand = x.accountToken || x.account_token || x.accountInfoToken || x.tokenInfo || x.tokens;\n      if (typeof cand === 'string') {\n        try { cand = JSON.parse(cand); } catch(e){ return null; }\n      }\n      var idt = '', act = '', rft = '';\n      if (cand && typeof cand === 'object' && !Array.isArray(cand)) {\n        idt = cand.idToken || cand.id_token || cand.idtoken || cand.tokenId || '';\n        act = cand.accessToken || cand.access_token || cand.accesstoken || '';\n        rft = cand.refreshToken || cand.refresh_token || cand.refreshtoken || '';\n      } else if (!cand) {\n        idt = x.idToken || x.id_token || x.idtoken || '';\n        act = x.accessToken || x.access_token || x.accesstoken || '';\n        rft = x.refreshToken || x.refresh_token || x.refreshtoken || '';\n      }\n      if (!idt && isJwt(act)) idt = act;\n      if (isJwt(idt)) { var atBase = (cand && typeof cand === 'object' && !Array.isArray(cand)) ? cand : {}; return Object.assign({}, atBase, { idToken: String(idt), accessToken: String(act || idt), refreshToken: String(rft || '') }); }\n      return null;\n    }\n    function inheritChild(r, from){\n      if (!r || !from) return r;\n      if (!r.ssoid) { if (from.ssoid) r.ssoid = from.ssoid; else if (typeof from.ssoId === 'string') r.ssoid = from.ssoId; else if (typeof from.sso_id === 'string') r.ssoid = from.sso_id; }\n      if (!r.deviceId && from.deviceId) r.deviceId = from.deviceId;\n      if (!r.secondaryTokenMap && from.secondaryTokenMap) r.secondaryTokenMap = from.secondaryTokenMap;\n      return r;\n    }\n    function walk(x, d, parent){\n      if (!x || typeof x !== 'object' || d > 6 || seen.indexOf(x) >= 0) return null;\n      seen.push(x);\n      var at = tokenObj(x);\n      if (at) {\n        var out = Object.assign({}, x, { accountToken: at });\n        return inheritChild(out, parent);\n      }\n      for (var k in x) {\n        try { var r = walk(x[k], d + 1, x); if (r) return inheritChild(r, x); } catch(e){}\n      }\n      return null;\n    }\n    return walk(o, 0, null);\n  }\n  function findSecondaryMap(o){\n    var out = {}, seen = [];\n    function merge(v){\n      if (!v) return;\n      if (typeof v === 'string') { if (v.charAt(0) === '{') { try { v = JSON.parse(v); } catch(e){ return; } } else return; }\n      if (!v || typeof v !== 'object') return;\n      var ks = Object.keys(v);\n      for (var i=0;i<ks.length;i++){ if (typeof v[ks[i]] === 'string' && v[ks[i]] && !out[ks[i]]) out[ks[i]] = v[ks[i]]; }\n    }\n    function walk(x, d){\n      if (!x || typeof x !== 'object' || d > 7 || seen.indexOf(x) >= 0) return;\n      seen.push(x);\n      for (var k in x){\n        try {\n          var v = x[k];\n          if (/secondary.*token.*map/i.test(k)) merge(v);\n          else if (/^com\\.[a-z0-9_.]+$/i.test(k) && typeof v === 'string' && v) { if (!out[k]) out[k] = v; }\n          else if (v && typeof v === 'object') walk(v, d + 1);\n        } catch(e){}\n      }\n    }\n    walk(o, 0);\n    return out;\n  }\n  function el(tag, css, text){\n    var e = document.createElement(tag);\n    if (css) e.style.cssText = css;\n    if (text !== undefined && text !== null) e.textContent = text;\n    return e;\n  }\n\n  var ctx = null, qid = '', timer = null, gen = 0, busy = false, closed = false, finishing = false, qrBornAt = 0, lastQrSt = '', initFirstLogged = false, lastWaitLogSec = 0, non200Count = 0, lastStatusTextAt = 0, wasReconnecting = false;\n  var overlay = null, imgEl = null, statusEl = null, subEl = null, refreshBtn = null, openBtn = null;\n\n  window.__oppoBridgeStatus = function(msg, force){\n    if (force || window.__oppoQrPhase === 'gen') {\n      window.__oppoQrPhase = 'save_fail';\n      if (refreshBtn) refreshBtn.disabled = false;\n      setStatus(msg, '可点击下方「刷新二维码」重试，或点下方「页面登录」用密码登录');\n    }\n  };\n  function setStatus(t, sub){ if (statusEl) statusEl.textContent = t || ''; if (subEl && sub !== undefined) subEl.textContent = sub || ''; }\n  function showOverlay(){ if (overlay) { overlay.style.display = 'flex'; } if (openBtn) openBtn.style.display = 'none'; }\n  function hideOverlay(){ closed = true; clearTimer(); gen++; if (overlay) overlay.style.display = 'none'; if (openBtn) openBtn.style.display = 'block'; if (window.__oppoPanelFrame) { try { window.parent.postMessage({__oppoPanelClose:true},'*'); } catch(e){} } }\n\n  function buildUi(){\n    if (overlay) return;\n    openBtn = el('button', 'position:fixed;top:10px;right:10px;z-index:2147483645;background:#2563eb;color:#fff;border:0;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(37,99,235,.35);font-family:-apple-system,sans-serif;', '扫码登录');\n    openBtn.onclick = function(){ closed = false; showOverlay(); refreshQr(); };\n    if(!window.__oppoPanelFrame) document.body.appendChild(openBtn);\n\n    overlay = el('div', 'position:fixed;inset:0;z-index:2147483645;background:'+(window.__oppoPanelFrame?'transparent':'rgba(15,23,42,.55)')+';display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;');\n    var card = el('div', 'position:relative;width:100%;max-width:330px;background:#fff;border-radius:22px;padding:20px 18px 16px;box-sizing:border-box;box-shadow:0 18px 50px rgba(0,0,0,.28);text-align:center;font-family:-apple-system,BlinkMacSystemFont,\"PingFang SC\",\"Microsoft YaHei\",sans-serif;');\n    if(window.__oppoPanelFrame){card.style.background='rgba(255,255,255,.82)';card.style.backdropFilter='blur(30px) saturate(1.6)';card.style.webkitBackdropFilter='blur(30px) saturate(1.6)';card.style.border='1px solid rgba(255,255,255,.55)';}\n    var close = el('button', 'position:absolute;top:10px;right:12px;width:28px;height:28px;border:0;border-radius:50%;background:#f1f5f9;color:#64748b;font-size:18px;line-height:28px;padding:0;', '×');\n    close.onclick = hideOverlay;\n    var title = el('div', 'font-size:18px;font-weight:700;color:#0f172a;margin:2px 0 4px;', 'OPPO 扫码登录');\n    subEl = el('div', 'font-size:12px;color:#475569;line-height:1.5;margin-bottom:12px;padding:0 4px;word-break:break-word;max-width:100%;box-sizing:border-box;', 'OPPO「设置-账号」里扫码（勿用微信）');\n    var qrBox = el('div', 'width:256px;height:256px;max-width:100%;margin:0 auto 12px;border-radius:14px;background:#ffffff;border:1px solid #e2e8f0;padding:4px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;');\n    imgEl = el('div', 'width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#ffffff;');\n    imgEl.setAttribute('data-qr-holder', '1');\n    qrBox.appendChild(imgEl);\n    statusEl = el('div', 'font-size:13px;color:#1d4ed8;font-weight:600;min-height:20px;line-height:1.5;padding:0 4px;word-break:break-word;max-width:100%;box-sizing:border-box;', '正在生成二维码…');\n    refreshBtn = el('button', 'margin-top:12px;width:100%;height:40px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-size:14px;font-weight:600;', '刷新二维码');\n    refreshBtn.onclick = function(){ closed = false; refreshQr(); };\n    var tip = el('div', 'margin-top:10px;font-size:11px;color:#94a3b8;line-height:1.5;', '请扫屏幕当前这张码（刷新后旧码失效），确认后自动登录');\n    var webLoginBtn = el('button', 'margin-top:10px;width:100%;height:38px;border:1px solid rgba(37,99,235,.28);border-radius:12px;background:rgba(255,255,255,.72);color:#2563eb;font-size:13px;font-weight:600;', '页面登录（账号密码 / 验证码）');\n    webLoginBtn.onclick = function(){ if (window.__oppoWebLoginUrl) { try { location.href = window.__oppoWebLoginUrl; } catch(e) { location.href = window.__oppoWebLoginUrl; } return; } if (window.__oppoPanelFrame) { try { window.parent.postMessage({__oppoPanelWebLogin:true}, '*'); } catch(e){} } };\n    card.appendChild(close);\n    card.appendChild(title);\n    card.appendChild(subEl);\n    card.appendChild(qrBox);\n    card.appendChild(statusEl);\n    card.appendChild(refreshBtn);\n    card.appendChild(tip);\n    if(window.__oppoPanelFrame || window.__oppoWebLoginUrl) card.appendChild(webLoginBtn);\n    var srcBox = el('div', 'margin-top:10px;font-size:10px;color:#94a3b8;line-height:1.5;word-break:break-word;', '参考来源：KKeygen/idv-login（OPPO 参数与签名体系）、Naptila/netease-android · ');\n    var srcLink = el('a', 'color:#64748b;text-decoration:underline;', '查看扫码来源与源码 ↗');\n    srcLink.href = 'https://github.com/Lunaoc123/netease-android/tree/main/references/oppo-vivo-qr/oppo-qr';\n    srcLink.target = '_blank';\n    srcLink.rel = 'noopener noreferrer';\n    srcBox.appendChild(srcLink);\n    card.appendChild(srcBox);\n    overlay.appendChild(card);\n    overlay.addEventListener('click', function(ev){ if (ev.target === overlay) hideOverlay(); });\n    document.body.appendChild(overlay);\n  }\n  function clearTimer(){ if (timer) { clearTimeout(timer); timer = null; } }\n\n  function buildQrSvgHtml(qrObj){\n    var n = qrObj.getModuleCount();\n    var m = 6, cell = 4;\n    var total = (n + m * 2) * cell;\n    var d = [];\n    for (var r = 0; r < n; r++) {\n      for (var c = 0; c < n; c++) {\n        if (qrObj.isDark(r, c)) {\n          var x = (c + m) * cell, y = (r + m) * cell;\n          d.push('M' + x + ' ' + y + 'h' + cell + 'v' + cell + 'h-' + cell + 'z');\n        }\n      }\n    }\n    return '<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ' + total + ' ' + total + '\" width=\"100%\" height=\"100%\" style=\"width:100%;height:100%;display:block;background:#fff\" shape-rendering=\"crispEdges\">' +\n      '<rect width=\"' + total + '\" height=\"' + total + '\" fill=\"#ffffff\"/>' +\n      '<path d=\"' + d.join('') + '\" fill=\"#000000\" shape-rendering=\"crispEdges\"/></svg>';\n  }\n\n  document.addEventListener('visibilitychange', function(){\n    try {\n      if (document.visibilityState === 'visible' && !closed && !finishing && window.__oppoQrPhase === 'poll' && qid) {\n        clearTimer();\n        poll(gen, 0, 300);\n      }\n    } catch (e) {}\n  });\n\n  async function refreshQr(){\n    clearTimer();\n    var my = ++gen;\n    closed = false;\n    busy = true;\n    finishing = false;\n    qid = '';\n    qrBornAt = 0;\n    lastQrSt = '';\n    initFirstLogged = false;\n    lastWaitLogSec = 0;\n    non200Count = 0;\n    lastStatusTextAt = 0;\n    wasReconnecting = false;\n    if (imgEl) imgEl.innerHTML = '';\n    setStatus('正在生成二维码…', 'OPPO「设置-账号」里扫码（勿用微信）');\n    if (refreshBtn) refreshBtn.disabled = true;\n    ctx = C.makeCtx();\n    window.__oppoQrPhase = 'gen';\n    try {\n      var g = await C.generate(ctx);\n      window.__oppoQrPhase = 'poll';\n      if (my !== gen) return;\n      var d = g && g.data;\n      if (!g || g.code !== 200 || !d || !d.qid) throw new Error('生成二维码失败 ' + short(g));\n      qid = String(d.qid);\n      var qrText = 'https://muc.heytap.com/v3/user-center/scancode-login?isTranslucentBar=false&interruptbackkey=false&nativeType=account://platform.usercenter.com/accountScanLogin&intercept=true&language=&src=usercenter-sdk&qid=' + encodeURIComponent(qid);\n      var drewFallback = false;\n      var drawLocalFallback = function(){\n        if (drewFallback || my !== gen || closed || !imgEl) return;\n        drewFallback = true;\n        try {\n          var qrObj = window.qrcode(0, 'M');\n          qrObj.addData(qrText);\n          qrObj.make();\n          imgEl.innerHTML = buildQrSvgHtml(qrObj);\n          log('qr_local_svg_fallback', 'ok');\n        } catch (qe) {\n          log('qr_local_fail', String(qe && qe.message || qe).slice(0, 90));\n        }\n      };\n      if (d.qrcodeUrl) {\n        imgEl.innerHTML = '';\n        var officialImg = document.createElement('img');\n        officialImg.alt = 'OPPO 登录二维码';\n        officialImg.referrerPolicy = 'no-referrer';\n        officialImg.style.cssText = 'width:100%;height:100%;display:block;background:#fff;object-fit:contain;';\n        officialImg.onerror = function(){ log('qr_img_err', 'fallback_svg'); drawLocalFallback(); };\n        officialImg.onload = function(){\n          if (officialImg.complete && officialImg.naturalWidth === 0) { log('qr_img_zero', 'fallback_svg'); drawLocalFallback(); }\n        };\n        officialImg.src = String(d.qrcodeUrl);\n        imgEl.appendChild(officialImg);\n        setTimeout(function(){\n          if (!drewFallback && officialImg && (!officialImg.complete || officialImg.naturalWidth === 0)) drawLocalFallback();\n        }, 6000);\n      } else {\n        drawLocalFallback();\n      }\n      qrBornAt = Date.now();\n      setStatus('等待 OPPO 手机扫码确认');\n      log('gen_ok', { qid: qid.slice(0, 26), d: String(ctx.deviceId || '').slice(0, 8) });\n      busy = false;\n      if (refreshBtn) refreshBtn.disabled = false;\n      poll(my, 0, 3000);\n    } catch (e) {\n      if (my !== gen) return;\n      busy = false;\n      if (refreshBtn) refreshBtn.disabled = false;\n      window.__oppoQrPhase = 'fail';\n      setStatus('二维码生成失败', String(e && e.message || e).slice(0, 120));\n      log('gen_fail', String(e && e.message || e).slice(0, 120));\n    }\n  }\n\n  function poll(my, fails, delayMs){\n    if (my !== gen || closed) return;\n    timer = setTimeout(async function(){\n      if (my !== gen || closed) return;\n      try {\n        var r = await C.checkQr(ctx, qid);\n        if (my !== gen || closed) return;\n        var st = r && r.data && r.data.qrCodeStatus;\n        if (r && r.code === 200 && st === 'INITIAL') {\n          non200Count = 0;\n          if (wasReconnecting) { wasReconnecting = false; setStatus('等待 OPPO 手机扫码确认', 'OPPO「设置-账号」里扫码（勿用微信）'); }\n          if (!initFirstLogged) { initFirstLogged = true; log('poll_init', 'INITIAL'); }\n          var elapsed = qrBornAt ? Math.floor((Date.now() - qrBornAt) / 1000) : 0;\n          if (elapsed - lastWaitLogSec >= 30) { lastWaitLogSec = elapsed; log('poll_wait', elapsed + 's'); }\n          if (elapsed >= 60 && Date.now() - lastStatusTextAt >= 5000) {\n            lastStatusTextAt = Date.now();\n            setStatus('仍在等待扫码（已等 ' + elapsed + ' 秒）');\n          }\n          timer = null; poll(my, 0, 3000); return;\n        }\n        if (r && r.code === 200 && st === 'SCANNED') {\n          non200Count = 0;\n          setStatus('已扫码，请在手机上确认登录');\n          if (lastQrSt !== 'SCANNED') log('scanned', { name: (r.data && r.data.accountName) || '' });\n          lastQrSt = st;\n          timer = null; poll(my, 0, 2000); return;\n        }\n        if (r && r.code === 200 && st === 'CONFIRMED') {\n          if (finishing) return;\n          finishing = true;\n          setStatus('已确认，正在完成登录…');\n          clearTimer();\n          finishFlow(my).catch(function(e){\n            if (my !== gen) return;\n            finishing = false;\n            window.__oppoQrPhase = 'fail';\n            setStatus('登录失败', String(e && e.message || e).slice(0, 140));\n            log('finish_fail', String(e && e.message || e).slice(0, 150));\n            if (refreshBtn) refreshBtn.disabled = false;\n          });\n          return;\n        }\n        if (st === 'CANCELED_LOGIN' || st === 'CANCELED_AUTHORIZE' || st === 'EXPIRED') {\n          setStatus('二维码已取消/过期，正在刷新…');\n          log('canceled', st);\n          timer = setTimeout(function(){ if (my === gen && !closed) refreshQr(); }, 900);\n          return;\n        }\n        non200Count++;\n        var codeNum = Number(r && r.code);\n        var msg = (r && r.error && r.error.message) ? String(r.error.message) : ((r && r.message) ? String(r.message) : '');\n        if (codeNum === 4052 || non200Count >= 3) {\n          log('check_stop', { code: (r && r.code !== undefined ? r.code : '?'), msg: msg.slice(0, 60) });\n          window.__oppoQrPhase = 'fail';\n          setStatus(codeNum === 4052 ? '账号触发安全提示' : '扫码状态查询失败', (msg || ('返回码 ' + (r && r.code))) .slice(0, 90) + '（可点刷新二维码重试）');\n          if (refreshBtn) refreshBtn.disabled = false;\n          return;\n        }\n        log('check_non200', String(r && r.code) + ':' + msg.slice(0, 40));\n        timer = null; poll(my, non200Count, 3000); return;\n      } catch (e) {\n        fails = (fails || 0) + 1;\n        if (fails === 1 || fails === 3 || fails % 5 === 0) log('poll_err', String(e && e.message || e).slice(0, 80));\n        if (fails < 3) {\n          timer = null; poll(my, fails, 1500);\n        } else {\n          wasReconnecting = true;\n          setStatus('网络波动，正在自动重连…', '保持本页打开，恢复网络后自动继续扫码');\n          timer = null; poll(my, fails, Math.min(8000, 2000 * Math.min(fails, 4)));\n        }\n      }\n    }, (typeof delayMs === 'number' ? delayMs : 3000));\n  }\n\n  function buildWebVerifyUrl(url, token){\n    var scene = window.__oppoCheckScene || '99m1eE15MAUPz7pEtMUw', pt = String(token || ''), region = 'CN', appKey = 'TZeSXfQXxrCyjhvARaVrmw';\n    try {\n      var u = new URL(String(url || ''), location.href);\n      if (!pt) pt = u.searchParams.get('processToken') || '';\n      region = u.searchParams.get('region') || region;\n      scene = u.searchParams.get('sceneId') || scene;\n      appKey = u.searchParams.get('bizAppKey') || appKey;\n    } catch(e){}\n    return 'https://id.heytap.com/identify-engine-web?sceneId=' + encodeURIComponent(scene)\n      + '&bizAppKey=' + encodeURIComponent(appKey) + '&region=' + encodeURIComponent(region || 'CN')\n      + '&processToken=' + encodeURIComponent(pt);\n  }\n\n  function isHybridVerifyUrl(url){\n    return /muc\\.heytap\\.com\\/identify-engine-hybrid/i.test(String(url || ''));\n  }\n\n  function openVerify(url, token){\n    var myGenAtOpen = gen;\n    return new Promise(function(resolve, reject){\n      var webUrl = buildWebVerifyUrl(url, token);\n      var channelLoaded = '[MessageChannelDelegator-name]: identify$$channel_loaded$$';\n      var passPortMsg = '[MessageChannelDelegator-name]: identify$$message_channel_port_passed$$';\n      var wrap = el('div', 'position:fixed;inset:0;z-index:2147483647;background:#fff;display:flex;flex-direction:column;');\n      var bar = el('div', 'height:46px;flex:0 0 46px;background:#1d4ed8;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:14px;font-family:-apple-system,sans-serif;');\n      var title = el('span', '', 'OPPO 安全验证');\n      var back = el('button', 'background:rgba(255,255,255,.22);color:#fff;border:0;border-radius:8px;padding:5px 12px;font-size:13px;', '取消');\n      bar.appendChild(title); bar.appendChild(back);\n      var ifr = document.createElement('iframe');\n      ifr.style.cssText = 'flex:1;width:100%;border:0;background:#fff;';\n      var port = null, done = false, timer = null, watchTimer = null;\n      function cleanup(){\n        if (done) return;\n        done = true;\n        if (timer) { clearTimeout(timer); timer = null; }\n        if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }\n        try { window.removeEventListener('message', onWinMsg, false); } catch(e){}\n        try { if (port) port.close(); } catch(e){}\n        port = null;\n        if (wrap.parentNode) wrap.parentNode.removeChild(wrap);\n      }\n      function cancel(msg){\n        if (done) return;\n        cleanup();\n        var er = new Error(msg || '已取消安全验证');\n        er.__cancelled = true;\n        reject(er);\n      }\n      function onSuccessPayload(vd){\n        if (done) return;\n        var out = { type: 'validate_success', ticket: String(vd.ticket || ''), processToken: String(vd.processToken || ''), id: String(vd.id || '') };\n        cleanup();\n        resolve(out);\n      }\n      function onWinMsg(ev){\n        if (done || !ev) return;\n        var d = ev.data;\n        if (ev.origin === 'https://id.heytap.com' && ev.source === ifr.contentWindow && typeof d === 'string' && d.indexOf('identify$$channel_loaded$$') >= 0) {\n          try {\n            if (port) { try { port.close(); } catch(e){} port = null; }\n            var mc = new MessageChannel();\n            port = mc.port1;\n            if (port.start) { try { port.start(); } catch(e){} }\n            port.onmessage = function(pm){\n              if (done) return;\n              var vd = pm && pm.data;\n              if (!vd || typeof vd !== 'object') return;\n              log('v_web_msg', String(vd.type || ''));\n              if (vd.type === 'validate_success') onSuccessPayload(vd);\n              else if (vd.type === 'close') cancel('安全验证已关闭');\n            };\n            ifr.contentWindow.postMessage(passPortMsg, 'https://id.heytap.com', [mc.port2]);\n            log('v_web_channel', 'connected');\n          } catch(e) { log('v_web_channel_err', String(e && e.message || e)); }\n          return;\n        }\n        if (ev.source === ifr.contentWindow && d && typeof d === 'object') {\n          if (d.type === 'validate_success') { onSuccessPayload(d); return; }\n          if (d.type === 'close') { cancel('安全验证已关闭'); return; }\n          if (d.__oppoVerifyResult) {\n            var p = d.__oppoVerifyResult || {};\n            var tk0 = findKey(p, 'ticket', 0, []) || '';\n            onSuccessPayload({ ticket: tk0, processToken: findKey(p, 'processToken', 0, []) || token || '' });\n          }\n        }\n      }\n      window.addEventListener('message', onWinMsg, false);\n      back.onclick = function(){ cancel('已取消安全验证'); };\n      wrap.appendChild(bar); wrap.appendChild(ifr);\n      document.body.appendChild(wrap);\n      log('v_web_open', String(webUrl).slice(0, 140));\n      ifr.src = webUrl;\n      timer = setTimeout(function(){ cancel('安全验证加载超时，请点刷新二维码重试'); }, 90000);\n      watchTimer = setInterval(function(){ if (myGenAtOpen !== gen || closed) cancel('二维码已刷新，验证已取消'); }, 800);\n    });\n  }\n\n  function openSliderCaptcha(appId){\n    var myGenAtOpen = gen;\n    var parentOrigin = 'https://muc.heytap.com';\n    try { if (location.origin && location.origin !== 'null') parentOrigin = location.origin; } catch(e){}\n    return new Promise(function(resolve){\n      var settled = false, timer = null, watchTimer = null, wrap = null;\n      function finish(res){\n        if (settled) return;\n        settled = true;\n        if (timer) clearTimeout(timer);\n        if (watchTimer) clearInterval(watchTimer);\n        try { window.removeEventListener('message', onMsg, false); } catch(e){}\n        try { if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap); } catch(e){}\n        resolve(res || { code: '', reason: '已取消滑块验证' });\n      }\n      function onMsg(ev){\n        try {\n          if (!ev) return;\n          var okOrigin = (ev.origin === 'https://id.heytap.com') || (ev.origin === location.origin);\n          if (!okOrigin) return;\n          var d = ev.data;\n          if (!d || d.__oppoQrCap !== 1) return;\n          if (d.type === 'success' && d.captchaCode) {\n            log('cap_101001_pass', { len: String(d.captchaCode).length });\n            finish({ code: String(d.captchaCode), reason: '' });\n          } else if (d.type === 'cancel') {\n            finish({ code: '', reason: '用户取消了滑动验证' });\n          } else if (d.type === 'error') {\n            finish({ code: '', reason: String(d.message || '验证码加载失败').slice(0, 60) });\n          } else if (d.type === 'status' && d.text) {\n            setStatus('滑块验证中：' + String(d.text).slice(0, 40));\n          }\n        } catch(e){}\n      }\n      window.addEventListener('message', onMsg, false);\n      wrap = el('div', 'position:fixed;inset:0;z-index:2147483647;background:#f8fafc;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,\"PingFang SC\",sans-serif;');\n      var bar = el('div', 'height:48px;flex:0 0 48px;background:#1d4ed8;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:15px;font-weight:600;');\n      var title = el('span', '', 'OPPO 滑块安全验证');\n      var cancelBtn = el('button', 'background:rgba(255,255,255,.22);color:#fff;border:0;border-radius:8px;padding:6px 14px;font-size:14px;', '取消');\n      cancelBtn.onclick = function(){ finish({ code: '', reason: '用户取消了滑动验证' }); };\n      bar.appendChild(title); bar.appendChild(cancelBtn);\n      var tipBar = el('div', 'flex:0 0 auto;padding:10px 14px;background:#eff6ff;color:#1e40af;font-size:13px;line-height:1.5;border-bottom:1px solid #dbeafe;', 'OPPO 触发了滑动验证码保护，完成滑块后将自动继续登录（无需重新扫码）');\n      var bodyBox = el('div', 'flex:1;width:100%;position:relative;overflow:hidden;background:#f8fafc;');\n      var ifr = document.createElement('iframe');\n      ifr.style.cssText = 'width:100%;height:100%;border:0;background:#f8fafc;';\n      ifr.src = 'https://id.heytap.com/oppo-cap-frame?appId=' + encodeURIComponent(appId || '4060aaa7cc8011b8664cb83cf655c3c0') + '&origin=' + encodeURIComponent(parentOrigin) + '&t=' + Date.now();\n      bodyBox.appendChild(ifr);\n      wrap.appendChild(bar); wrap.appendChild(tipBar); wrap.appendChild(bodyBox);\n      (document.body || document.documentElement).appendChild(wrap);\n      timer = setTimeout(function(){ finish({ code: '', reason: '滑块验证超时' }); }, 120000);\n      watchTimer = setInterval(function(){ if (myGenAtOpen !== gen || closed) finish({ code: '', reason: '二维码已刷新' }); }, 800);\n    });\n  }\n\n  async function finishFlow(my){\n    if (refreshBtn) refreshBtn.disabled = true;\n    setStatus('已确认，正在验证身份…');\n    var qidSnap = String(qid || '').trim();\n    if (!qidSnap) throw new Error('二维码凭证为空，请点击「刷新二维码」重新扫码');\n    var ca = null, pt = '', lastThrown = '', capCancelInfo = '';\n    var sceneId = '99m1eE15MAUPz7pEtMUw';\n    window.__oppoCheckScene = sceneId;\n    var capTries = 0, captchaCodeNext = '', badParamTries = 0, netTries = 0;\n    for (var iterGuard = 0; iterGuard < 8 && !pt; ) {\n      iterGuard++;\n      if (my !== gen || closed) return;\n      if (captchaCodeNext) setStatus('滑块验证已通过，正在继续身份校验…');\n      try {\n        ca = await C.checkAuth(ctx, qidSnap, sceneId, captchaCodeNext || undefined);\n        lastThrown = '';\n      } catch (eC) {\n        lastThrown = String(eC && eC.message || eC || '网络异常').slice(0, 90);\n        ca = { code: -1 };\n      }\n      captchaCodeNext = '';\n      pt = (ca && ca.data && ca.data.processToken) ? String(ca.data.processToken) : (findKey(ca, 'processToken', 0, []) || '');\n      log('check_auth', { g: iterGuard, code: (ca && ca.code), hasPt: !!pt, cap: capTries });\n      if (pt) break;\n      var cc = (ca && ca.code !== undefined && ca.code !== null) ? Number(ca.code) : NaN;\n      if (cc === 101001) {\n        if (capTries >= 2) { lastThrown = '滑块验证后仍触发保护'; break; }\n        capTries++;\n        setStatus('需要完成滑动验证码，请在弹出的窗口中操作…');\n        var capR = null;\n        try { capR = await openSliderCaptcha('4060aaa7cc8011b8664cb83cf655c3c0'); }\n        catch (eCap) { capR = { code: '', reason: String(eCap && eCap.message || '滑块弹窗异常').slice(0, 40) }; }\n        if (my !== gen || closed) return;\n        if (capR && capR.code) {\n          captchaCodeNext = capR.code;\n          continue;\n        }\n        capCancelInfo = String(capR && capR.reason || '滑块验证未完成');\n        lastThrown = capCancelInfo;\n        break;\n      }\n      if (cc === 100001 && badParamTries < 1) {\n        badParamTries++;\n        await sleep(800);\n        continue;\n      }\n      if ((isNaN(cc) || cc === -1 || cc === 100000) && netTries < 2) {\n        netTries++;\n        await sleep(1000);\n        continue;\n      }\n      break;\n    }\n    if (!pt) {\n      var caMsg = (ca && ca.error && ca.error.message) ? String(ca.error.message) : (ca && ca.message ? String(ca.message) : (lastThrown || short(ca)));\n      var cc0 = (ca && ca.code !== undefined && ca.code !== null && ca.code !== -1) ? String(ca.code) : (lastThrown ? '网络异常' : String(ca && ca.code));\n      var tip = '';\n      if (cc0 === '101001') tip = capCancelInfo ? ('（滑块验证未完成：' + capCancelInfo.slice(0, 40) + '。可点「刷新二维码」重试）') : '（滑动验证未通过，请点击「刷新二维码」重新扫码确认）';\n      else if (cc0 === '100001') tip = '（二维码确认态已失效或未被认可，请点击「刷新二维码」重新扫码并在手机弹窗内点确认）';\n      else if (cc0 === '100000') tip = '（OPPO 校验服务繁忙，请点击「刷新二维码」重试）';\n      else if (cc0 === '网络异常' || cc0 === '-1') { cc0 = '网络异常'; tip = '（网络连接失败，请确认抓包开启后点「刷新二维码」重试）'; }\n      throw new Error('身份校验未通过（code=' + cc0 + '）：' + caMsg.slice(0, 80) + tip);\n    }\n    if (my !== gen || closed) return;\n    setStatus('正在获取登录票据…');\n    var v = null;\n    try { v = await C.validate(ctx, pt); } catch (eV) { throw new Error('获取登录票据网络异常：' + String(eV && eV.message || eV).slice(0, 60)); }\n    log('validate_code', v && v.code);\n    var accSt = (v && v.data && v.data.accountStatus) ? String(v.data.accountStatus) : '';\n    if (accSt === 'DENIED' || accSt === 'SELF_FREEZE') throw new Error('该 OPPO 账号当前处于冻结状态，请先在官方渠道解冻后再登录');\n    if (accSt === 'AUDITING') throw new Error('该 OPPO 账号正在审核中，请稍后再试');\n    var ticket = findTicket(v);\n    if (!ticket && v && v.data && v.data.verificationUrl) {\n      if (my !== gen || closed) return;\n      setStatus('需要安全验证，请在下方完成验证…', '完成验证后会自动继续登录');\n      var vr = null;\n      try { vr = await openVerify(v.data.verificationUrl, pt); }\n      catch (eO) { throw new Error(String(eO && eO.message || '安全验证未完成')); }\n      if (my !== gen || closed) return;\n      log('verify_done', { type: String(vr && vr.type || ''), hasTicket: !!(vr && vr.ticket) });\n      if (vr && vr.processToken) pt = String(vr.processToken);\n      ticket = (vr && vr.ticket) || findTicket(vr) || findKey(vr, 'ticket', 0, []);\n      if (!ticket) {\n        try {\n          var v2 = await C.validate(ctx, pt);\n          log('validate2_code', v2 && v2.code);\n          ticket = findTicket(v2);\n        } catch (eV2) {}\n      }\n      if (!ticket) throw new Error('验证完成但未返回登录票据，请点「刷新二维码」重试');\n    }\n    if (!ticket) {\n      var vMsg = (v && v.error && v.error.message) ? String(v.error.message) : (v && v.message ? String(v.message) : short(v));\n      var vCode = (v && v.code !== undefined) ? v.code : '?';\n      throw new Error('登录票据获取失败（code=' + vCode + '）：' + vMsg.slice(0, 80));\n    }\n    var rj = null;\n    try { rj = await C.redirectJudge(ctx, pt, ticket); } catch (eR) { rj = { code: -1 }; }\n    log('redirect', rj && rj.code);\n    if (rj && rj.data && rj.data.loginInterceptGuide) throw new Error('该账号需要额外的迁移/登录引导，请先完成官方引导后再扫码');\n    setStatus('正在获取游戏登录凭证…');\n    window.__oppoQrPhase = 'login';\n    var lr = null;\n    try { lr = await C.loginSdk(ctx, pt, ticket); } catch (eLs) { lr = { code: -1, _netErr: String(eLs && eLs.message || eLs).slice(0, 60) }; }\n    log('loginSdk_result', { code: (lr && lr.code), keys: (lr && lr.data && typeof lr.data === 'object') ? Object.keys(lr.data).slice(0, 8).join(',') : typeof (lr && lr.data) });\n    var resp = findLoginResp(lr);\n    if (!resp || !(resp.accountToken && (resp.accountToken.idToken || resp.accountToken.accessToken || resp.accountToken.refreshToken))) {\n      var nd2 = (typeof C.normLoginResp === 'function') ? C.normLoginResp((lr && lr.data && typeof lr.data === 'object') ? Object.assign({}, lr, { data: lr.data }) : lr) : null;\n      if (nd2 && (nd2.accountToken || nd2.secondaryTokenMap)) resp = nd2;\n    }\n    if (!resp) {\n      var ldW = (lr && lr.data && typeof lr.data === 'object') ? lr.data : {};\n      var ssoW = findKey(lr, 'ssoid', 0, []);\n      resp = Object.assign({}, ldW);\n      if (ssoW && !resp.ssoid) resp.ssoid = ssoW;\n      var secW2 = findSecondaryMap(lr);\n      if (secW2 && Object.keys(secW2).length) resp.secondaryTokenMap = secW2;\n      var atW = findKey(lr, 'accountToken', 0, []);\n      if (atW && !resp.accountToken) resp.accountToken = atW;\n    }\n    if (resp) {\n      if (!resp.ssoid) { var sso = findKey(lr, 'ssoid', 0, []); if (sso) resp.ssoid = String(sso); }\n      if (!resp.secondaryTokenMap || !Object.keys(resp.secondaryTokenMap).length) {\n        var secMap = findSecondaryMap(lr);\n        if (secMap && Object.keys(secMap).length) resp.secondaryTokenMap = secMap;\n      }\n      if (!resp.deviceId) {\n        var dvid = findKey(lr, 'deviceId', 0, []);\n        if (dvid) resp.deviceId = dvid;\n      }\n    }\n    var hasAt = !!(resp && resp.accountToken && (resp.accountToken.idToken || resp.accountToken.accessToken || resp.accountToken.refreshToken));\n    var hasSecTok = !!(resp && resp.secondaryTokenMap && Object.keys(resp.secondaryTokenMap).length);\n    if (!hasAt && !hasSecTok) {\n      var lCode = (lr && lr.code !== undefined && lr.code !== null && lr.code !== -1) ? String(lr.code) : '网络异常';\n      var lMsg = (lr && lr.error && lr.error.message) ? String(lr.error.message) : (lr && lr.message ? String(lr.message) : (lr && lr._netErr ? String(lr._netErr) : short(lr)));\n      throw new Error('登录换票未返回凭证（code=' + lCode + '）：' + lMsg.slice(0, 80) + '；请点「刷新二维码」重新扫码确认');\n    }\n    if (!resp.accountToken) resp.accountToken = { idToken: '', accessToken: '', refreshToken: '' };\n    log('login_ok', { ssoid: String(resp.ssoid || '').slice(0, 12), hasIdToken: !!(resp.accountToken.idToken || resp.accountToken.accessToken), hasRefresh: !!resp.accountToken.refreshToken, hasSecTok: hasSecTok });\n    setStatus('正在保存 OPPO 登录凭证…');\n    window.__oppoQrPhase = 'save';\n    if (typeof window.__oppoFinishLogin === 'function') {\n      var saveRes = await window.__oppoFinishLogin(resp);\n      if (!saveRes || !saveRes.ok) throw new Error(String((saveRes && saveRes.error) || '登录凭证保存失败'));\n    } else {\n      throw new Error('保存入口不可用');\n    }\n  }\n\n  function boot(){\n    if (!document.body) { setTimeout(boot, 200); return; }\n    buildUi();\n    var autoOpen = location.pathname.indexOf('/account-external-sdk/login') === 0 || location.pathname.indexOf('/oppo-login') !== -1 || !!window.__oppoPanelFrame;\n    if (autoOpen) setTimeout(function(){ if (!closed) { showOverlay(); refreshQr(); } }, window.__oppoPanelFrame ? 0 : 600);\n  }\n  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);\n  else boot();\n})();";
-
-    function oppoBuildQrInjectScript(dev, gameId) {
-        const oc = CHANNEL_COMMON.oppo;
-        const spoofJs = isPlainObject(dev && dev.spoof) ? dev.spoof : null;
-        const jsModel = spoofJs ? spoofJs.model : "MI";
-        const jsUa = spoofJs ? spoofJs.ua : oc.webviewUa;
-        const jsRom = spoofJs ? spoofJs.romVersion : "V417IR release-keys";
-        const ok = (data) => ({ code: 0, msg: "success!", data });
-        let oppoBizPkg = String(oc.pkgHost || "com.heytap.htms");
-        try { const _gcfg = getChannelCfg(gameId, "oppo"); if (_gcfg && _gcfg.package_name) oppoBizPkg = String(_gcfg.package_name); } catch (_) {}
-        const methodResults = {
-            "accountExternalSdk.getSDKConfig": ok({
-                bizk: oc.bizk,
-                brand: "other",
-                business: oc.pkgHost,
-                country: "CN",
-                envInfo: JSON.stringify({
-                    appId: oc.appId,
-                    deviceId: dev.deviceId,
-                    envParam: "",
-                    pkgName: oc.pkgAccountSdk,
-                    pkgNameSign: oc.pkgNameSign,
-                }),
-            }),
-            "vip.getClientContext": ok({
-                ColorOsVersion: "0",
-                GUID: dev.guid,
-                appVersion: 0,
-                buzRegion: "",
-                deviceId: dev.guid,
-                deviceRegion: "CN",
-                fromPackageName: oc.pkgHost,
-                isHTExp: false,
-                language: "zh",
-                languageTag: "zh-CN",
-                locale: "zh_CN",
-                model: jsModel,
-                openId: dev.guid,
-                packagename: oc.pkgHost,
-                payApkVersionCode: 0,
-                romBuildDisplay: jsRom,
-                timeZone: "Asia/Shanghai",
-            }),
-            "account.getCurrentDomain": ok({ domain: oc.openAccountBase }),
-            "vip.reportWebLog": ok({}),
-            "vip.setClientTitle": ok({}),
-            "accountExternalSdk.getSupportThirdLoginTypes": ok({ loginTypes: "[]" }),
-            "accountExternalSdk.isOpLogin": { code: 5999, msg: "handleJsApi failed! exception", data: {} },
-            "account.getClientHeader": { code: 1, msg: "unsupported operation!", data: {} },
-            "vip.setTitle": ok({}),
-            "vip.setPageConfig": ok({}),
-            "vip.operateVisitNode": ok({}),
-            "vip.getVisitSessionInfo": ok({}),
-            "vip.statisticsDCS": ok({}),
-            "account.get_duid": ok({ "X-Client-DUID": dev.guid, duid: dev.guid }),
-            "account.get_diuid": ok({ "X-Client-DUID": dev.guid, diuid: dev.guid, duid: dev.guid }),
-            "account.get_ouid": ok({ "X-Client-OUID": "" }),
-            "account.getPackageBizk": ok({ bizk: oc.bizk }),
-            "account.get_sim_info": ok(""),
-            "account.scanSecurityResult": ok({}),
-            "account.updateDomainByRegion": ok({ domain: oc.openAccountBase }),
-            "account.getEnvInfo": ok({ envInfo: JSON.stringify({ appId: oc.appId, deviceId: dev.deviceId, envParam: "", pkgName: oc.pkgAccountSdk, pkgNameSign: oc.pkgNameSign }) }),
-            "vip.getToken": ok({
-                accountName: "",
-                classifyByAge: "",
-                country: "",
-                ssoid: "",
-                ssoid_s: "",
-                token: "",
-                token_s: "",
-            }),
-            "vip.getHeaderJson": ok(oppoBuildVipHeaders(dev)),
-        };
-        const safeJson = (v) => JSON.stringify(v).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-        return "(function(){" +
-            "if(window.__npOppoQrBridge1327)return;window.__npOppoQrBridge1327=1;window.__neteaseOppoBridge=1;" +
-            "window.__oppoBizPkg=" + safeJson(oppoBizPkg) + ";" + "var UA=" + safeJson(jsUa) + ";" +
-            "try{Object.defineProperty(Navigator.prototype,'userAgent',{get:function(){return UA;},configurable:true});}catch(e){try{Object.defineProperty(navigator,'userAgent',{get:function(){return UA;},configurable:true});}catch(e2){}}" +
-            "var RES=" + safeJson(methodResults) + ";" +
-            "var PANEL=" + safeJson(PANEL_BASE + "?game=" + encodeURIComponent(gameId)) + ";" +
-            "var isTop=(window===window.top)||!!window.__oppoPanelFrame;" + "var OBRIDGE=" + safeJson(PANEL_BASE + '/oppo_bridge') + ";" +
-            "var obsCb=null,execCb=null,execBiz='',submitting=false,ov=null,ovFrame=null,ovPort=null;" +
-            "function sendCb(cb,obj){if(cb===undefined||cb===null||cb===''||cb==='null'||cb==='undefined')return;var s=JSON.stringify(obj);setTimeout(function(){try{if(window.HeytapJsApi&&typeof window.HeytapJsApi.callback==='function')window.HeytapJsApi.callback(String(cb),s);}catch(e){}},0);}" +
-            "function toast(msg){if(!msg)return;try{var olds=document.querySelectorAll('[data-oppo-tst]');for(var oi=0;oi<olds.length;oi++){if(olds[oi].parentNode)olds[oi].parentNode.removeChild(olds[oi]);}var d=document.createElement('div');d.setAttribute('data-oppo-tst','1');d.textContent=msg;d.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;z-index:2147483647;max-width:85vw;text-align:center;max-height:40vh;overflow:hidden;';document.body.appendChild(d);if(window.__oppoTstT)clearTimeout(window.__oppoTstT);window.__oppoTstT=setTimeout(function(){window.__oppoTstT=null;if(d.parentNode)d.parentNode.removeChild(d);},3000);}catch(e){}}" +
-            "function closeOv(doRefresh){if(ovPort){try{ovPort.close();}catch(e){}ovPort=null;}ovFrame=null;if(ov&&ov.parentNode)ov.parentNode.removeChild(ov);ov=null;if(doRefresh){try{if(typeof window.onRefresh==='function')window.onRefresh();}catch(e){}}}" +
-            "function cancelOv(){if(obsCb){var c=obsCb;obsCb=null;sendCb(c,{code:0,msg:'success!',data:{}});closeOv(false);}else if(execCb){var ec=execCb;execCb=null;execBiz='';sendCb(ec,{code:5999,msg:'已取消安全校验',data:{}});closeOv(true);}else{closeOv(true);}}function webVerifySuccess(vd){var tk=String((vd&&vd.ticket)||'');var pt=String((vd&&vd.processToken)||'');var vid=String((vd&&vd.id)||'');if(execCb){var ec=execCb,eb=execBiz;execCb=null;execBiz='';sendCb(ec,{code:0,msg:'success!',data:{businessId:eb,code:'VERIFY_RESULT_CODE_SUCCESS',msg:'success',requestCode:'',ticket:tk}});closeOv(true);return true;}if(obsCb){var c=obsCb;obsCb=null;sendCb(c,{code:0,msg:'success!',data:{code:200,data:{ticket:tk,processToken:pt,id:vid}}});closeOv(false);return true;}closeOv(false);return false;}function openOv(url,title){try{oppoLog('openOv',{url:url,title:title});}catch(e){}closeOv(false);var w=document.createElement('div');w.style.cssText='position:fixed;inset:0;z-index:2147483646;background:#fff;display:flex;flex-direction:column;';" +
-            "var bar=document.createElement('div');bar.style.cssText='height:44px;background:#1d4ed8;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:14px;font-family:-apple-system,sans-serif;';" +
-            "var sp=document.createElement('span');sp.textContent=title||'OPPO 安全校验';" +
-            "var bt=document.createElement('button');bt.textContent='返回';bt.style.cssText='background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:6px;padding:5px 10px;font-size:13px;';" +
-            "bt.onclick=function(){cancelOv();};" +
-            "var fr=document.createElement('iframe');fr.src=url;fr.style.cssText='flex:1;width:100%;border:0;';ovFrame=fr;" +
-            "bar.appendChild(sp);bar.appendChild(bt);w.appendChild(bar);w.appendChild(fr);document.body.appendChild(w);ov=w;}" +
-            "function finishLogin(loginResp){if(submitting){return Promise.resolve({ok:false,error:'正在保存中，请勿重复提交'});}submitting=true;toast('正在保存 OPPO 账号与角色...');return new Promise(function(resolve){var done=false;function failSave(msg){submitting=false;try{if(window.__oppoBridgeStatus)window.__oppoBridgeStatus(msg,true);}catch(x){}toast('登录保存失败，详情见下方提示');resolve({ok:false,error:msg});}var ft=setTimeout(function(){if(done)return;done=true;failSave('OPPO 登录保存超时（27秒未完成），请点击刷新二维码重试');},27000);fetch(OBRIDGE+'/complete',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({loginResp:loginResp,gameId:" +
-            JSON.stringify(String(gameId || "")) +
-            "})}).then(function(r){return r.text();}).then(function(t){if(done)return;done=true;clearTimeout(ft);var d=null;try{d=JSON.parse(t);}catch(x){}if(d&&d.ok){toast('OPPO 登录成功');if(window.__oppoPanelFrame){try{window.parent.postMessage({__oppoPanelDone:true,ok:true,redirectUrl:d.redirectUrl||PANEL},'*');}catch(e){}resolve({ok:true});return;}location.replace(d.redirectUrl||PANEL);resolve({ok:true});}else{failSave('OPPO 登录保存失败：'+((d&&d.error)||('HTTP 响应异常 '+t.slice(0,60))));}}).catch(function(e){if(done)return;done=true;clearTimeout(ft);failSave('保存请求异常：'+(e&&e.message||e));});});}" +
-            "if(isTop){window.addEventListener('message',function(ev){var d=ev&&ev.data;if(typeof d==='string'&&d.indexOf('$$channel_loaded$$')>=0){if(!ovFrame||!ev.source||ev.source!==ovFrame.contentWindow)return;var origin='https://id.heytap.com';try{origin=new URL(ovFrame.src,location.href).origin;}catch(e){}if(ovPort){try{ovPort.close();}catch(e){}ovPort=null;}var mc=new MessageChannel();ovPort=mc.port1;ovPort.onmessage=function(pm){var vd=pm&&pm.data;if(!vd||typeof vd!=='object')return;if(vd.type==='validate_success'){webVerifySuccess(vd);}else if(vd.type==='close'){cancelOv();}};try{ev.source.postMessage('[MessageChannelDelegator-name]: identify$$message_channel_port_passed$$',origin,[mc.port2]);}catch(e){}return;}if(!d||typeof d!=='object')return;if(d.__oppoVerifyCancel){cancelOv();return;}if(!d.__oppoPopupFinish&&!d.__oppoSecondDone&&!d.__oppoVerifyResult)return;var p=(d.__oppoVerifyResult&&typeof d.__oppoVerifyResult==='object')?d.__oppoVerifyResult:(d.param||{});function deepTicket(o,d,seen){if(!o||d>5)return '';if(typeof o==='string'){return (o.length>=8&&o.length<600&&o.indexOf(' ')<0&&o.indexOf(String.fromCharCode(10))<0)?o:'';}if(typeof o!=='object')return '';seen=seen||[];if(seen.indexOf(o)>=0)return '';seen.push(o);for(var k in o){try{if(/ticket/i.test(k)&&typeof o[k]==='string'&&o[k])return o[k];var r=deepTicket(o[k],d+1,seen);if(r)return r;}catch(e){}}return '';}if(d.__oppoSecondDone){var tk2=deepTicket(p,0)||'';if(execCb){var ec0=execCb,eb0=execBiz;execCb=null;execBiz='';sendCb(ec0,{code:0,msg:'success!',data:{businessId:eb0,code:'VERIFY_RESULT_CODE_SUCCESS',msg:'success',requestCode:'',ticket:tk2}});}closeOv(true);return;}if(obsCb){var c=obsCb;obsCb=null;sendCb(c,{code:0,msg:'success!',data:p});closeOv(false);return;}var tk=(p&&p.data&&p.data.ticket)||(p&&p.ticket)||deepTicket(p,0)||'';if(execCb&&(tk||String(p.code)==='200'||String(p.code)==='0')){var ec=execCb,eb=execBiz;execCb=null;execBiz='';sendCb(ec,{code:0,msg:'success!',data:{businessId:eb,code:'VERIFY_RESULT_CODE_SUCCESS',msg:'success',requestCode:'',ticket:tk}});closeOv(true);return;}var op=p&&p.data&&p.data.operate;if(op&&op.operateType==='loginVerify'&&op.operateSuccess&&p.data&&p.data.needResult){closeOv(true);return;}if(execCb){var ec2=execCb,eb2=execBiz;execCb=null;execBiz='';sendCb(ec2,{code:0,msg:'success!',data:{businessId:eb2,code:'VERIFY_RESULT_CODE_SUCCESS',msg:'success',requestCode:'',ticket:tk}});closeOv(true);return;}});}" +
-            "function oppoLog(method,p){try{var s;try{s=JSON.stringify(p);}catch(e){s=String(p);}if(s&&s.length>1600)s=s.slice(0,1600)+'…';fetch(OBRIDGE+'/log',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({m:String(method||''),p:s||''})});}catch(e){}}" +
-            "function findResp(p){try{var cs=[p&&p.loginResp,p&&p.data&&p.data.loginResp,p&&p.data,p&&p.result,p&&p.response,p];for(var i=0;i<cs.length;i++){var c=cs[i];if(c&&typeof c==='object'&&c.accountToken){var at=c.accountToken;if(typeof at==='string'){try{at=JSON.parse(at);}catch(e){at=null;}}if(at&&(at.idToken||at.accessToken)){c.accountToken=at;return c;}}}var seen=[];function walk(o,d){if(!o||typeof o!=='object'||d>4||seen.indexOf(o)>=0)return null;seen.push(o);var at=o.accountToken;if(at){if(typeof at==='string'){try{at=JSON.parse(at);}catch(e){at=null;}}if(at&&(at.idToken||at.accessToken)){o.accountToken=at;return o;}}for(var k in o){try{var r=walk(o[k],d+1);if(r)return r;}catch(e){}}return null;}return walk(p,0);}catch(e){return null;}}" +
-            "window.__oppoFinishLogin=finishLogin;window.__oppoLog=oppoLog;window.HeytapNativeApi={getNavBarType:function(){return 0;},invoke:function(method,paramStr,cb){" +
-            "var p={};try{if(typeof paramStr==='string'&&paramStr)p=JSON.parse(paramStr);else if(paramStr&&typeof paramStr==='object')p=paramStr;}catch(e){}" +
-            "oppoLog(method,p);" +
-            "if(method==='vip.makeToast'){toast(p.content||'');sendCb(cb,{code:0,msg:'success!',data:{}});return true;}" +
-            "if(method==='vip.openAndObserveWebview'){if(!p.content){sendCb(cb,{code:5999,msg:'content is empty',data:{}});return true;}obsCb=cb;openOv(p.content,'OPPO 验证');return true;}" +
-            "if(method==='account.CallMethodExecutor'){execCb=cb;execBiz=String(p.businessId||'');function failAuth(msg){if(execCb){var ec=execCb,eb=execBiz;execCb=null;execBiz='';sendCb(ec,{code:5999,msg:String(msg||'安全校验初始化失败'),data:{}});}toast(String(msg||'安全校验初始化失败'));}toast('正在拉起安全校验...');(function tryAuth(n){fetch(OBRIDGE+'/auth_verify',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(p)}).then(function(r){return r.json();}).then(function(d){if(d&&d.ok&&d.verifyUrl){openOv(d.verifyUrl,'OPPO 安全校验');}else{failAuth((d&&d.error)||'安全校验初始化失败');}}).catch(function(e){if(n<3){oppoLog('AUTH_RETRY',{n:n,e:String(e)});setTimeout(function(){tryAuth(n+1);},500);}else{oppoLog('AUTH_FAIL',{e:String(e)});failAuth('安全校验异常：'+e);}});})(1);return true;}" +
-            "if(method==='account.closeWebContainerPullLogin'){if(isTop){var tk3=deepTicket(p,0)||'';if(execCb){var ec3=execCb,eb3=execBiz;execCb=null;execBiz='';sendCb(ec3,{code:0,msg:'success!',data:{businessId:eb3,code:'VERIFY_RESULT_CODE_SUCCESS',msg:'success',requestCode:'',ticket:tk3}});}sendCb(cb,{code:0,msg:'success!',data:{}});closeOv(true);}else{try{window.top.postMessage({__oppoSecondDone:true,param:p},'*');}catch(e){}sendCb(cb,{code:0,msg:'success!',data:{}});}return true;}" +
-            "if(method==='vip.onFinish'&&!isTop){try{window.top.postMessage({__oppoPopupFinish:true,param:p},'*');}catch(e){}return true;}" +
-            "if((method==='vip.onFinish'||method==='accountExternalSdk.setToken')&&isTop){var lr=findResp(p);if(lr){finishLogin(lr);}else{oppoLog('NO_TOKEN_'+(p&&p.loginResp?'loginResp':'p'),p);}sendCb(cb,{code:0,msg:'success!',data:{}});return true;}" +
-            "sendCb(cb,RES[method]||{code:-1,msg:'unknown method',data:{}});return true;}};" +
-            "})();";
-    }
-
-    async function handleOppoQrBridge(state, gid, subPath, body) {
-        try {
-            body = isPlainObject(body) ? body : {};
-            if (subPath === "/qr_api") {
-                const pathStr = String(body.path || "");
-                if (!/^\/(?:identity|completion)\//.test(pathStr)) return { ok: false, error: "bad_path" };
-                const fwdHeaders = Object.assign({}, isPlainObject(body.headers) ? body.headers : {});
-                if (!findHeaderKey(fwdHeaders, "User-Agent")) fwdHeaders["User-Agent"] = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
-                if (!findHeaderKey(fwdHeaders, "Origin")) fwdHeaders["Origin"] = "https://id.heytap.com";
-                if (!findHeaderKey(fwdHeaders, "Referer")) fwdHeaders["Referer"] = "https://id.heytap.com/v3/auth/login";
-                const jarState = isPlainObject(state.oppoQrCookieJar) && (Date.now() - Number(state.oppoQrCookieJar.at || 0) < 600000) ? state.oppoQrCookieJar.map : null;
-                if (isPlainObject(jarState)) {
-                    const ckParts = Object.keys(jarState).filter((ck) => jarState[ck]).map((ck) => ck + "=" + jarState[ck]);
-                    if (ckParts.length && !findHeaderKey(fwdHeaders, "Cookie")) fwdHeaders["Cookie"] = ckParts.join("; ");
-                }
-                try {
-                    let th = "", dv = "";
-                    for (const hk of Object.keys(fwdHeaders)) {
-                        const lk = hk.toLowerCase();
-                        if (lk === "x-app-traceid") th = String(fwdHeaders[hk] || "");
-                        else if (lk === "x-app-deviceid") dv = String(fwdHeaders[hk] || "");
-                    }
-                    if (th || dv) { state.oppoQrCtx = { traceId: th, deviceId: dv, at: Date.now() }; saveState(state); }
-                } catch (_) {}
-                let out2 = null, err2 = null;
-                try {
-                    out2 = await Promise.race([
-                        fetchDirect("https://id-cn.heytap.com" + pathStr, "POST", fwdHeaders, String(body.body || "")),
-                        new Promise((_, rej) => setTimeout(() => rej(new Error("upstream_timeout")), 7600)),
-                    ]);
-                } catch (e1) { err2 = e1; }
-                if (!out2) return { ok: false, error: formatErr(err2 || "upstream_empty") };
-                try {
-                    const hdrsOut = out2.headers || {};
-                    let setCk = null;
-                    for (const hk of Object.keys(hdrsOut)) { if (hk.toLowerCase() === "set-cookie") { setCk = hdrsOut[hk]; break; } }
-                    if (setCk) {
-                        const arrCk = Array.isArray(setCk) ? setCk : [setCk];
-                        const prevMap = (isPlainObject(state.oppoQrCookieJar) && (Date.now() - Number(state.oppoQrCookieJar.at || 0) < 600000) && isPlainObject(state.oppoQrCookieJar.map)) ? state.oppoQrCookieJar.map : {};
-                        const jarMap = Object.assign({}, prevMap);
-                        for (const line of arrCk) {
-                            const pair = String(line || "").split(";")[0];
-                            const eq = pair.indexOf("=");
-                            if (eq > 0) {
-                                const k = pair.slice(0, eq).trim();
-                                const v = pair.slice(eq + 1).trim();
-                                if (k) jarMap[k] = v;
-                            }
-                        }
-                        state.oppoQrCookieJar = { map: jarMap, at: Date.now() };
-                        saveState(state);
-                    }
-                } catch (_) {}
-                return { ok: true, status: out2.statusCode, body: out2.body };
-            }
-            if (subPath === "/auth_verify") {
-                const dev = ensureOppoDevice(state, gid, "");
-                const verifyUrl = await oppoBuildVerifyUrl(dev, body);
-                return { ok: true, verifyUrl };
-            }
-            if (subPath === "/complete") {
-                const targetGid = (typeof body.gameId === "string" && getGame(body.gameId)) ? resolveGameId(body.gameId) : gid;
-                let lrQ = body.loginResp || body;
-                if (typeof lrQ === "string") { try { const pj = JSON.parse(lrQ); if (isPlainObject(pj)) lrQ = pj; } catch (_) {} }
-                if (isPlainObject(lrQ)) {
-                    lrQ = Object.assign({}, lrQ);
-                    let atQ = isPlainObject(lrQ.accountToken) ? Object.assign({}, lrQ.accountToken) : null;
-                    if (!atQ && typeof lrQ.accountToken === "string") { try { const pj = JSON.parse(lrQ.accountToken); if (isPlainObject(pj)) atQ = pj; } catch (_) {} }
-                    if (atQ) { if (!atQ.idToken && atQ.accessToken) atQ.idToken = String(atQ.accessToken); lrQ.accountToken = atQ; }
-                }
-                const res = await Promise.race([
-                    completeOppoWebLogin(state, targetGid, lrQ),
-                    new Promise((_, rej) => setTimeout(() => rej(new Error("OPPO 登录保存超时（24秒），请点刷新二维码重试或改用页面登录")), 24000)),
-                ]);
-                return res;
-            }
-            if (subPath === "/log") {
-                try {
-                    const arr = Array.isArray(state.oppoLog) ? state.oppoLog : [];
-                    arr.push({ t: Date.now(), m: String(body.m || ""), p: String(body.p || "").slice(0, 1600) });
-                    state.oppoLog = arr.slice(-48);
-                    saveState(state);
-                } catch (_) {}
-                return { ok: true };
-            }
-            return { ok: false, error: "not_found" };
-        } catch (err) {
-            return { ok: false, error: formatErr(err) };
-        }
-    }
-
-function buildOppoQrLoginHtml(dev, gameId) {
-    const safeJson = (v) => JSON.stringify(v).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-    const webLoginUrl = PANEL_BASE + "/start/oppo?game=" + encodeURIComponent(gameId) + "&web=1";
-    const backUrl = PANEL_BASE + "?game=" + encodeURIComponent(gameId);
-    const panelBridge = PANEL_BASE + "/oppo_bridge";
-    const qrInline = OPPO_QR_PAGE_JS.replace(/<\/script/gi, "<\\/script");
-    const injectInline = oppoBuildQrInjectScript(dev, gameId).replace(/<\/script/gi, "<\\/script");
-    const hostGlue = "(function(){var BACK=" + safeJson(backUrl) + ";window.addEventListener('message',function(ev){try{var d=ev&&ev.data;if(!d||typeof d!=='object')return;if(d.__oppoPanelDone){location.replace(d.redirectUrl||BACK);return;}if(d.__oppoPanelClose){location.replace(BACK);return;}if(d.__oppoPanelWebLogin){location.href=" + safeJson(webLoginUrl) + ";return;}}catch(e){}});})();";
-    return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">' +
-        '<title>OPPO 扫码登录</title>' +
-        '<style>html,body{margin:0;padding:0;width:100%;height:100%;background:linear-gradient(180deg,#e6eefc 0%,#f8fafc 100%)!important;color:#334155;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;}</style>' +
-        '</head><body>' +
-        '<script>window.__oppoPanelFrame=true;window.__oppoPanelBridge=' + safeJson(panelBridge) + ';window.__oppoBridgeBase=' + safeJson(PANEL_PATH + "/oppo_bridge") + ';window.__oppoWebLoginUrl=' + safeJson(webLoginUrl) + ';</script>' +
-        '<script>' + injectInline + '</script>' +
-        '<script>' + hostGlue + '</script>' +
-        '<script>' + qrInline + '</script>' +
-        '</body></html>';
-}
-
-    function extractMpayBridgeUuid(request, url) {
-        const uq = getUrlQueryParam(url, "uuid") || getUrlQueryParam(url, "qr_uuid") || getUrlQueryParam(url, "qrcode_uuid");
-        if (uq) return uq;
-        const bodyStr = typeof (request && request.body) === "string" ? request.body : "";
-        if (bodyStr) {
-            try {
-                const bj = JSON.parse(bodyStr);
-                if (isPlainObject(bj)) {
-                    const ju = bj.uuid || bj.qr_uuid || bj.qrcode_uuid;
-                    if (ju) return String(ju);
-                }
-            } catch (_) {}
-            try {
-                const bf = parseQuery(bodyStr);
-                if (isPlainObject(bf) && (bf.uuid || bf.qr_uuid || bf.qrcode_uuid)) {
-                    return String(bf.uuid || bf.qr_uuid || bf.qrcode_uuid);
-                }
-            } catch (_) {}
-        }
-        return "";
-    }
-
-    function getActiveBridgeRecord(state, gameId) {
-        if (!state) return null;
-        const now = Date.now();
-        const pb = isPlainObject(state.pendingBridgeQr) ? state.pendingBridgeQr : null;
-        if (pb && String(pb.gameId || "") === gameId && now - Number(pb.createdAt || 0) < 180000) {
-            return pb;
-        }
-        const lb = isPlainObject(state.lastBridgeQr) ? state.lastBridgeQr : null;
-        if (lb && String(lb.gameId || "") === gameId && now - Number(lb.createdAt || 0) < 180000) {
-            return lb;
-        }
-        return null;
-    }
-
-    function isBridgeSauthPayload(payload) {
-        if (!isPlainObject(payload)) return false;
-        const sess = String(payload.sessionid || "");
-        const uid = String(payload.sdkuid || "");
-        return (sess && sess.indexOf(BRIDGE_TOKEN) !== -1) || (uid && uid === BRIDGE_UID);
     }
 
     async function handlePanel(subPath, qs) {
@@ -9855,58 +8577,8 @@ function buildOppoQrLoginHtml(dev, gameId) {
             }
             state.panelGame = gid;
             state.redirectGame = gid;
-            state.pendingVivoLogin = { gameId: gid, createdAt: Date.now() };
-            if (q.web === "1") {
-                state.pendingVivoQr = { gameId: gid, createdAt: Date.now(), cookies: {} };
-                saveState(state);
-                return redirectReply(CHANNEL_COMMON.vivo.loginUrl);
-            }
             saveState(state);
-            return redirectReply(PANEL_BASE + "/vivo-login?game=" + encodeURIComponent(gid));
-        }
-        if (path === "/vivo-login") {
-            if (!getChannelCfg(gid, "nearme_vivo")) {
-                return htmlReply("HTTP/1.1 200 OK", "<h3>当前游戏未配置 VIVO 渠道</h3><p><a href='" + PANEL_PATH + "?game=" + encodeURIComponent(gid) + "'>返回控制面板</a></p>");
-            }
-            state.panelGame = gid;
-            state.redirectGame = gid;
-            state.pendingVivoLogin = { gameId: gid, createdAt: Date.now() };
-            state.pendingVivoQr = { gameId: gid, createdAt: Date.now(), cookies: {} };
-            saveState(state);
-            return htmlReply("HTTP/1.1 200 OK", buildVivoQrLoginHtml(gid));
-        }
-        if (path.indexOf("/api/vivo_bridge/") === 0 || path.indexOf("/vivo_bridge/") === 0) {
-            const subVb = path.indexOf("/api/vivo_bridge/") === 0 ? path.slice("/api/vivo_bridge".length) : path.slice("/vivo_bridge".length);
-            const rawVb = typeof $request !== "undefined" && $request && typeof $request.body === "string" ? $request.body : "";
-            let bodyVb = {};
-            try { bodyVb = JSON.parse(rawVb || "{}"); } catch (_) { bodyVb = {}; }
-            const stateVb = loadState();
-            const bodyGidVb = (typeof bodyVb.gameId === "string" && bodyVb.gameId && getGame(bodyVb.gameId)) ? bodyVb.gameId : "";
-            const brGidVb = resolveGameId(bodyGidVb || q.game || (isPlainObject(stateVb.pendingVivoQr) && stateVb.pendingVivoQr.gameId) || stateVb.panelGame || gid);
-            const outVb = await handleVivoBridgeAction(stateVb, brGidVb, subVb, bodyVb);
-            return jsonReply(outVb && outVb.__status ? outVb.__status : 200, outVb || { ok: false, error: "empty" });
-        }
-        if (path === "/oppo-login") {
-            if (!getChannelCfg(gid, "oppo")) {
-                return htmlReply("HTTP/1.1 200 OK", "<h3>当前游戏未配置 OPPO 渠道</h3><p><a href='" + PANEL_PATH + "?game=" + encodeURIComponent(gid) + "'>返回控制面板</a></p>");
-            }
-            const devQr = ensureOppoDevice(state, gid, "");
-            state.panelGame = gid;
-            state.redirectGame = gid;
-            state.pendingOppoWeb = { gameId: gid, createdAt: Date.now(), mode: "qr" };
-            saveState(state);
-            return htmlReply("HTTP/1.1 200 OK", buildOppoQrLoginHtml(devQr, gid));
-        }
-        if (path.indexOf("/oppo_bridge/") === 0) {
-            const subBr = path.slice("/oppo_bridge".length);
-            const rawBr = typeof $request !== "undefined" && $request && typeof $request.body === "string" ? $request.body : "";
-            let bodyBr = {};
-            try { bodyBr = JSON.parse(rawBr || "{}"); } catch (_) { bodyBr = {}; }
-            const stateBr = loadState();
-            const bodyGid = (typeof bodyBr.gameId === "string" && bodyBr.gameId && getGame(bodyBr.gameId)) ? bodyBr.gameId : "";
-            const brGid = resolveGameId(bodyGid || (isPlainObject(stateBr.pendingOppoWeb) && stateBr.pendingOppoWeb.gameId) || q.game || stateBr.panelGame || gid);
-            const outBr = await handleOppoQrBridge(stateBr, brGid, subBr, bodyBr);
-            return jsonReply(outBr && outBr.__status ? outBr.__status : 200, outBr || { ok: false, error: "empty" });
+            return redirectReply(CHANNEL_COMMON.vivo.loginUrl);
         }
         if (path === "/start/oppo") {
             if (!getChannelCfg(gid, "oppo")) {
@@ -9915,36 +8587,9 @@ function buildOppoQrLoginHtml(dev, gameId) {
             ensureOppoDevice(state, gid, "");
             state.panelGame = gid;
             state.redirectGame = gid;
-            state.pendingOppoWeb = { gameId: gid, createdAt: Date.now(), mode: "web" };
+            state.pendingOppoWeb = { gameId: gid, createdAt: Date.now() };
             saveState(state);
-            if (q.web === "1") {
-                return redirectReply(CHANNEL_COMMON.oppo.loginUrl);
-            }
-            return redirectReply(PANEL_BASE + "/oppo-login?game=" + encodeURIComponent(gid));
-        }
-        if (path === "/start/m233") {
-            const cfg = getChannelCfg(gid, "m233");
-            if (!cfg) {
-                return htmlReply("HTTP/1.1 200 OK", "<h3>当前游戏未配置 233 乐园渠道</h3><p><a href='" + PANEL_PATH + "?game=" + encodeURIComponent(gid) + "'>返回控制面板</a></p>");
-            }
-            state.panelGame = gid;
-            state.redirectGame = gid;
-            saveState(state);
-            return redirectReply(m233BuildLoginUrl(cfg, gid));
-        }
-        const m233CbMatch = /^\/m233\/callback(?:\/([a-z0-9_]+))?$/.exec(path);
-        if (m233CbMatch) {
-            const targetGid = resolveGameId(m233CbMatch[1] || state.redirectGame || gid);
-            const res = await handleM233Callback(state, targetGid, q);
-            if (res.ok) {
-                return redirectReply(PANEL_BASE + "?game=" + encodeURIComponent(res.gameId) + "&msg=m233_ok");
-            }
-            return htmlReply(
-                "HTTP/1.1 200 OK",
-                "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>233 乐园授权</title></head>" +
-                "<body style='font-family:-apple-system,sans-serif;padding:24px;line-height:1.6'><h3>233 乐园授权未完成</h3><p>" + escapeXml(res.error || "授权失败") +
-                "</p><p><a href='" + PANEL_PATH + "?game=" + encodeURIComponent(res.gameId) + "'>返回控制面板</a></p></body></html>"
-            );
+            return redirectReply(CHANNEL_COMMON.oppo.loginUrl);
         }
         if (path === "/start/kuaishou_new") {
             const cfg = getChannelCfg(gid, "kuaishou_new");
@@ -9981,12 +8626,6 @@ function buildOppoQrLoginHtml(dev, gameId) {
             saveState(state);
             return jsonReply(200, { ok: true, qrRemember: state.qrRemember });
         }
-        if (path === "/api/device_spoof") {
-            const mode = normalizeDeviceSpoofMode(q.mode || q.on || "");
-            state.deviceSpoof = mode;
-            saveState(state);
-            return jsonReply(200, { ok: true, deviceSpoof: mode });
-        }
         if (path === "/api/mode") {
             const id = String(q.id || "");
             if (getModesForGame(gid).some((m) => m.id === id)) {
@@ -10011,6 +8650,19 @@ function buildOppoQrLoginHtml(dev, gameId) {
             }
             saveState(state);
             return jsonReply(200, { ok: true, gameId: gid, activeMode: ch, activeAccountId: aid });
+        }
+        if (path === "/api/check_update") {
+            return jsonReply(200, await checkScriptUpdate(state, q.force === "1"));
+        }
+        if (path === "/api/dismiss_update") {
+            const v = String(q.v || "").trim();
+            if (v) state.dismissedNotifyVersion = v;
+            state.lastSeenVersion = SCRIPT_VERSION;
+            saveState(state);
+            return jsonReply(200, { ok: true, dismissedNotifyVersion: state.dismissedNotifyVersion });
+        }
+        if (path === "/api/verify") {
+            return jsonReply(200, await verifyChannelSession(state, gid, q.ch));
         }
         if (path === "/api/account/remove") {
             const ch = String(q.ch || "");
@@ -10055,6 +8707,13 @@ function buildOppoQrLoginHtml(dev, gameId) {
             saveState(state);
             return jsonReply(200, { ok: true });
         }
+        if (path === "/api/uc_sub") {
+            try {
+                return jsonReply(200, await ucSwitchSubAccount(state, gid, String(q.sub || "")));
+            } catch (err) {
+                return jsonReply(200, { ok: false, error: formatErr(err) });
+            }
+        }
         if (path === "/api/oppo_sub") {
             const cfg = getChannelCfg(gid, "oppo");
             const c = getChannelCred(gs, "oppo");
@@ -10090,7 +8749,7 @@ function buildOppoQrLoginHtml(dev, gameId) {
             try {
                 if (ch === "bilibili_sdk") return jsonReply(200, await pollBiliQr(state, gid));
                 if (ch === "huawei") return jsonReply(200, await pollHuaweiQr(state, gid));
-                if (ch === "honor_sdk") return jsonReply(200, await pollHonorQr(state, gid));
+                if (ch === "honor_sdk") return jsonReply(200, await pollHonorQr(state, gid, q.confirm === "1"));
                 if (ch === "myapp") return jsonReply(200, await pollMyAppQr(state, gid));
                 if (ch === "myapp_qq") return jsonReply(200, await pollMyAppQqQr(state, gid));
                 if (ch === "nearme_vivo") return jsonReply(200, await pollVivoQr(state, gid));
@@ -10113,7 +8772,43 @@ function buildOppoQrLoginHtml(dev, gameId) {
             try {
                 const body = JSON.parse($request.body || "{}");
                 const targetGid = resolveGameId(body.game || gid);
-                return jsonReply(200, await ucLoginBySms(state, targetGid, body.mobile, body.smsCode, body.countryCode, body.serviceTicket, body.accountId));
+                return jsonReply(200, await ucLoginBySms(state, targetGid, body.mobile, body.smsCode, body.countryCode));
+            } catch (err) {
+                return jsonReply(200, { ok: false, error: formatErr(err) });
+            }
+        }
+        if (path === "/api/m233/captcha/create") {
+            try {
+                const body = JSON.parse($request.body || "{}");
+                const targetGid = resolveGameId(body.game || gid);
+                return jsonReply(200, await m233CaptchaCreate(state, targetGid));
+            } catch (err) {
+                return jsonReply(200, { ok: false, error: formatErr(err) });
+            }
+        }
+        if (path === "/api/m233/captcha/verify") {
+            try {
+                const body = JSON.parse($request.body || "{}");
+                const targetGid = resolveGameId(body.game || gid);
+                return jsonReply(200, await m233CaptchaVerify(state, targetGid, body.token, body.x));
+            } catch (err) {
+                return jsonReply(200, { ok: false, error: formatErr(err) });
+            }
+        }
+        if (path === "/api/m233/send_sms") {
+            try {
+                const body = JSON.parse($request.body || "{}");
+                const targetGid = resolveGameId(body.game || gid);
+                return jsonReply(200, await m233AppSendSms(state, targetGid, body.mobile, body.verificationToken));
+            } catch (err) {
+                return jsonReply(200, { ok: false, error: formatErr(err) });
+            }
+        }
+        if (path === "/api/m233/login") {
+            try {
+                const body = JSON.parse($request.body || "{}");
+                const targetGid = resolveGameId(body.game || gid);
+                return jsonReply(200, await m233AppLoginBySms(state, targetGid, body.mobile, body.smsCode));
             } catch (err) {
                 return jsonReply(200, { ok: false, error: formatErr(err) });
             }
@@ -10137,13 +8832,11 @@ function buildOppoQrLoginHtml(dev, gameId) {
                 return jsonReply(200, { ok: false, error: formatErr(err) });
             }
         }
-
-        if (path === "/api/verify") {
-            try {
-                return jsonReply(200, await verifyChannelSession(state, gid, q.ch || "", q.aid || ""));
-            } catch (errV) {
-                return jsonReply(200, { ok: false, error: formatErr(errV) });
-            }
+        if (path === "/api/device_spoof") {
+            const mode = normalizeDeviceSpoofMode(q.mode || q.on || "");
+            state.deviceSpoof = mode;
+            saveState(state);
+            return jsonReply(200, { ok: true, deviceSpoof: mode });
         }
         if (path === "/api/cache/clear") {
             try {
@@ -10177,6 +8870,7 @@ function buildOppoQrLoginHtml(dev, gameId) {
         if (oppoBridgeMatch) return handleOppoBridgeRequest(oppoBridgeMatch[1] || "");
 
         if (OPPO_WEB_RE.test(url)) return handleOppoWebRequest(url);
+
 
         if (MPAY_CREATE_LOGIN_RE.test(url)) return handleMpayCreateLoginRequest();
         if (MPAY_EXCHANGE_TOKEN_RE.test(url)) return handleMpayExchangeTokenRequest();
@@ -10232,6 +8926,1014 @@ function buildOppoQrLoginHtml(dev, gameId) {
         }
         return handleRequest();
     }
+
+    
+    // ===== 二改扩展模块（国密 / 伪装 / 抖音 / 更新与清缓存） =====
+const DEVICE_SPOOF_PROFILES = {
+        mi15: {
+            id: "mi15", label: "小米 15",
+            brand: "Xiaomi", manufacturer: "Xiaomi",
+            model: "Xiaomi 15", modelCode: "24129PN74C",
+            device: "dada", product: "dada", board: "sun", hardware: "qcom",
+            androidVersion: "15", sdkInt: 35, buildId: "AQ3A.250101.001",
+            width: 1200, height: 2670, density: 3,
+            romVersion: "HyperOS 2.0.101.0.VOCCNXM",
+            ua: "Mozilla/5.0 (Linux; Android 15; Xiaomi 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+        },
+        mi18: {
+            id: "mi18", label: "小米 18",
+            brand: "Xiaomi", manufacturer: "Xiaomi",
+            model: "Xiaomi 18", modelCode: "26128PN74C",
+            device: "dada2", product: "dada2", board: "sun2", hardware: "qcom",
+            androidVersion: "17", sdkInt: 37, buildId: "CP2A.260801.001",
+            width: 1200, height: 2670, density: 3,
+            romVersion: "HyperOS 4.0.101.0.VOCCNXM",
+            ua: "Mozilla/5.0 (Linux; Android 17; Xiaomi 18) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
+        },
+    };
+    const DOUYIN_MPay_PKG = {
+        ma75: "com.netease.sky",
+        g66: "com.netease.mrzh",
+        h55: "com.netease.dwrg",
+        g37: "com.netease.onmyoji",
+        u5: "com.netease.party",
+        ma78: "com.netease.pes",
+    };
+    const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
+    const SM3_IV = [0x7380166f, 0x4914b2b9, 0x172442d7, 0xda8a0600, 0xa96f30bc, 0x163138aa, 0xe38dee4d, 0xb0fb0e4e];
+    const SM4_CK = [0x00070e15, 0x1c232a31, 0x383f464d, 0x545b6269, 0x70777e85, 0x8c939aa1, 0xa8afb6bd, 0xc4cbd2d9, 0xe0e7eef5, 0xfc030a11, 0x181f262d, 0x343b4249, 0x50575e65, 0x6c737a81, 0x888f969d, 0xa4abb2b9, 0xc0c7ced5, 0xdce3eaf1, 0xf8ff060d, 0x141b2229, 0x30373e45, 0x4c535a61, 0x686f767d, 0x848b9299, 0xa0a7aeb5, 0xbcc3cad1, 0xd8dfe6ed, 0xf4fb0209, 0x10171e25, 0x2c333a41, 0x484f565d, 0x646b7279];
+    const SM4_FK = [0xa3b1bac6, 0x56aa3350, 0x677d9197, 0xb27022dc];
+    const SM4_SBOX = [
+        0xd6,0x90,0xe9,0xfe,0xcc,0xe1,0x3d,0xb7,0x16,0xb6,0x14,0xc2,0x28,0xfb,0x2c,0x05,
+        0x2b,0x67,0x9a,0x76,0x2a,0xbe,0x04,0xc3,0xaa,0x44,0x13,0x26,0x49,0x86,0x06,0x99,
+        0x9c,0x42,0x50,0xf4,0x91,0xef,0x98,0x7a,0x33,0x54,0x0b,0x43,0xed,0xcf,0xac,0x62,
+        0xe4,0xb3,0x1c,0xa9,0xc9,0x08,0xe8,0x95,0x80,0xdf,0x94,0xfa,0x75,0x8f,0x3f,0xa6,
+        0x47,0x07,0xa7,0xfc,0xf3,0x73,0x17,0xba,0x83,0x59,0x3c,0x19,0xe6,0x85,0x4f,0xa8,
+        0x68,0x6b,0x81,0xb2,0x71,0x64,0xda,0x8b,0xf8,0xeb,0x0f,0x4b,0x70,0x56,0x9d,0x35,
+        0x1e,0x24,0x0e,0x5e,0x63,0x58,0xd1,0xa2,0x25,0x22,0x7c,0x3b,0x01,0x21,0x78,0x87,
+        0xd4,0x00,0x46,0x57,0x9f,0xd3,0x27,0x52,0x4c,0x36,0x02,0xe7,0xa0,0xc4,0xc8,0x9e,
+        0xea,0xbf,0x8a,0xd2,0x40,0xc7,0x38,0xb5,0xa3,0xf7,0xf2,0xce,0xf9,0x61,0x15,0xa1,
+        0xe0,0xae,0x5d,0xa4,0x9b,0x34,0x1a,0x55,0xad,0x93,0x32,0x30,0xf5,0x8c,0xb1,0xe3,
+        0x1d,0xf6,0xe2,0x2e,0x82,0x66,0xca,0x60,0xc0,0x29,0x23,0xab,0x0d,0x53,0x4e,0x6f,
+        0xd5,0xdb,0x37,0x45,0xde,0xfd,0x8e,0x2f,0x03,0xff,0x6a,0x72,0x6d,0x6c,0x5b,0x51,
+        0x8d,0x1b,0xaf,0x92,0xbb,0xdd,0xbc,0x7f,0x11,0xd9,0x5c,0x41,0x1f,0x10,0x5a,0xd8,
+        0x0a,0xc1,0x31,0x88,0xa5,0xcd,0x7b,0xbd,0x2d,0x74,0xd0,0x12,0xb8,0xe5,0xb4,0xb0,
+        0x89,0x69,0x97,0x4a,0x0c,0x96,0x77,0x7e,0x65,0xb9,0xf1,0x09,0xc5,0x6e,0xc6,0x84,
+        0x18,0xf0,0x7d,0xec,0x3a,0xdc,0x4d,0x20,0x79,0xee,0x5f,0x3e,0xd7,0xcb,0x39,0x48,
+    ];
+    const OUR_PLATFORM_ID = "shadowrocket";
+    const SCRIPT_TAG = "SR-1334";
+    const SCRIPT_PREFIX = "SR";
+    const RELEASE_CONFIG_REQUIRED = true;
+    const NAS_REMOTE_UPDATE_URL = "https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js";
+    const GITHUB_FALLBACK_SCRIPT_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/shadowrocket/netease-ios-all-channels.js";
+    const SCRIPT_DOWNLOAD_URL = "https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js";
+    const CONFIG_DOWNLOAD_URL = "https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule";
+    const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
+    const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
+    const SCRIPT_CHANGELOG = [
+  {
+    "version": "1334",
+    "date": "2026-12-28",
+    "configRequired": true,
+    "items": [
+      "全面更新至作者最新原版 v2.1.4 内核：合入官方九游游戏小号分页拉取与一键免短信切小号、长效凭证自动续期、233 乐园官方 App 手机号短信+拼图滑块验证与双 Token 自动续期、全渠道凭证在线验活与手动续期、荣耀未授权弹窗确认、深色主题与页脚检查更新加速",
+      "OPPO、vivo 渠道二维码登录完整采用作者 v2.1.4 原版完整实现（函数与协议参数未经任何修改，函数级 SHA-256 与原版逐一比对一致）：点「登录」优先弹出官方二维码，弹窗底部保留「本机网页登录」备用入口；移除旧版自研 OPPO/vivo 桥接拦截与面板域名偏移，恢复官方 mgbsdk.matrix.netease.com 面板通道，修复此前 OPPO 扫码无法登录问题",
+      "同步合入作者 v2.1.2～v2.1.4 修复：ProxyPin 环境检查更新与加载更新日志卡死超时修复（含前端 8 秒超时与防重复请求）、ProxyPin 配置 remoteUrl 按原版去除版本号查询参数防内置拉取命中旧缓存、脚本升级后旧更新日志缓存自动失效",
+      "保留全部二改功能：国密 SM3/SM4 加密与应用宝 QQ 授权 UA 保护、设备伪装（小米型号覆盖 SDK/UA/uni_sauth 字段）、抖音渠道服短信登录、液态玻璃界面与平板适配、右上角抖音群直达链接（已去除作者 GitHub 与 Bilibili 快捷按钮）、「清除网页缓存」按钮（只清缓存保留已存账号）与在线验活刷新圆钮",
+      "【重要：需重新获取并导入配置文件】本次配置同步更新：① ProxyPin 拦截正则恢复作者 v2.1.4 官方域段（移除旧版自研 vivo 桥与多余域段），并为官方域段兼容带 ?game= 等查询串链接（保留官方 OPPO 扫码桥）；② QX/SR 拦截正则与原版一致，内嵌远程脚本地址更新为 1334 版本参数防旧缓存；③ Loon 插件内嵌脚本地址更新，抖音接口组保留 requires-body=true 确保手机号与验证码参数完整传递。仅点「同步脚本」不会更新上述抓包规则与模块配置，请点击「重新获取配置文件」下载并重新导入四端最新配置"
+    ]
+  },
+  {
+    "version": "1333",
+    "date": "2026-12-28",
+    "configRequired": false,
+    "items": [
+      "新增面板底部「清除网页缓存」按钮：一键清理浏览器网页缓存（Cache Storage）、远程更新检查缓存与临时扫码会话残留",
+      "清除缓存只清临时缓存，已保存的账号、登录凭据、当前登录模式、设备伪装设置和已忽略更新记录全部保留"
+    ]
+  },
+  {
+    "version": "1331",
+    "date": "2026-12-28",
+    "configRequired": false,
+    "items": [
+      "恢复验活小圆钮、面板内更新日志与 version.json 重要更新通知机制",
+      "接入自有 NAS 与 GitHub 远程更新通道"
+    ]
+  }
+];
+
+    function applyDeviceSpoofToPayload(payload, state, gameId) {
+        const profile = getDeviceSpoofProfile(state);
+        if (!profile || !isPlainObject(payload)) return null;
+        const ids = ensureSpoofDeviceIds(state, gameId, profile);
+        const keepIds = {};
+        for (const dk of ["udid", "sdk_udid", "deviceid", "device_id", "deviceId"]) {
+            if (Object.prototype.hasOwnProperty.call(payload, dk) && payload[dk] !== undefined && payload[dk] !== null && payload[dk] !== "") keepIds[dk] = payload[dk];
+        }
+        applySpoofFields(payload, profile, ids, false);
+        if (isPlainObject(payload.aim_info)) {
+            applySpoofFields(payload.aim_info, profile, ids, true);
+        } else if (typeof payload.aim_info === "string" && payload.aim_info) {
+            let aimObj = null, encoded = false, b64 = false;
+            try { aimObj = JSON.parse(payload.aim_info); } catch (_) {}
+            if (!isPlainObject(aimObj)) {
+                try {
+                    const dec = decodeURIComponent(payload.aim_info);
+                    if (dec.trim().charAt(0) === "{") { aimObj = JSON.parse(dec); encoded = true; }
+                } catch (_) {}
+            }
+            if (!isPlainObject(aimObj) && /^[A-Za-z0-9+/]{20,}={0,2}$/.test(payload.aim_info)) {
+                try {
+                    const dec = base64DecodeUtf8(payload.aim_info);
+                    if (dec.trim().charAt(0) === "{") { aimObj = JSON.parse(dec); b64 = true; }
+                } catch (_) {}
+            }
+            if (isPlainObject(aimObj)) {
+                applySpoofFields(aimObj, profile, ids, true);
+                const aimJson = JSON.stringify(aimObj);
+                payload.aim_info = b64 ? base64EncodeUtf8(aimJson) : (encoded ? encodeURIComponent(aimJson) : aimJson);
+            }
+        }
+        applySpoofDeep(payload, profile, ids, 0, new WeakSet());
+        for (const dk of Object.keys(keepIds)) payload[dk] = keepIds[dk];
+        if (typeof payload.sdklog === "string") payload.sdklog = sanitizeSpoofText(payload.sdklog, profile);
+        if (typeof payload.sdk_log === "string") payload.sdk_log = sanitizeSpoofText(payload.sdk_log, profile);
+        if (!Object.prototype.hasOwnProperty.call(payload, "os_version") && !Object.prototype.hasOwnProperty.call(payload, "android_version")) {
+            payload.os_version = profile.androidVersion;
+        }
+        return profile;
+    }
+
+    function applyDeviceSpoofUserAgent(headers, profile, ids) {
+        if (!isPlainObject(headers) || !profile) return;
+        const safeIds = ids || { udid: "", deviceid: "", oaid: "", vaid: "", imei: "", mac: "", serial: "" };
+        const k = findHeaderKey(headers, "User-Agent");
+        if (k) headers[k] = profile.ua;
+        else headers["User-Agent"] = profile.ua;
+        for (const hn of ["Sec-CH-UA-Platform", "sec-ch-ua-platform"]) {
+            const hk = findHeaderKey(headers, hn);
+            if (hk) headers[hk] = '"Android"';
+        }
+        const hm = findHeaderKey(headers, "Sec-CH-UA-Model");
+        if (hm) headers[hm] = '"' + profile.model + '"';
+        for (const k2 of Object.keys(headers)) {
+            const low = k2.toLowerCase();
+            if (low === "content-length" || low === "x-client-sign" || low === "x-gas-timestamp" || low === "x-gas-nonce" || low === "host" || low === "authorization") continue;
+            let v = headers[k2];
+            if (typeof v !== "string") continue;
+            if (low === "x-device-model" || low === "x-phone-model") { headers[k2] = profile.model; continue; }
+            if (low === "x-device-brand") { headers[k2] = profile.brand; continue; }
+            const trimmed = v.trim();
+            if ((trimmed.charAt(0) === "{" && trimmed.charAt(trimmed.length - 1) === "}") || (trimmed.charAt(0) === "[" && trimmed.charAt(trimmed.length - 1) === "]")) {
+                try {
+                    const j = JSON.parse(v);
+                    applySpoofDeep(j, profile, safeIds, 0, new WeakSet());
+                    headers[k2] = JSON.stringify(j);
+                    continue;
+                } catch (_) {}
+            }
+            headers[k2] = sanitizeSpoofText(v, profile);
+        }
+    }
+
+    function applySpoofDeep(obj, profile, ids, depth, seen) {
+        if (!obj || typeof obj !== "object" || depth > 6) return obj;
+        if (seen.has(obj)) return obj;
+        seen.add(obj);
+        if (Array.isArray(obj)) {
+            for (let i = 0; i < obj.length; i++) {
+                if (obj[i] && typeof obj[i] === "object") applySpoofDeep(obj[i], profile, ids, depth + 1, seen);
+                else if (typeof obj[i] === "string") obj[i] = sanitizeSpoofValue(obj[i], profile, ids, depth + 1, seen);
+            }
+            return obj;
+        }
+        if (isPlainObject(obj)) applySpoofFields(obj, profile, ids, false);
+        const skip = { aim_info: 1, hostid: 1, sessionid: 1, sdkuid: 1, username: 1, sdk_version: 1, sign: 1, signature: 1, session: 1, token: 1, atk: 1, openid: 1, access_key: 1 };
+        for (const k of Object.keys(obj)) {
+            if (skip[k] || k === "aim_info") continue;
+            const v = obj[k];
+            if (v && typeof v === "object") {
+                if (!isPlainObject(v) && !Array.isArray(v)) continue;
+                applySpoofDeep(v, profile, ids, depth + 1, seen);
+            } else if (typeof v === "string") {
+                obj[k] = sanitizeSpoofValue(v, profile, ids, depth + 1, seen);
+            }
+        }
+        return obj;
+    }
+
+    function applySpoofFields(obj, profile, ids, force) {
+        if (!isPlainObject(obj)) return obj;
+        const setExisting = (keys, value) => {
+            for (const k of keys) {
+                if (Object.prototype.hasOwnProperty.call(obj, k)) obj[k] = value;
+            }
+        };
+        setExisting(["brand", "deviceBrand", "device_brand", "deviceManufacturer", "device_manufacturer", "devicevendor", "brandName", "brand_name"], profile.brand);
+        setExisting(["manufacturer"], profile.manufacturer);
+        setExisting(["model", "deviceModel", "device_model", "phoneType", "phone_type", "phoneModel", "phone_model", "devicemodel", "marketName", "market_name", "modelName", "model_name"], profile.model);
+        setExisting(["androidVersion", "android_version", "osVersion", "os_version", "osversion", "systemVersion"], profile.androidVersion);
+        setExisting(["os", "osType", "os_type", "os_name", "osName"], "android");
+        setExisting(["sdkInt", "sdk_int", "apiLevel", "api_level", "osVersionCode"], profile.sdkInt);
+        setExisting(["buildId", "build_id", "romBuildDisplay"], profile.buildId);
+        setExisting(["product", "deviceProduct", "device_product"], profile.product);
+        setExisting(["device", "deviceName", "device_name", "codename"], profile.device);
+        setExisting(["board"], profile.board);
+        setExisting(["hardware"], profile.hardware);
+        for (const dk of ["deviceType", "device_type"]) {
+            if (Object.prototype.hasOwnProperty.call(obj, dk) && /iphone|ipad|ipod|apple|ios/i.test(String(obj[dk] || ""))) obj[dk] = "phone";
+        }
+        setExisting(["udid", "sdk_udid", "android_id", "androidId"], ids.udid);
+        setExisting(["deviceid", "device_id", "deviceId"], ids.deviceid);
+        setExisting(["oaid"], ids.oaid);
+        setExisting(["vaid"], ids.vaid);
+        setExisting(["imei"], ids.imei);
+        setExisting(["mac"], ids.mac);
+        setExisting(["serial", "serialNum"], ids.serial);
+        setExisting(["width", "wd", "displayWidth", "screenWidth"], profile.width);
+        setExisting(["height", "ht", "displayHeight", "screenHeight"], profile.height);
+        setExisting(["density", "dpi"], profile.density);
+        if (force) {
+            obj.brand = profile.brand;
+            obj.manufacturer = profile.manufacturer;
+            obj.model = profile.model;
+            obj.os = "android";
+            obj.osType = "android";
+            obj.platform = "ad";
+            obj.os_version = profile.androidVersion;
+            obj.android_version = profile.androidVersion;
+            obj.sdkInt = profile.sdkInt;
+            obj.buildId = profile.buildId;
+            obj.deviceid = ids.deviceid;
+            obj.udid = ids.udid;
+            obj.sdk_udid = ids.udid;
+            obj.mac = ids.mac;
+            obj.imei = ids.imei;
+            obj.oaid = ids.oaid;
+            obj.vaid = ids.vaid;
+            obj.resolution = profile.width + "*" + profile.height;
+            obj.density = String(profile.density);
+            obj.product = profile.product;
+            obj.device = profile.device;
+            obj.board = profile.board;
+            obj.hardware = profile.hardware;
+        }
+        return obj;
+    }
+
+    function clearWebCacheData(state) {
+    const cleared = [];
+    state.cacheClearedAt = Date.now();
+    if (state.updateCheckCache) {
+        state.updateCheckCache = null;
+        cleared.push("update_cache");
+    }
+    if (isPlainObject(state.games)) {
+        for (const gid of Object.keys(state.games)) {
+            const gs = state.games[gid];
+            if (isPlainObject(gs) && isPlainObject(gs.pendingQr) && Object.keys(gs.pendingQr).length > 0) {
+                gs.pendingQr = {};
+            }
+        }
+    }
+    const tempKeys = [
+        "pendingBridgeQr", "lastBridgeQr", "pendingOppoWeb", "pendingVivoQr",
+        "pendingVivoLogin", "pending4399Login", "pendingKuaishou", "oppoQrCtx", "oppoQrCookieJar",
+        "pendingQqOAuth", "lastQrSauth", "lastQrChannel"
+    ];
+    for (const k of tempKeys) {
+        if (state[k] === undefined || state[k] === null) continue;
+        if (isPlainObject(state[k]) && Object.keys(state[k]).length === 0) continue;
+        state[k] = null;
+        cleared.push(k);
+    }
+    if (Array.isArray(state.oppoLog) && state.oppoLog.length > 0) {
+        state.oppoLog = [];
+        cleared.push("oppoLog");
+    }
+    saveState(state);
+    let keptAccounts = 0;
+    if (isPlainObject(state.games)) {
+        for (const gid of Object.keys(state.games)) {
+            const acc = state.games[gid] && state.games[gid].accounts;
+            if (isPlainObject(acc)) keptAccounts += Object.keys(acc).length;
+        }
+    }
+    return { ok: true, cleared, clearedCount: cleared.length, savedAccountsKept: keptAccounts };
+}
+
+    function computeUpdateNotice(manifest, state) {
+    const curNum = updParseVerNum(SCRIPT_TAG);
+    const myPlatTag = manifest && manifest.versions && manifest.versions[OUR_PLATFORM_ID]
+        ? String(manifest.versions[OUR_PLATFORM_ID])
+        : String((manifest && manifest.version) || "");
+    const remoteNum = manifest ? (updParseVerNum(myPlatTag) || updParseVerNum(manifest.version)) : 0;
+    const notifyNum = manifest ? (updParseVerNum(manifest.notifyVersion) || remoteNum) : 0;
+    const cfgVer = manifest && manifest.configRequired ? (updParseVerNum(manifest.configVersion || manifest.notifyVersion || manifest.version) || remoteNum) : 0;
+    const dismissedNum = updParseVerNum(state && state.dismissedUpdateVersion);
+    const confirmedCfgVer = Number(state && state.confirmedConfigVersion) || 0;
+
+    const hasNewVersion = Boolean(manifest && remoteNum > curNum);
+    const cfgOutdated = Boolean(manifest && manifest.configRequired && cfgVer > curNum && confirmedCfgVer < cfgVer);
+    const needReimport = cfgOutdated && dismissedNum < cfgVer;
+    const needReimportBanner = cfgOutdated;
+    const showAutoPopup = cfgOutdated && dismissedNum < cfgVer;
+
+    let configUrl = CONFIG_DOWNLOAD_URL;
+    let scriptUrl = SCRIPT_DOWNLOAD_URL;
+    if (manifest && manifest.urls) {
+        if (isAllowedUpdateUrl(manifest.urls.config)) configUrl = manifest.urls.config;
+        if (isAllowedUpdateUrl(manifest.urls.script)) scriptUrl = manifest.urls.script;
+    }
+    if (remoteNum > 0) {
+        configUrl += (configUrl.indexOf("?") >= 0 ? "&" : "?") + "v=" + encodeURIComponent(SCRIPT_PREFIX + "-" + remoteNum);
+    }
+
+    const localLogs = normalizeChangelogList(SCRIPT_CHANGELOG);
+    const remoteLogs = manifest ? manifest.changelog : [];
+    const changelog = mergeChangelogLists(remoteLogs, localLogs);
+
+    return {
+        currentTag: SCRIPT_TAG,
+        currentNum: curNum,
+        platformId: OUR_PLATFORM_ID,
+        remoteTag: remoteNum ? SCRIPT_PREFIX + "-" + remoteNum : "",
+        remoteNum,
+        notifyNum,
+        cfgVer,
+        configRequired: Boolean(manifest && manifest.configRequired),
+        needReimport: Boolean(needReimport),
+        needReimportBanner: Boolean(needReimportBanner),
+        showAutoPopup: Boolean(showAutoPopup),
+        hasNewVersion: Boolean(hasNewVersion),
+        summary: manifest ? String(manifest.summary || "") : "",
+        updatedAt: manifest ? String(manifest.updatedAt || "") : "",
+        configDownloadUrl: configUrl,
+        scriptDownloadUrl: scriptUrl,
+        changelog,
+        dismissedNum,
+    };
+}
+
+    function decryptUaConst(encB64) {
+        const raw = base64DecodeBytes(encB64);
+        if (raw.length < 49 || raw[0] !== 2) throw new Error("ua_blob_bad");
+        const seed = utf8ToBytes(QQ_UA_SM_KEY_PARTS.join(""));
+        const keyMat = sm3Bytes(seed.concat(utf8ToBytes("|sm4-key")));
+        const key = new Uint8Array(keyMat.slice(0, 16));
+        const macKey = sm3Bytes(seed.concat(utf8ToBytes("|hmac-sm3")));
+        const iv = raw.subarray(1, 17);
+        const ct = raw.subarray(17, raw.length - 32);
+        const mac = raw.subarray(raw.length - 32);
+        const macInput = Array.prototype.slice.call(iv).concat(Array.prototype.slice.call(ct));
+        const expected = hmacSm3Raw(macKey, macInput);
+        let diff = 0;
+        for (let i = 0; i < 32; i++) diff |= (mac[i] ^ expected[i]);
+        if (diff !== 0) throw new Error("ua_blob_mac_bad");
+        return bytesToUtf8(sm4CbcDecrypt(ct, key, iv));
+    }
+
+    async function douyinLoginBySms(state, gameId, mobile, smsCode, ticket, relationId) {
+        const gid = resolveGameId(gameId);
+        if (!getChannelCfg(gid, "douyin")) return { ok: false, error: "当前游戏未支持抖音渠道服" };
+        const m = String(mobile || "").trim();
+        if (!/^[0-9]{11}$/.test(m)) return { ok: false, error: "请输入 11 位手机号" };
+        const dev = douyinMpayDevice(state, gid);
+        let tk = String(ticket || "").trim().slice(0, 1024);
+        let relId = String(relationId || "").trim().slice(0, 128);
+        let user = null;
+
+        if (!tk) {
+            const code = String(smsCode || "").trim();
+            if (!code) return { ok: false, error: "请输入短信验证码" };
+            const j = await douyinMpayPost(gid, dev, "/api/users/login/mobile/verify_sms", {
+                device_id: dev.deviceId,
+                mobile: m,
+                smscode: code,
+                up_content: "",
+                login_for: "6",
+                urs_udid: dev.deviceUdid,
+            }, "");
+            if (!douyinMpayOk(j)) {
+                const out = { ok: false, error: douyinMpayErr(j, "验证码校验失败"), code: j.code };
+                if (j.verify_url) out.verifyUrl = String(j.verify_url);
+                return out;
+            }
+            if (isPlainObject(j.user) && j.user.token) {
+                user = j.user;
+            } else {
+                tk = String(j.ticket || "").trim();
+                if (!tk) return { ok: false, error: "验证码校验成功但未返回登录 ticket" };
+                const rawRel = Array.isArray(j.related_accounts) ? j.related_accounts : [];
+                const relIds = [];
+                for (const item of rawRel) {
+                    const id = douyinRelAccountId(item);
+                    if (id && !relIds.includes(id)) relIds.push(id);
+                }
+                if (!relId && relIds.length > 1) {
+                    const accounts = [];
+                    const seen = {};
+                    for (let i = 0; i < rawRel.length; i++) {
+                        const rid = douyinRelAccountId(rawRel[i]);
+                        if (!rid || seen[rid]) continue;
+                        seen[rid] = true;
+                        accounts.push({ accountId: rid, label: douyinRelAccountLabel(rawRel[i], rid, accounts.length) });
+                    }
+                    return { ok: true, needSelect: true, ticket: tk, mobile: m, accounts: accounts };
+                }
+                if (!relId && relIds.length === 1) {
+                    relId = relIds[0];
+                }
+            }
+        }
+
+        if (!user) {
+            const form = {
+                device_id: dev.deviceId,
+                ticket: tk,
+                urs_udid: dev.deviceUdid,
+                login_for: "6",
+                opt_fields: "nickname,avatar",
+            };
+            if (relId) form.relation_id = relId;
+            const fj = await douyinMpayPost(gid, dev, "/api/users/login/mobile/finish", form, "un=" + quoteStrict(m || tk));
+            if (!douyinMpayOk(fj) || !isPlainObject(fj.user) || !fj.user.token) {
+                let msg = douyinMpayErr(fj, "登录完成失败");
+                if (fj && (Number(fj.code) === 1306 || Number(fj.code) === 1311)) {
+                    msg = "登录票据已过期或失效，请返回后重新点击「发送验证码」，输入新短信验证码登录";
+                }
+                const out = { ok: false, error: msg, code: fj && fj.code };
+                if (fj && fj.verify_url) out.verifyUrl = String(fj.verify_url);
+                return out;
+            }
+            user = fj.user;
+        }
+
+        const uid = String(user.id || user.uid || "").trim();
+        const token = String(user.token || "").trim();
+        if (!uid || !token) return { ok: false, error: "MPay 返回缺少用户 id 或 token" };
+        const nick = String(user.nickname || user.display_username || user.client_username || m || uid).trim();
+        const gs = getGameState(state, gid);
+        saveChannelCred(gs, "douyin", {
+            uid: uid,
+            session: token,
+            nick: nick,
+            mobile: m,
+            login_channel: "netease",
+            app_channel: getChannelCfg(gid, "douyin").app_channel || "netease.douyin",
+            updatedAt: Date.now(),
+        });
+        gs.activeMode = "douyin";
+        state.panelGame = gid;
+        saveState(state);
+        return { ok: true, nick: nick, uid: uid };
+    }
+
+    function douyinMpayDevice(state, gameId) {
+        const gs = getGameState(state, gameId);
+        let dev = gs.devices.douyinMpay;
+        const devId = isPlainObject(dev) && dev.deviceId ? String(dev.deviceId) : "amawwlhytlrc6kox-d";
+        const nativeUdid = devId.replace(/-d$/, "");
+        if (!isPlainObject(dev) || dev.deviceId !== devId || dev.deviceUdid !== nativeUdid) {
+            dev = { deviceId: devId, deviceUdid: nativeUdid };
+            gs.devices.douyinMpay = dev;
+            saveState(state);
+        }
+        return dev;
+    }
+
+    function douyinMpayErr(j, fallback) {
+        if (!isPlainObject(j)) return fallback;
+        const reason = j.reason ? String(j.reason) : (j.msg ? String(j.msg) : "");
+        const code = j.code !== undefined && j.code !== null ? String(j.code) : "";
+        if (reason) return reason + (code ? "（code " + code + "）" : "");
+        return fallback + (code ? "（code " + code + "）" : "");
+    }
+
+    function douyinMpayOk(j) {
+        if (!isPlainObject(j)) return false;
+        if (j.code === undefined || j.code === null) return !j.reason;
+        return Number(j.code) === 0;
+    }
+
+    function douyinMpayPackage(gameId) {
+        const gid = resolveGameId(gameId);
+        return DOUYIN_MPay_PKG[gid] || "com.netease.dwrg";
+    }
+
+    async function douyinMpayPost(gameId, dev, apiPath, formObj, extraQs) {
+        const pkgName = douyinMpayPackage(gameId);
+        const qs = {
+            game_id: resolveGameId(gameId),
+            jf_game_id: resolveGameId(gameId),
+            gv: "261620155",
+            gvn: "2026.0611.0155",
+            cv: "a5.15.0",
+            sv: "34",
+            app_type: "games",
+            app_mode: "2",
+            lang: "zh",
+            device_udid: dev.deviceUdid,
+            device_id: dev.deviceId,
+            mcount_app_key: "EEkEEXLymcNjM42yLY3Bn6AO15aGy4yq",
+            mcount_transaction_id: randomHex(32) + "-1",
+            transid: randomHex(32),
+            sc: "0",
+            app_channel: "netease",
+            pkg_channel: "netease",
+        };
+        const qStr = Object.keys(qs).map((k) => quoteStrict(k) + "=" + quoteStrict(qs[k])).join("&");
+        const url = "https://service.mkey.163.com/mpay" + apiPath + "?" + qStr + (extraQs ? "&" + extraQs : "");
+        const bodyObj = Object.assign({ cv: "a5.15.0" }, formObj || {});
+        const headers = {
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": pkgName + "/261620155 NeteaseMobileGame/a5.15.0 (Pixel 7;34)",
+            "Accept-Language": "zh-cn",
+        };
+        const r = await fetchDirect(url, "POST", headers, encodeForm(bodyObj), 15000);
+        let j = null;
+        try { j = JSON.parse(r && r.body ? String(r.body) : ""); } catch (_) {}
+        if (!isPlainObject(j)) {
+            throw new Error("MPay 接口响应异常（HTTP " + (r ? (r.statusCode || r.status || 0) : 0) + "）");
+        }
+        return j;
+    }
+
+    function douyinRelAccountId(r) {
+        if (!isPlainObject(r)) return "";
+        return String(r.relation_id || r.relationId || r.account_id || r.accountId || r.id || "").trim();
+    }
+
+    function douyinRelAccountLabel(r, rid, idx) {
+        const nick = String(r.nickname || r.nick || r.name || r.username || r.urs || (isPlainObject(r.user) ? r.user.nickname || r.user.username : "") || "").trim();
+        const extra = String(r.game_id || r.server_name || r.server || r.login_channel || r.app_channel || "").trim();
+        const parts = [];
+        if (nick && nick !== rid) parts.push(nick);
+        parts.push("账号ID: " + rid);
+        if (extra) parts.push("标识: " + extra);
+        if (parts.length === 1 && !nick) return "可选账号 " + (idx + 1) + "（ID: " + rid + "）";
+        return parts.join(" · ");
+    }
+
+    async function douyinSendSms(state, gameId, mobile) {
+        const gid = resolveGameId(gameId);
+        if (!getChannelCfg(gid, "douyin")) return { ok: false, error: "当前游戏未支持抖音渠道服" };
+        const m = String(mobile || "").trim();
+        if (!/^[0-9]{11}$/.test(m)) return { ok: false, error: "请输入 11 位手机号" };
+        const dev = douyinMpayDevice(state, gid);
+        const j = await douyinMpayPost(gid, dev, "/api/users/login/mobile/get_sms", {
+            device_id: dev.deviceId,
+            mobile: m,
+            urs_udid: dev.deviceUdid,
+        }, "");
+        if (douyinMpayOk(j)) return { ok: true };
+        const out = { ok: false, error: douyinMpayErr(j, "发送验证码失败"), code: j.code };
+        if (j.verify_url) out.verifyUrl = String(j.verify_url);
+        return out;
+    }
+
+    function ensureSpoofDeviceIds(state, gameId, profile) {
+        const gs = getGameState(state, gameId);
+        if (!isPlainObject(gs.spoofDevices)) gs.spoofDevices = {};
+        let ids = gs.spoofDevices[profile.id];
+        if (!isPlainObject(ids) || !ids.udid || !ids.deviceid) {
+            const mac = [];
+            for (let i = 0; i < 6; i++) mac.push(randomHex(2).toUpperCase());
+            mac[0] = ((parseInt(mac[0], 16) & 0xfe) | 0x02).toString(16).toUpperCase().padStart(2, "0");
+            ids = {
+                udid: randomHex(32),
+                deviceid: randomHex(32),
+                device_uuid: randomUuid(),
+                androidId: randomHex(16),
+                oaid: randomUuid(),
+                vaid: randomHex(32),
+                imei: "86" + randomDigits(13),
+                mac: mac.join(":"),
+                serial: randomHex(12).toUpperCase(),
+                onlyId: randomHex(16),
+                createdAt: Date.now(),
+            };
+            gs.spoofDevices[profile.id] = ids;
+            saveState(state);
+        }
+        return ids;
+    }
+
+    function extractEmbeddedJsonArray(srcText, constName) {
+    if (typeof srcText !== "string" || !srcText) return null;
+    const key = String(constName || "SCRIPT_CHANGELOG");
+    const idx = srcText.indexOf(key);
+    if (idx < 0) return null;
+    const eq = srcText.indexOf("=", idx + key.length);
+    if (eq < 0) return null;
+    const start = srcText.indexOf("[", eq + 1);
+    if (start < 0) return null;
+    let depth = 0, inStr = false, quote = "", esc = false;
+    for (let i = start; i < srcText.length && i < start + 200000; i++) {
+        const ch = srcText[i];
+        if (inStr) {
+            if (esc) { esc = false; continue; }
+            if (ch === "\\") { esc = true; continue; }
+            if (ch === quote) inStr = false;
+            continue;
+        }
+        if (ch === '"' || ch === "'") { inStr = true; quote = ch; continue; }
+        if (ch === "[") depth++;
+        else if (ch === "]") {
+            depth--;
+            if (depth === 0) {
+                try { return JSON.parse(srcText.slice(start, i + 1)); } catch (_) { return null; }
+            }
+        }
+    }
+    return null;
+}
+
+    function fetchFirstValidManifest() {
+    const candidates = [
+        tryFetchManifestUrl(REMOTE_MANIFEST_RAW_URL, { "Accept": "application/json", "Cache-Control": "no-cache" }, 4500),
+        tryFetchManifestUrl(REMOTE_MANIFEST_API_URL, { "Accept": "application/vnd.github.raw+json", "User-Agent": "netease-panel-update-check", "Cache-Control": "no-cache" }, 4500),
+        fetchNasScriptManifest(6000),
+    ];
+    return new Promise((resolve) => {
+        let pending = candidates.length;
+        let done = false;
+        for (const p of candidates) {
+            Promise.resolve(p).then((val) => {
+                if (!done && val && val.version) { done = true; resolve(val); }
+            }).catch(() => {}).finally(() => {
+                pending--;
+                if (!done && pending === 0) { done = true; resolve(null); }
+            });
+        }
+    });
+}
+
+    async function fetchNasScriptManifest(timeoutMs) {
+    const url = SCRIPT_DOWNLOAD_URL;
+    const full = url + (url.indexOf("?") >= 0 ? "&" : "?") + "_t=" + Date.now();
+    const resp = await fetchWithHardTimeout(full, "GET", { "Cache-Control": "no-cache", "User-Agent": "Mozilla/5.0 (iPhone) netease-panel-check" }, "", timeoutMs || 6000);
+    if (!resp || Number(resp.statusCode) < 200 || Number(resp.statusCode) >= 300) throw new Error("nas_http");
+    const body = String(resp.body || "");
+    if (body.length < 100000 || body.indexOf("SCRIPT_CHANGELOG") < 0) throw new Error("nas_bad_body");
+    const verRe = new RegExp("脚本版本\\s+" + SCRIPT_PREFIX + "-(\\d+)");
+    const m = verRe.exec(body);
+    if (!m) throw new Error("nas_no_ver");
+    const verNum = parseInt(m[1], 10) || 0;
+    const rcMatch = /const RELEASE_CONFIG_REQUIRED\s*=\s*(true|false)\s*;/.exec(body);
+    const cfgReq = rcMatch ? rcMatch[1] === "true" : false;
+    const logs = normalizeChangelogList(extractEmbeddedJsonArray(body, "SCRIPT_CHANGELOG") || []);
+    const versions = {};
+    versions[OUR_PLATFORM_ID] = SCRIPT_PREFIX + "-" + verNum;
+    return {
+        version: String(verNum),
+        notifyVersion: String(verNum),
+        configRequired: cfgReq,
+        configVersion: String(verNum),
+        summary: "已从 NAS 线上脚本核对到最新版本信息",
+        updatedAt: "",
+        versions,
+        urls: { config: CONFIG_DOWNLOAD_URL, script: SCRIPT_DOWNLOAD_URL },
+        changelog: logs,
+        fromNasScript: true,
+    };
+}
+
+    function fetchWithHardTimeout(url, method, headers, body, timeoutMs) {
+    const tMs = timeoutMs && timeoutMs > 0 ? timeoutMs : 6000;
+    let timer = null;
+    const reqP = Promise.resolve().then(() => fetchDirect(url, method, headers, body));
+    const toP = new Promise((_, rej) => {
+        timer = setTimeout(() => rej(new Error("fetch_timeout_" + tMs)), tMs);
+    });
+    return Promise.race([reqP, toP]).then(
+        (v) => { if (timer) clearTimeout(timer); return v; },
+        (e) => { if (timer) clearTimeout(timer); throw e; }
+    );
+}
+
+    function getDeviceSpoofProfile(state) {
+        const mode = normalizeDeviceSpoofMode(state && state.deviceSpoof);
+        return mode === "off" ? null : (DEVICE_SPOOF_PROFILES[mode] || null);
+    }
+
+    function getQqAuthUa(state) {
+        const profile = getDeviceSpoofProfile(state);
+        if (profile) return profile.ua;
+        return decryptUaConst(CHANNEL_COMMON.myapp._qqUaEnc);
+    }
+
+    async function handleUpdateApi(state, sub, q) {
+    if (sub === "dismiss") {
+        let v = q && q.v;
+        if (!v && q && q.bodyJson) {
+            try { v = JSON.parse(q.bodyJson).version; } catch (_) {}
+        }
+        if (v) state.dismissedUpdateVersion = String(v).slice(0, 30);
+        saveState(state);
+        const info = computeUpdateNotice(state.updateCheckCache && state.updateCheckCache.manifest, state);
+        return Object.assign({ ok: true, remoteOk: Boolean(state.updateCheckCache && state.updateCheckCache.manifest) }, info);
+    }
+    if (sub === "confirm_cfg") {
+        const vn = updParseVerNum((q && q.v) || "") || updParseVerNum(SCRIPT_TAG);
+        state.confirmedConfigVersion = vn;
+        saveState(state);
+        const info = computeUpdateNotice(state.updateCheckCache && state.updateCheckCache.manifest, state);
+        return Object.assign({ ok: true, confirmedConfigVersion: vn, remoteOk: Boolean(state.updateCheckCache && state.updateCheckCache.manifest) }, info);
+    }
+    if (sub === "changelog") {
+        const cachedManifest = state.updateCheckCache && state.updateCheckCache.manifest;
+        return Object.assign({ ok: true, remoteOk: Boolean(cachedManifest) }, computeUpdateNotice(cachedManifest, state));
+    }
+    // sub === "check"
+    const reqStartedAt = Date.now();
+    const force = Boolean(q && (q.force === "1" || q.force === 1));
+    const cache = isPlainObject(state.updateCheckCache) ? state.updateCheckCache : null;
+    let manifest = cache && isPlainObject(cache.manifest) ? cache.manifest : null;
+    let fromCache = false;
+    const cdClearAt = Number(state.cacheClearedAt) || 0;
+    const inClearCooldown = !force && cdClearAt > 0 && (reqStartedAt - cdClearAt) >= 0 && (reqStartedAt - cdClearAt) < 60 * 1000;
+    if (inClearCooldown || (!force && manifest && Date.now() - Number(cache.at || 0) < 10 * 60 * 1000)) {
+        fromCache = true;
+    } else {
+        const fetched = await fetchFirstValidManifest();
+        if (fetched) {
+            manifest = fetched;
+            let clearedAtNow = Number(state.cacheClearedAt) || 0;
+            try {
+                const freshSt = await loadState();
+                if (freshSt && Number(freshSt.cacheClearedAt)) clearedAtNow = Number(freshSt.cacheClearedAt);
+            } catch (_) {}
+            if (reqStartedAt >= clearedAtNow) {
+                state.updateCheckCache = { at: Date.now(), manifest: fetched };
+                saveState(state);
+            } else {
+                manifest = null;
+            }
+        } else {
+            // Keep old cache as fallback display if present, and back off briefly to avoid hammering.
+            if (cache && isPlainObject(cache.manifest)) state.updateCheckCache = { at: Date.now() - 8 * 60 * 1000, manifest: cache.manifest };
+        }
+    }
+    const info = computeUpdateNotice(manifest, state);
+    return Object.assign({ ok: true, remoteOk: Boolean(manifest), fromCache, checkedAt: Date.now() }, info);
+}
+
+    function hmacSm3Raw(keyBytes, msgBytes) {
+        let kb = Array.prototype.slice.call(keyBytes);
+        if (kb.length > 64) kb = sm3Bytes(kb);
+        while (kb.length < 64) kb.push(0);
+        const ipad = kb.map((x) => x ^ 0x36);
+        const opad = kb.map((x) => x ^ 0x5c);
+        return sm3Bytes(opad.concat(sm3Bytes(ipad.concat(Array.prototype.slice.call(msgBytes)))));
+    }
+
+    function isAllowedUpdateUrl(u) {
+    const s = String(u || "");
+    return s.indexOf("https://luna.2609026.xyz/") === 0 || s.indexOf("https://raw.githubusercontent.com/Lunaoc123/") === 0;
+}
+
+    function mergeChangelogLists(remoteList, localList) {
+    const seen = new Set();
+    const merged = [];
+    const all = (Array.isArray(remoteList) ? remoteList : []).concat(Array.isArray(localList) ? localList : []);
+    all.sort((a, b) => Number(b.version || 0) - Number(a.version || 0));
+    for (const it of all) {
+        const vn = Number(it && it.version) || 0;
+        if (!vn || seen.has(vn)) continue;
+        seen.add(vn);
+        merged.push(it);
+        if (merged.length >= 25) break;
+    }
+    return merged;
+}
+
+    function normalizeChangelogList(list) {
+    if (!Array.isArray(list)) return [];
+    const out = [];
+    for (let i = 0; i < list.length && out.length < 25; i++) {
+        const it = list[i];
+        if (!isPlainObject(it)) continue;
+        const verNum = updParseVerNum(it.version);
+        if (!verNum) continue;
+        const rawItems = Array.isArray(it.items) ? it.items : [];
+        const items = [];
+        for (let j = 0; j < rawItems.length && items.length < 15; j++) {
+            const s = String(rawItems[j] == null ? "" : rawItems[j]).trim();
+            if (s) items.push(s.slice(0, 300));
+        }
+        if (!items.length) continue;
+        out.push({
+            version: verNum,
+            date: String(it.date || "").slice(0, 20),
+            configRequired: Boolean(it.configRequired),
+            items,
+        });
+    }
+    out.sort((a, b) => b.version - a.version);
+    return out;
+}
+
+    function normalizeDeviceSpoofMode(v) {
+        const s = String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        if (s === "mi15" || s === "xiaomi15" || s === "15") return "mi15";
+        if (s === "mi18" || s === "xiaomi18" || s === "18") return "mi18";
+        return "off";
+    }
+
+    function normalizeRemoteManifest(raw) {
+    if (!isPlainObject(raw) || !raw.version) return null;
+    const versions = {};
+    if (isPlainObject(raw.versions)) {
+        for (const k of ["proxypin", "quantumultx", "shadowrocket", "loon"]) {
+            if (raw.versions[k]) versions[k] = String(raw.versions[k]).slice(0, 30);
+        }
+    }
+    const urls = { config: "", script: "" };
+    if (isPlainObject(raw.urls) && isPlainObject(raw.urls[OUR_PLATFORM_ID])) {
+        const u = raw.urls[OUR_PLATFORM_ID];
+        if (isAllowedUpdateUrl(u.config)) urls.config = String(u.config);
+        if (isAllowedUpdateUrl(u.script)) urls.script = String(u.script);
+    }
+    return {
+        version: String(raw.version).slice(0, 20),
+        notifyVersion: String(raw.notifyVersion || raw.version).slice(0, 20),
+        configRequired: Boolean(raw.configRequired),
+        configVersion: String(raw.configVersion || raw.notifyVersion || raw.version).slice(0, 20),
+        summary: String(raw.summary || "").slice(0, 300),
+        updatedAt: String(raw.updatedAt || "").slice(0, 20),
+        versions,
+        urls,
+        changelog: normalizeChangelogList(raw.changelog),
+    };
+}
+
+    async function prepareDouyinSession(state, gameId) {
+        const gid = resolveGameId(gameId);
+        const cfg = getChannelCfg(gid, "douyin");
+        const gs = getGameState(state, gid);
+        const c = getChannelCred(gs, "douyin");
+        if (!cfg || !c || !c.session || !(c.uid || c.userId)) return null;
+        return {
+            channel: "douyin",
+            loginChannel: "netease",
+            appChannel: cfg.app_channel || "netease.douyin",
+            sdkVersion: cfg.sdk_version || "5.15.0",
+            uid: String(c.uid || c.userId),
+            session: String(c.session),
+            escapeSlash: true,
+            extraReq: { is_unisdk_guest: 0, get_access_token: "1", realname: JSON.stringify({ realname_type: 0, age: 22 }) },
+            extraSeed: { realname: JSON.stringify({ realname_type: 0, age: 22 }) },
+            diag: "douyin_sdk",
+        };
+    }
+
+    function sanitizeSpoofText(v, profile) {
+        if (v === undefined || v === null) return v;
+        let s = String(v);
+        if (!/iPhone|iPad|iPod|\biOS\b|iPhone OS|Mac OS X|CFNetwork|Darwin|Mobile\/15E148|\bApple\b/i.test(s)) return s;
+        s = s.replace(/iPhone OS\s*[\d._]+/gi, "Android " + profile.androidVersion)
+             .replace(/\biOS\b(\s*[|/:;\s]\s*)\d+(?:[._]\d+)*/g, "Android$1" + profile.androidVersion)
+             .replace(/iPhone(?:\s*\d+(?:[,.]\d+|%2C\d+)?)?(?:\s*Pro(?:\s*Max)?)?/gi, profile.model)
+             .replace(/iPad(?:\s*\d+(?:[,.]\d+)?)?(?:\s*Pro)?/gi, profile.model)
+             .replace(/iPod(?:\s*\d+(?:[,.]\d+)?)?/gi, profile.model)
+             .replace(/\biOS\b/g, "Android")
+             .replace(/\bCFNetwork\b/gi, "okhttp")
+             .replace(/\bDarwin\b/gi, "Linux")
+             .replace(/Mac OS X/gi, "Android " + profile.androidVersion)
+             .replace(/Mobile\/15E148/g, "Mobile")
+             .replace(/\bApple\b/g, profile.brand);
+        return s;
+    }
+
+    function sanitizeSpoofValue(v, profile, ids, depth, seen) {
+        if (typeof v !== "string") return v;
+        const trimmed = v.trim();
+        if ((trimmed.charAt(0) === "{" && trimmed.charAt(trimmed.length - 1) === "}") ||
+            (trimmed.charAt(0) === "[" && trimmed.charAt(trimmed.length - 1) === "]")) {
+            try {
+                const parsed = JSON.parse(v);
+                applySpoofDeep(parsed, profile, ids, depth, seen);
+                return JSON.stringify(parsed);
+            } catch (_) {}
+        }
+        return sanitizeSpoofText(v, profile);
+    }
+
+    function sm3Bytes(msgBytes) {
+        const m = Array.prototype.slice.call(msgBytes);
+        const bitLen = m.length * 8;
+        m.push(0x80);
+        while (m.length % 64 !== 56) m.push(0);
+        const hi = Math.floor(bitLen / 0x100000000), lo = bitLen >>> 0;
+        for (let i = 3; i >= 0; i--) m.push((hi >>> (i * 8)) & 0xff);
+        for (let i = 3; i >= 0; i--) m.push((lo >>> (i * 8)) & 0xff);
+        const V = SM3_IV.slice(), W = new Array(68), W1 = new Array(64);
+        const P0 = (x) => (x ^ sm3Rotl(x, 9) ^ sm3Rotl(x, 17)) >>> 0;
+        const P1 = (x) => (x ^ sm3Rotl(x, 15) ^ sm3Rotl(x, 23)) >>> 0;
+        for (let off = 0; off < m.length; off += 64) {
+            for (let i = 0; i < 16; i++) {
+                const j = off + i * 4;
+                W[i] = ((m[j] << 24) | (m[j + 1] << 16) | (m[j + 2] << 8) | m[j + 3]) >>> 0;
+            }
+            for (let i = 16; i < 68; i++) W[i] = (P1((W[i - 16] ^ W[i - 9] ^ sm3Rotl(W[i - 3], 15)) >>> 0) ^ sm3Rotl(W[i - 13], 7) ^ W[i - 6]) >>> 0;
+            for (let i = 0; i < 64; i++) W1[i] = (W[i] ^ W[i + 4]) >>> 0;
+            let [A, B, C, D, E, F, G, H] = V;
+            for (let j = 0; j < 64; j++) {
+                const Tj = j < 16 ? 0x79cc4519 : 0x7a879d8a;
+                const A12 = sm3Rotl(A, 12);
+                const SS1 = sm3Rotl((((A12 + E) >>> 0) + sm3Rotl(Tj, j % 32)) >>> 0, 7);
+                const SS2 = (SS1 ^ A12) >>> 0;
+                const FF = j < 16 ? (A ^ B ^ C) : ((A & B) | (A & C) | (B & C));
+                const GG = j < 16 ? (E ^ F ^ G) : ((E & F) | ((~E) & G));
+                const TT1 = ((((FF >>> 0) + D) >>> 0) + SS2 + W1[j]) >>> 0;
+                const TT2 = ((((GG >>> 0) + H) >>> 0) + SS1 + W[j]) >>> 0;
+                D = C; C = sm3Rotl(B, 9); B = A; A = TT1;
+                H = G; G = sm3Rotl(F, 19); F = E; E = P0(TT2);
+            }
+            V[0] = (V[0] ^ A) >>> 0; V[1] = (V[1] ^ B) >>> 0; V[2] = (V[2] ^ C) >>> 0; V[3] = (V[3] ^ D) >>> 0;
+            V[4] = (V[4] ^ E) >>> 0; V[5] = (V[5] ^ F) >>> 0; V[6] = (V[6] ^ G) >>> 0; V[7] = (V[7] ^ H) >>> 0;
+        }
+        const out = [];
+        for (let i = 0; i < 8; i++) {
+            const x = V[i];
+            out.push((x >>> 24) & 0xff, (x >>> 16) & 0xff, (x >>> 8) & 0xff, x & 0xff);
+        }
+        return out;
+    }
+
+    function sm3Rotl(x, n) { n &= 31; return ((x << n) | (x >>> (32 - n))) >>> 0; }
+
+    function sm4CbcDecrypt(cipherBytes, key, iv) {
+        if (cipherBytes.length === 0 || cipherBytes.length % 16 !== 0) throw new Error("sm4_bad_len");
+        const rk = sm4ExpandKey(key).slice().reverse();
+        const out = new Uint8Array(cipherBytes.length);
+        let prev = iv;
+        for (let off = 0; off < cipherBytes.length; off += 16) {
+            const cur = cipherBytes.subarray(off, off + 16);
+            const dec = sm4DecryptBlock(cur, rk);
+            for (let i = 0; i < 16; i++) out[off + i] = dec[i] ^ prev[i];
+            prev = cur;
+        }
+        const padLen = out[out.length - 1];
+        if (padLen < 1 || padLen > 16 || padLen > out.length) throw new Error("sm4_bad_pad");
+        for (let i = out.length - padLen; i < out.length; i++) {
+            if (out[i] !== padLen) throw new Error("sm4_bad_pad");
+        }
+        return out.subarray(0, out.length - padLen);
+    }
+
+    function sm4DecryptBlock(inp, rk) {
+        const X = new Array(36);
+        for (let i = 0; i < 4; i++) X[i] = ((inp[i * 4] << 24) | (inp[i * 4 + 1] << 16) | (inp[i * 4 + 2] << 8) | inp[i * 4 + 3]) >>> 0;
+        for (let i = 0; i < 32; i++) {
+            const t = (X[i + 1] ^ X[i + 2] ^ X[i + 3] ^ rk[i]) >>> 0;
+            X[i + 4] = (X[i] ^ sm4L(sm4Tau(t))) >>> 0;
+        }
+        const out = new Uint8Array(16);
+        for (let i = 0; i < 4; i++) {
+            const v = X[35 - i];
+            out[i * 4] = (v >>> 24) & 0xff; out[i * 4 + 1] = (v >>> 16) & 0xff; out[i * 4 + 2] = (v >>> 8) & 0xff; out[i * 4 + 3] = v & 0xff;
+        }
+        return out;
+    }
+
+    function sm4ExpandKey(key) {
+        const K = SM4_FK.map((k, i) => ((k ^ ((key[i * 4] << 24) | (key[i * 4 + 1] << 16) | (key[i * 4 + 2] << 8) | key[i * 4 + 3])) >>> 0));
+        const rk = new Array(32);
+        for (let i = 0; i < 32; i++) {
+            const t = (K[i + 1] ^ K[i + 2] ^ K[i + 3] ^ SM4_CK[i]) >>> 0;
+            K[i + 4] = (K[i] ^ sm4Lp(sm4Tau(t))) >>> 0;
+            rk[i] = K[i + 4];
+        }
+        return rk;
+    }
+
+    function sm4L(b) { return (b ^ sm3Rotl(b, 2) ^ sm3Rotl(b, 10) ^ sm3Rotl(b, 18) ^ sm3Rotl(b, 24)) >>> 0; }
+
+    function sm4Lp(b) { return (b ^ sm3Rotl(b, 13) ^ sm3Rotl(b, 23)) >>> 0; }
+
+    function sm4Tau(a) {
+        return ((SM4_SBOX[(a >>> 24) & 0xff] << 24) | (SM4_SBOX[(a >>> 16) & 0xff] << 16) | (SM4_SBOX[(a >>> 8) & 0xff] << 8) | SM4_SBOX[a & 0xff]) >>> 0;
+    }
+
+    async function tryFetchManifestUrl(url, headers, timeoutMs) {
+    const sep = url.indexOf("?") >= 0 ? "&" : "?";
+    const full = url + sep + "_t=" + Date.now();
+    const resp = await fetchWithHardTimeout(full, "GET", headers || {}, "", timeoutMs || 4500);
+    if (!resp || Number(resp.statusCode) < 200 || Number(resp.statusCode) >= 300) throw new Error("http_" + (resp && resp.statusCode));
+    const txt = String(resp.body || "");
+    if (txt.length > 300000) throw new Error("too_large");
+    return normalizeRemoteManifest(JSON.parse(txt));
+}
+
+    function updParseVerNum(v) {
+    const m = String(v == null ? "" : v).match(/(\d{3,6})/);
+    return m ? parseInt(m[1], 10) || 0 : 0;
+}
+    // ===== 二改扩展模块结束 =====
 
     main().catch((err) => {
         const msg = formatErr(err);
