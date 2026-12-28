@@ -1760,7 +1760,7 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
 
     function loadState() {
         const def = {
-            dismissedUpdateVersion: "", confirmedConfigVersion: 0, updateCheckCache: null, panelGame: DEFAULT_GAME_ID,
+            dismissedUpdateVersion: "", confirmedConfigVersion: 0, updateCheckCache: null, cacheClearedAt: 0, panelGame: DEFAULT_GAME_ID,
             redirectGame: DEFAULT_GAME_ID,
             qrRemember: false,
             deviceSpoof: "off",
@@ -1808,7 +1808,7 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
                 };
             }
             return {
-                dismissedUpdateVersion: typeof parsed.dismissedUpdateVersion === "string" ? parsed.dismissedUpdateVersion : "", confirmedConfigVersion: Number(parsed.confirmedConfigVersion) || 0, updateCheckCache: (parsed.updateCheckCache && typeof parsed.updateCheckCache === "object") ? parsed.updateCheckCache : null, panelGame: resolveGameId(parsed.panelGame),
+                dismissedUpdateVersion: typeof parsed.dismissedUpdateVersion === "string" ? parsed.dismissedUpdateVersion : "", confirmedConfigVersion: Number(parsed.confirmedConfigVersion) || 0, updateCheckCache: (parsed.updateCheckCache && typeof parsed.updateCheckCache === "object") ? parsed.updateCheckCache : null, cacheClearedAt: Number(parsed.cacheClearedAt) || 0, panelGame: resolveGameId(parsed.panelGame),
                 redirectGame: resolveGameId(parsed.redirectGame),
                 qrRemember: Boolean(parsed.qrRemember),
                 deviceSpoof: normalizeDeviceSpoofMode(parsed.deviceSpoof),
@@ -3918,7 +3918,7 @@ async function pollVivoQr(state, gameId) {
 
 
 const OUR_PLATFORM_ID = "loon";
-const SCRIPT_TAG = "LN-1331";
+const SCRIPT_TAG = "LN-1333";
 const SCRIPT_PREFIX = "LN";
 const RELEASE_CONFIG_REQUIRED = false;
 const SCRIPT_DOWNLOAD_URL = "https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js";
@@ -3926,6 +3926,17 @@ const CONFIG_DOWNLOAD_URL = "https://luna.2609026.xyz/netease/loon/netease-ios-a
 const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
 const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
 const SCRIPT_CHANGELOG = [
+    {
+        version: "1333",
+        date: "2026-12-28",
+        configRequired: false,
+        items: [
+            "新增面板底部「清除网页缓存」按钮：一键清理浏览器网页缓存（Cache Storage）、远程更新检查缓存与临时扫码会话残留",
+            "清除缓存只清临时缓存，已保存的账号、登录凭据、当前登录模式、设备伪装设置和已忽略更新记录全部保留，清理后自动刷新面板数据",
+            "同步上线两个独立的网络工具网页（各自独立文件与链接，不合并）：NAS 网络查询面板、CDN 网络面板（含 IP 归属查询）",
+            "本次为纯脚本功能更新，未改动拦截规则与三端配置文件，直接在面板点「同步脚本」即可生效"
+        ]
+    },
     {
         version: "1331",
         date: "2026-12-28",
@@ -4179,6 +4190,47 @@ function computeUpdateNotice(manifest, state) {
     };
 }
 
+function clearWebCacheData(state) {
+    const cleared = [];
+    state.cacheClearedAt = Date.now();
+    if (state.updateCheckCache) {
+        state.updateCheckCache = null;
+        cleared.push("update_cache");
+    }
+    if (isPlainObject(state.games)) {
+        for (const gid of Object.keys(state.games)) {
+            const gs = state.games[gid];
+            if (isPlainObject(gs) && isPlainObject(gs.pendingQr) && Object.keys(gs.pendingQr).length > 0) {
+                gs.pendingQr = {};
+            }
+        }
+    }
+    const tempKeys = [
+        "pendingBridgeQr", "lastBridgeQr", "pendingOppoWeb", "pendingVivoQr",
+        "pendingVivoLogin", "pending4399Login", "pendingKuaishou", "oppoQrCtx", "oppoQrCookieJar",
+        "pendingQqOAuth", "lastQrSauth", "lastQrChannel"
+    ];
+    for (const k of tempKeys) {
+        if (state[k] === undefined || state[k] === null) continue;
+        if (isPlainObject(state[k]) && Object.keys(state[k]).length === 0) continue;
+        state[k] = null;
+        cleared.push(k);
+    }
+    if (Array.isArray(state.oppoLog) && state.oppoLog.length > 0) {
+        state.oppoLog = [];
+        cleared.push("oppoLog");
+    }
+    saveState(state);
+    let keptAccounts = 0;
+    if (isPlainObject(state.games)) {
+        for (const gid of Object.keys(state.games)) {
+            const acc = state.games[gid] && state.games[gid].accounts;
+            if (isPlainObject(acc)) keptAccounts += Object.keys(acc).length;
+        }
+    }
+    return { ok: true, cleared, clearedCount: cleared.length, savedAccountsKept: keptAccounts };
+}
+
 async function handleUpdateApi(state, sub, q) {
     if (sub === "dismiss") {
         let v = q && q.v;
@@ -4202,18 +4254,30 @@ async function handleUpdateApi(state, sub, q) {
         return Object.assign({ ok: true, remoteOk: Boolean(cachedManifest) }, computeUpdateNotice(cachedManifest, state));
     }
     // sub === "check"
+    const reqStartedAt = Date.now();
     const force = Boolean(q && (q.force === "1" || q.force === 1));
     const cache = isPlainObject(state.updateCheckCache) ? state.updateCheckCache : null;
     let manifest = cache && isPlainObject(cache.manifest) ? cache.manifest : null;
     let fromCache = false;
-    if (!force && manifest && Date.now() - Number(cache.at || 0) < 10 * 60 * 1000) {
+    const cdClearAt = Number(state.cacheClearedAt) || 0;
+    const inClearCooldown = !force && cdClearAt > 0 && (reqStartedAt - cdClearAt) >= 0 && (reqStartedAt - cdClearAt) < 60 * 1000;
+    if (inClearCooldown || (!force && manifest && Date.now() - Number(cache.at || 0) < 10 * 60 * 1000)) {
         fromCache = true;
     } else {
         const fetched = await fetchFirstValidManifest();
         if (fetched) {
             manifest = fetched;
-            state.updateCheckCache = { at: Date.now(), manifest: fetched };
-            saveState(state);
+            let clearedAtNow = Number(state.cacheClearedAt) || 0;
+            try {
+                const freshSt = await loadState();
+                if (freshSt && Number(freshSt.cacheClearedAt)) clearedAtNow = Number(freshSt.cacheClearedAt);
+            } catch (_) {}
+            if (reqStartedAt >= clearedAtNow) {
+                state.updateCheckCache = { at: Date.now(), manifest: fetched };
+                saveState(state);
+            } else {
+                manifest = null;
+            }
         } else {
             // Keep old cache as fallback display if present, and back off briefly to avoid hammering.
             if (cache && isPlainObject(cache.manifest)) state.updateCheckCache = { at: Date.now() - 8 * 60 * 1000, manifest: cache.manifest };
@@ -8821,7 +8885,7 @@ body{background:linear-gradient(155deg,#eef2ff 0%,#f5f3ff 38%,#ecfeff 100%) fixe
   <div id="list"><div class="card" style="text-align:center;color:var(--muted);font-size:13px">加载中...</div></div>
   <div class="fb-bar"><a class="fb-btn" href="https://wejot.pro/6404nazh" target="_blank" rel="noopener noreferrer">问题反馈</a><a class="fb-btn" href="https://qm.qq.com/q/Ndo1DG5w4M" target="_blank" rel="noopener noreferrer">QQ 交流群</a><a class="fb-btn" href="https://v.douyin.com/group/503373568153" target="_blank" rel="noopener noreferrer">抖音交流群</a></div>
   <div class="card remote-update-card" id="remoteUpdateCard" style="margin-top:10px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.68);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.85);box-shadow:0 4px 18px rgba(0,0,0,.04)"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><span style="font-size:13px;font-weight:600;color:#1f2937">远程更新与订阅</span><a href="https://luna.2609026.xyz/" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#1677ff;text-decoration:none">NAS 更新中心 ↗</a></div><div style="margin-top:6px"><div style="font-size:11px;color:#5b6472;margin-bottom:3px">插件订阅地址（.plugin）</div><div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap"><input type="text" readonly="readonly" value="https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin" onclick="this.select()" style="flex:1 1 180px;min-width:0;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.8);color:#1f2937;box-sizing:border-box"><button type="button" data-url="https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin" onclick="var u=this.getAttribute('data-url');var self=this;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){self.textContent='已复制 ✓'},function(){prompt('请复制地址',u)})}else{prompt('请复制地址',u)}" style="flex:0 0 auto;padding:6px 12px;font-size:12px;border:none;border-radius:8px;background:#1677ff;color:#fff;cursor:pointer">复制</button></div></div><div style="margin-top:6px"><div style="font-size:11px;color:#5b6472;margin-bottom:3px">远程更新脚本地址（script-path）</div><div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap"><input type="text" readonly="readonly" value="https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js" onclick="this.select()" style="flex:1 1 180px;min-width:0;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.8);color:#1f2937;box-sizing:border-box"><button type="button" data-url="https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js" onclick="var u=this.getAttribute('data-url');var self=this;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){self.textContent='已复制 ✓'},function(){prompt('请复制地址',u)})}else{prompt('请复制地址',u)}" style="flex:0 0 auto;padding:6px 12px;font-size:12px;border:none;border-radius:8px;background:#1677ff;color:#fff;cursor:pointer">复制</button></div></div><div style="font-size:11px;color:#6b7280;margin-top:7px">由香港服务器 NAS 分发 · 远程更新已接入新域名 https://luna.2609026.xyz/</div><div style="margin-top:8px;padding-top:7px;border-top:1px dashed rgba(0,0,0,.08)"><div style="font-size:11px;color:#5b6472;margin-bottom:3px">GitHub 备用脚本下载直链（NAS 断线时备用）</div><div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap"><input type="text" readonly="readonly" value="https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/loon/netease-ios-all-channels.js" onclick="this.select()" style="flex:1 1 180px;min-width:0;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.8);color:#1f2937;box-sizing:border-box"><button type="button" data-url="https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/loon/netease-ios-all-channels.js" onclick="var u=this.getAttribute('data-url');var self=this;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){self.textContent='已复制 ✓'},function(){prompt('请复制地址',u)})}else{prompt('请复制地址',u)}" style="flex:0 0 auto;padding:6px 12px;font-size:12px;border:none;border-radius:8px;background:#1677ff;color:#fff;cursor:pointer">复制</button></div><div style="font-size:10px;color:#6b7280;margin-top:5px;line-height:1.5">NAS 断线时可先用上方 .js 直链下载脚本备用；订阅更新仍以上方 NAS 地址为准，NAS 恢复后切回主线路即可。 <a href="https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/loon/netease-ios-all-channels.js" target="_blank" rel="noopener noreferrer" style="color:#1677ff;text-decoration:none">打开备用直链 ↗</a></div></div></div>
-  <div class="foot"><div class="upd-bar"><button type="button" class="log-btn" id="openChangelogBtn">更新日志</button><button type="button" class="log-btn" id="checkUpdBtn">检查更新</button><span class="upd-ver-tag" id="updCurVerTag"></span></div>脚本版本 LN-1331（部分功能由 AI 生成存在版本不稳定因素） ｜ 切换模式或账号后，划掉游戏后台重开生效；第三方渠道服请点「渠道服秒登(扫码)」。<br>此版本为原作者修改版本 ｜ 原作者：<a href="https://github.com/Naptila/netease-android" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Naptila</a></div>
+  <div class="foot"><div class="upd-bar"><button type="button" class="log-btn" id="openChangelogBtn">更新日志</button><button type="button" class="log-btn" id="checkUpdBtn">检查更新</button><button type="button" class="log-btn" id="clearWebCacheBtn">清除网页缓存</button><span class="upd-ver-tag" id="updCurVerTag"></span></div>脚本版本 LN-1333（部分功能由 AI 生成存在版本不稳定因素） ｜ 切换模式或账号后，划掉游戏后台重开生效；第三方渠道服请点「渠道服秒登(扫码)」。<br>此版本为原作者修改版本 ｜ 原作者：<a href="https://github.com/Naptila/netease-android" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Naptila</a></div>
 </div>
 <div class="modal" id="changelogModal"><div class="mbox" style="max-width:440px"><div class="title">更新日志</div><div id="clCurLine" style="font-size:12px;color:var(--muted);margin-top:4px"></div><div class="cl-body" id="changelogBody"></div><div class="btns" style="margin-top:14px"><button type="button" class="btn sm" id="closeChangelogBtn">关闭</button></div></div></div>
 <div class="modal" id="impUpdModal"><div class="mbox" style="max-width:440px"><div class="title" style="color:var(--danger)">重要更新通知</div><div class="cl-body" id="impUpdBody"></div><div class="btns" id="impUpdBtns" style="margin-top:14px;flex-wrap:wrap"></div></div></div>
@@ -9093,6 +9157,34 @@ async function autoCheckUpdateOnce(){
   });
   var ckBtn=document.getElementById("checkUpdBtn");
   if(ckBtn)ckBtn.addEventListener("click",function(){manualCheckUpdate();});
+  var ccbBtn=document.getElementById("clearWebCacheBtn");
+  if(ccbBtn)ccbBtn.addEventListener("click",function(){clearWebCacheAction();});
+  var clearCacheBusy=false;
+  async function clearWebCacheAction(){
+    if(clearCacheBusy)return;
+    clearCacheBusy=true;
+    var btn=document.getElementById("clearWebCacheBtn");
+    if(btn){btn.disabled=true;btn.textContent="清理中...";}
+    var backendOk=false;
+    try{
+      var r=await api("cache/clear",{cache:"no-store"});
+      backendOk=!!(r&&r.ok);
+    }catch(e){backendOk=false;}
+    try{
+      if(window.caches&&typeof window.caches.keys==="function"){
+        var ckeys=await window.caches.keys();
+        for(var ci=0;ci<ckeys.length;ci++){try{await window.caches.delete(ckeys[ci]);}catch(e1){}}
+      }
+    }catch(e){}
+    try{if(typeof apiInflightGet==="object"&&apiInflightGet){for(var ck in apiInflightGet){if(Object.prototype.hasOwnProperty.call(apiInflightGet,ck))delete apiInflightGet[ck];}}}catch(e){}
+    try{fetch(location.href.split("#")[0],{cache:"reload",credentials:"same-origin"}).catch(function(){});}catch(e){}
+    try{api("update/changelog").then(function(u){if(u&&u.ok&&typeof renderUpdateNotice==="function")renderUpdateNotice(u,false);}).catch(function(){});}catch(e){}
+    try{if(typeof refresh==="function")refresh();}catch(e){}
+    if(btn){btn.disabled=false;btn.textContent="已清理 ✓";}
+    if(backendOk){toast("已清除网页缓存，已保存账号不受影响");}
+    else{toast("网页缓存已清理，面板缓存稍后自动重试");}
+    setTimeout(function(){if(btn){btn.textContent="清除网页缓存";}clearCacheBusy=false;},1800);
+  }
   var nb=document.getElementById("updateNoticeBox");
   if(nb)nb.addEventListener("click",function(e){
     var b=e.target&&e.target.closest?e.target.closest("[data-ua]"):null;
@@ -10041,6 +10133,13 @@ function buildOppoQrLoginHtml(dev, gameId) {
                 return jsonReply(200, await verifyChannelSession(state, gid, q.ch || "", q.aid || ""));
             } catch (errV) {
                 return jsonReply(200, { ok: false, error: formatErr(errV) });
+            }
+        }
+        if (path === "/api/cache/clear") {
+            try {
+                return jsonReply(200, clearWebCacheData(state));
+            } catch (errC) {
+                return jsonReply(200, { ok: false, error: formatErr(errC) });
             }
         }
         if (path === "/api/update/check" || path === "/api/update/dismiss" || path === "/api/update/confirm_cfg" || path === "/api/update/changelog") {
