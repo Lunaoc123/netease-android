@@ -1,4 +1,4 @@
-// 脚本版本 QQ-1334
+// 脚本版本 QQ-1335
 /**
  * NetEase iOS Multi-Game & Multi-Channel Switcher + Universal MPay QR Login (ProxyPin)
  * SPDX-License-Identifier: GPL-3.0-only
@@ -39,7 +39,7 @@ var _NETEASE_ALL = (function () {
     const PANEL_PATH = "/netease-panel";
     const PANEL_BASE = "https://mgbsdk.matrix.netease.com" + PANEL_PATH;
     const DEFAULT_GAME_ID = "ma75";
-    const SCRIPT_VERSION = "1334";
+    const SCRIPT_VERSION = "1335";
     const PLATFORM_ID = "proxypin";
     const PLATFORM_LABEL = "ProxyPin";
     const VERSION_CHECK_ENDPOINTS = [
@@ -7417,169 +7417,258 @@ var _NETEASE_ALL = (function () {
     function renderPanelHtml() {
         return `<!doctype html>
 <html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="color-scheme" content="light dark">
-<title>网易多渠道控制台</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>网易多渠道 · 液态玻璃</title>
+
 <style>
-:root{--bg:#f2f4f8;--card:#fff;--text:#111827;--muted:#6b7280;--accent:#2563eb;--accent-bg:#eff6ff;--ok:#16a34a;--ok-bg:#dcfce7;--danger:#dc2626;--danger-bg:#fee2e2;--border:#e5e7eb;--soft:#f8fafc}
+:root{color-scheme:light dark;--text:#0f172a;--muted:#5b6478;--accent:#4f46e5;--accent-2:#7c3aed;--accent-bg:rgba(79,70,229,.10);--ok:#059669;--ok-bg:rgba(5,150,105,.14);--danger:#dc2626;--danger-bg:rgba(220,38,38,.12);--border:rgba(255,255,255,.55);--soft:rgba(255,255,255,.35);--glass:rgba(255,255,255,.42);--glass-strong:rgba(255,255,255,.62);--shadow:0 24px 60px -28px rgba(49,46,129,.45),inset 0 1px 0 rgba(255,255,255,.85);--edge:inset 0 0 0 1px rgba(255,255,255,.45)}
+@media (prefers-color-scheme:dark){:root{--text:#eef0ff;--muted:#aab2c8;--accent:#a5b4fc;--accent-2:#c4b5fd;--accent-bg:rgba(165,180,252,.14);--border:rgba(255,255,255,.16);--soft:rgba(255,255,255,.06);--glass:rgba(22,24,48,.45);--glass-strong:rgba(22,24,48,.7);--shadow:0 24px 60px -28px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.16);--edge:inset 0 0 0 1px rgba(255,255,255,.10)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;padding:12px 12px 24px;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:var(--bg);color:var(--text)}
-.wrap{max-width:480px;margin:0 auto}
-.head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}
-.head h1{font-size:18px;font-weight:700;margin:0;letter-spacing:-.2px}
+html,body{margin:0;min-height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue",sans-serif;color:var(--text);-webkit-font-smoothing:antialiased;padding:0 0 env(safe-area-inset-bottom);background:
+  radial-gradient(60% 50% at 15% 5%,rgba(99,102,241,.55),transparent 60%),
+  radial-gradient(55% 45% at 90% 15%,rgba(236,72,153,.42),transparent 60%),
+  radial-gradient(50% 40% at 60% 90%,rgba(34,211,238,.40),transparent 60%),
+  radial-gradient(70% 60% at 20% 80%,rgba(168,85,247,.40),transparent 60%),
+  linear-gradient(160deg,#eef1ff 0%,#f7f2ff 50%,#eefcff 100%);
+  background-attachment:fixed}
+@media (prefers-color-scheme:dark){body{background:
+  radial-gradient(60% 50% at 15% 5%,rgba(99,102,241,.35),transparent 60%),
+  radial-gradient(55% 45% at 90% 15%,rgba(236,72,153,.22),transparent 60%),
+  radial-gradient(50% 40% at 60% 90%,rgba(34,211,238,.18),transparent 60%),
+  radial-gradient(70% 60% at 20% 80%,rgba(168,85,247,.22),transparent 60%),
+  linear-gradient(160deg,#0b0d1f 0%,#12102a 50%,#0a1420 100%);background-attachment:fixed}}
+.wrap{max-width:480px;margin:0 auto;padding:14px 14px 30px}
+.head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.head h1{font-size:24px;font-weight:800;margin:0;letter-spacing:-.4px;line-height:1.15;background:linear-gradient(90deg,var(--accent),var(--accent-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4}
 .links{display:flex;align-items:center;gap:6px;flex-shrink:0}
-.gh{font-size:12px;font-weight:600;color:var(--accent);text-decoration:none;background:#e8efff;padding:4px 10px;border-radius:999px;white-space:nowrap}
-.bili{font-size:12px;font-weight:600;color:#e85382;text-decoration:none;background:#ffeef3;padding:4px 10px;border-radius:999px;white-space:nowrap}
-.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
-.tab{appearance:none;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:999px;padding:6px 11px;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;line-height:1.2}
-.tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
-.tab .tmode{font-size:10px;font-weight:600;padding:1px 5px;border-radius:999px;background:#eef2ff;color:var(--accent)}
-.tab.active .tmode{background:rgba(255,255,255,.22);color:#fff}
-.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
-.sec-h{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px}
-.sec-t{font-size:13px;font-weight:700;color:#374151}
-.sec-m{font-size:11px;color:var(--muted)}
+.gh,.bili{font-size:11px;font-weight:700;color:var(--text);text-decoration:none;background:var(--glass);backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5);border:1px solid var(--border);padding:6px 11px;border-radius:999px;white-space:nowrap;box-shadow:var(--shadow)}
+.bili{color:#db2777}.gh{color:#1d4ed8}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 12px}
+.tab{appearance:none;border:1px solid var(--border);background:var(--glass);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);color:var(--text);border-radius:999px;padding:8px 13px;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;line-height:1.2;box-shadow:var(--shadow);transition:transform .15s}
+.tab:active{transform:scale(.97)}
+.tab.active{background:linear-gradient(135deg,rgba(79,70,229,.92),rgba(124,58,237,.92));border-color:rgba(255,255,255,.5);color:#fff}
+.tab .tmode{font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;background:var(--accent-bg);color:var(--accent)}
+.tab.active .tmode{background:rgba(255,255,255,.25);color:#fff}
+.card{position:relative;background:var(--glass);backdrop-filter:blur(28px) saturate(1.7);-webkit-backdrop-filter:blur(28px) saturate(1.7);border:1px solid var(--border);border-radius:22px;padding:14px;margin-bottom:12px;box-shadow:var(--shadow),var(--edge);overflow:hidden}
+.card:before{content:"";position:absolute;left:8%;right:30%;top:0;height:46%;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0));pointer-events:none}
+@media (prefers-color-scheme:dark){.card:before{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,0))}}
+.card>*{position:relative}
+.sec-h{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}
+.sec-t{font-size:14px;font-weight:800}.sec-m{font-size:11px;color:var(--muted)}
 .off-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.off-btn{appearance:none;border:1px solid var(--border);background:var(--soft);color:var(--text);border-radius:10px;padding:9px 10px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:6px}
-.off-btn.active{border-color:var(--accent);background:var(--accent-bg);color:var(--accent)}
-.off-tag{font-size:11px;font-weight:600;color:var(--muted)}
-.off-btn.active .off-tag{color:var(--accent)}
-.act-bar{margin-top:8px;padding:7px 10px;border-radius:10px;background:var(--accent-bg);color:var(--accent);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer}
-.act-bar .ab-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.act-bar .ab-go{font-size:11px;opacity:.85;white-space:nowrap}
-.div{height:1px;background:var(--border);margin:10px 0}
+.off-btn{appearance:none;border:1px solid var(--border);background:var(--soft);color:var(--text);border-radius:14px;padding:10px 12px;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:6px;transition:transform .15s}
+.off-btn:active{transform:scale(.98)}
+.off-btn.active{border-color:rgba(99,102,241,.6);background:linear-gradient(135deg,rgba(79,70,229,.18),rgba(124,58,237,.16));color:var(--accent)}
+.off-tag{font-size:11px;font-weight:700;color:var(--muted)}.off-btn.active .off-tag{color:var(--accent)}
+.act-bar{margin-top:10px;padding:9px 12px;border-radius:14px;background:linear-gradient(135deg,rgba(79,70,229,.14),rgba(124,58,237,.12));color:var(--accent);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;border:1px solid rgba(99,102,241,.25)}
+.act-bar .ab-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.act-bar .ab-go{font-size:11px;opacity:.85;white-space:nowrap}
+.div{height:1px;background:var(--border);margin:12px 0}
 .opt{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.opt .ot{font-size:13px;font-weight:600}.opt .od{font-size:11px;color:var(--muted);margin-top:1px}
-.sw{position:relative;display:inline-block;width:40px;height:24px;flex:0 0 40px}
+.opt .ot{font-size:13px;font-weight:700}.opt .od{font-size:11px;color:var(--muted);margin-top:2px}
+.sw{position:relative;display:inline-block;width:46px;height:27px;flex:0 0 46px}
 .sw input{opacity:0;width:0;height:0;position:absolute}
-.sw span{position:absolute;inset:0;background:#d1d5db;border-radius:999px;transition:.2s;cursor:pointer}
-.sw span:before{content:"";position:absolute;width:20px;height:20px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
-.sw input:checked+span{background:var(--accent)}
-.sw input:checked+span:before{transform:translateX(16px)}
-.cgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.ctile{appearance:none;border:1px solid var(--border);background:var(--soft);color:var(--text);border-radius:10px;padding:8px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;position:relative;text-align:center}
-.ctile.sel{border-color:#111827;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-.ctile.active{border-color:var(--accent);background:var(--accent-bg)}
-.ctile .cn{font-size:13px;font-weight:700;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ctile .cs{font-size:11px;font-weight:600;color:var(--muted);line-height:1.1}
-.ctile .cs.ok{color:var(--ok)}.ctile .cs.on{color:var(--accent)}.ctile .cs.warn{color:var(--danger)}
-.detail{margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
-.dhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.dtitle{font-size:14px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dacts{display:flex;align-items:center;gap:6px;flex-shrink:0}
-.vbtn{width:30px;height:30px;padding:0;border-radius:8px;background:var(--soft);border:1px solid var(--border);color:var(--muted);flex:0 0 30px}
-.vbtn:active{background:#e5e7eb}
-.vbtn.exp{color:var(--danger);border-color:#fca5a5;background:var(--danger-bg)}
-.vbtn:disabled{opacity:.7;cursor:default}
-.vbtn svg{width:15px;height:15px;display:block}
-.vbtn.spin svg{animation:vspin .85s linear infinite}
-@keyframes vspin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
-.dempty{font-size:12px;color:var(--muted);padding:4px 2px}
+.sw span{position:absolute;inset:0;background:rgba(120,120,140,.35);border-radius:999px;transition:.2s;cursor:pointer;box-shadow:inset 0 1px 2px rgba(0,0,0,.15)}
+.sw span:before{content:"";position:absolute;width:21px;height:21px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.sw input:checked+span{background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+.sw input:checked+span:before{transform:translateX(19px)}
+.cgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ctile{appearance:none;border:1px solid var(--border);background:var(--soft);color:var(--text);border-radius:16px;padding:10px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:58px;position:relative;text-align:center;transition:transform .15s}
+.ctile:active{transform:scale(.97)}
+.ctile.sel{border-color:rgba(255,255,255,.9);background:var(--glass-strong)}
+.ctile.active{border-color:rgba(99,102,241,.7);background:linear-gradient(135deg,rgba(79,70,229,.2),rgba(124,58,237,.18))}
+.ctile .cn{font-size:13px;font-weight:800;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctile .cs{font-size:11px;font-weight:700;color:var(--muted);line-height:1.1}.ctile .cs.ok{color:var(--ok)}.ctile .cs.on{color:var(--accent)}
+.detail{margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+.dhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.dtitle{font-size:15px;font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dempty{font-size:12px;color:var(--muted);padding:6px 2px;line-height:1.5}
 .abar{display:flex;align-items:center;gap:6px}
-.asel{flex:1;min-width:0;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--border);background:var(--soft);color:var(--text);font-size:13px;font-weight:600}
-.asel.on{border-color:var(--accent);background:var(--accent-bg);color:var(--accent)}
-.abar .usebtn{flex:0 0 auto;height:36px;padding:0 11px;font-size:12px;border-radius:10px;white-space:nowrap}
-.abar .adel{width:34px;height:36px;flex:0 0 34px;border:1px solid var(--border);border-radius:10px;background:var(--soft)}
-.subrow{margin-top:7px}
-.alist{display:flex;flex-direction:column;gap:6px}
-.aitem{border:1px solid var(--border);border-radius:10px;background:var(--soft);overflow:hidden}
-.aitem.on{border-color:var(--accent);background:var(--accent-bg)}
-.arow{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 10px}
-.apick{appearance:none;border:0;background:transparent;color:inherit;flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;cursor:pointer;text-align:left}
-.aleft{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
-.adot{width:8px;height:8px;border-radius:50%;background:#cbd5e1;flex:0 0 8px}
-.aitem.sel .adot{background:var(--ok)}
-.aitem.on .adot{background:var(--accent)}
+.asel{flex:1;min-width:0;height:38px;padding:0 12px;border-radius:13px;border:1px solid var(--border);background:var(--soft);color:var(--text);font-size:13px;font-weight:700}
+.asel.on{border-color:rgba(99,102,241,.6);background:var(--accent-bg);color:var(--accent)}
+.abar .usebtn{flex:0 0 auto;height:38px;padding:0 13px;font-size:12px;border-radius:13px;white-space:nowrap}
+.abar .adel{width:36px;height:38px;flex:0 0 36px;border:1px solid var(--border);border-radius:13px;background:var(--soft)}
+.subrow{margin-top:8px}
+.alist{display:flex;flex-direction:column;gap:8px}
+.aitem{border:1px solid var(--border);border-radius:16px;background:var(--soft);overflow:hidden}
+.aitem.on{border-color:rgba(99,102,241,.6);background:linear-gradient(135deg,rgba(79,70,229,.14),rgba(124,58,237,.12))}
+.arow{display:flex;align-items:center;gap:6px;padding:5px 6px 5px 12px}
+.apick{appearance:none;border:0;background:transparent;color:inherit;flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;cursor:pointer;text-align:left}
+.aleft{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
+.adot{width:8px;height:8px;border-radius:50%;background:rgba(150,160,180,.6);flex:0 0 8px;box-shadow:0 0 0 3px rgba(148,163,184,.18)}
+.aitem.sel .adot{background:var(--ok);box-shadow:0 0 0 3px var(--ok-bg)}
+.aitem.on .adot{background:var(--accent);box-shadow:0 0 0 3px var(--accent-bg)}
 .ainfo{min-width:0;flex:1}
-.anick{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.atag{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;background:#e5e7eb;color:#4b5563;white-space:nowrap;flex:0 0 auto}
-.aitem.on .atag{background:var(--accent);color:#fff}
-.adel{appearance:none;border:0;background:transparent;color:var(--muted);width:28px;height:28px;border-radius:8px;font-size:16px;line-height:1;cursor:pointer;flex:0 0 28px;display:inline-flex;align-items:center;justify-content:center}
+.anick{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.atag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(100,116,139,.16);color:var(--muted);white-space:nowrap;flex:0 0 auto}
+.aitem.on .atag{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff}
+.adel{appearance:none;border:0;background:transparent;color:var(--muted);width:30px;height:30px;border-radius:10px;font-size:17px;line-height:1;cursor:pointer;flex:0 0 30px;display:inline-flex;align-items:center;justify-content:center}
 .adel:active{background:var(--danger-bg);color:var(--danger)}
-.subwrap{padding:0 10px 8px 26px}
-.subsel{width:100%;padding:6px 8px;border-radius:8px;border:1px solid var(--border);font-size:12px;background:#fff;color:var(--text)}
-.upd{background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:10px 12px;margin-bottom:10px;display:none}
-.upd-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.upd-t{font-size:13px;font-weight:700;color:#92400e}
-.upd-d{font-size:12px;color:#78350f;margin:4px 0 8px;line-height:1.45}
-.upd-a{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.foot{font-size:11px;color:var(--muted);text-align:center;line-height:1.5;margin:6px 4px 0}
-.fver{margin-top:4px;font-size:11px;color:#9ca3af;display:flex;align-items:center;justify-content:center;gap:6px}
-.fver-btn{appearance:none;border:0;background:transparent;color:var(--accent);font-size:11px;font-weight:600;padding:0;cursor:pointer;text-decoration:underline}
-.cl-box{text-align:left;max-width:420px}
-.cl-body{margin:10px 0 12px;max-height:60vh;overflow-y:auto;-webkit-overflow-scrolling:touch;font-size:12.5px;line-height:1.55;color:#374151;border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:8px 2px}
-.cl-body h3{font-size:13.5px;font-weight:700;color:var(--text);margin:12px 0 5px}
-.cl-body h3:first-child{margin-top:2px}
-.cl-body ul{margin:0 0 6px;padding-left:18px}
-.cl-body li{margin:3px 0}
-.cl-body code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;background:var(--soft);border:1px solid var(--border);padding:0 4px;border-radius:4px}
-.cl-empty{text-align:center;color:var(--muted);padding:24px 8px}
+.subwrap{padding:0 12px 10px 30px}
+.subsel{width:100%;padding:7px 9px;border-radius:11px;border:1px solid var(--border);font-size:12px;background:var(--glass-strong);color:var(--text)}
+.foot{font-size:11px;color:var(--muted);text-align:center;line-height:1.6;margin:10px 6px 0}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
-button,a.btn{appearance:none;border:0;margin:0;border-radius:9px;padding:7px 12px;font-family:inherit;font-size:13px;font-weight:600;line-height:1.25;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
-button.sm,a.btn.sm,.sm{padding:5px 10px;font-size:12px;line-height:1.25;border-radius:8px;min-height:28px}
-.primary{background:var(--accent);color:#fff}.ghost{background:#f3f4f6;color:var(--text)}.danger{background:var(--danger-bg);color:var(--danger)}
-select,input{padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:14px;background:#fff;max-width:100%}
+button,a.btn{appearance:none;border:0;border-radius:13px;padding:9px 14px;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;transition:transform .15s}
+button:active,a.btn:active{transform:scale(.97)}
+.sm{padding:6px 11px;font-size:12px;border-radius:11px}
+.primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;box-shadow:0 10px 24px -10px rgba(79,70,229,.8),inset 0 1px 0 rgba(255,255,255,.35)}
+.ghost{background:var(--soft);color:var(--text);border:1px solid var(--border)}.danger{background:var(--danger-bg);color:var(--danger)}
+select,input{padding:9px 11px;border-radius:12px;border:1px solid var(--border);font-size:14px;background:var(--glass-strong);color:var(--text);max-width:100%}
 .frow{display:flex;gap:8px;margin:10px 0}.frow input{flex:1;min-width:0}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:16px;z-index:99}
-.modal.open{display:flex}.mbox{background:#fff;border-radius:16px;padding:18px;width:100%;max-width:360px;text-align:center}
-.title{font-size:16px;font-weight:700}
-#qrBox{margin:12px auto;min-height:220px;display:flex;align-items:center;justify-content:center}
-#qrBox img,#qrBox svg{width:220px;height:220px;border-radius:8px;border:1px solid var(--border);background:#fff}
-.tip{font-size:13px;color:var(--muted);margin:8px 0 12px;line-height:1.5}.status{font-size:13px;font-weight:600;margin:6px 0}
-.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:8px 14px;border-radius:14px;font-size:12px;line-height:1.4;max-width:calc(100vw - 24px);text-align:center;display:none;z-index:120}
-.cap-box{display:none;margin:10px 0 4px}
+.uc-acct{width:100%;text-align:left;padding:11px 13px;margin:6px 0;border:1px solid var(--border);border-radius:14px;background:var(--soft);font-size:13px;font-weight:700;color:var(--text)}
+.modal{position:fixed;inset:0;background:rgba(10,10,30,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:none;align-items:center;justify-content:center;padding:16px;z-index:99}
+.modal.open{display:flex}
+.mbox{background:var(--glass-strong);backdrop-filter:blur(30px) saturate(1.6);-webkit-backdrop-filter:blur(30px) saturate(1.6);border:1px solid var(--border);border-radius:26px;padding:20px;width:100%;max-width:360px;text-align:center;box-shadow:var(--shadow)}
+.title{font-size:17px;font-weight:800}
+#qrBox{margin:14px auto;min-height:220px;display:flex;align-items:center;justify-content:center}
+#qrBox img,#qrBox svg{width:220px;height:220px;border-radius:16px;border:1px solid var(--border);background:#fff;padding:6px}
+.tip{font-size:13px;color:var(--muted);margin:8px 0 12px;line-height:1.5}.status{font-size:13px;font-weight:700;margin:6px 0}
+.toast{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 22px);left:50%;transform:translateX(-50%);background:rgba(15,23,42,.85);backdrop-filter:blur(12px);color:#fff;padding:9px 16px;border-radius:999px;font-size:12px;font-weight:600;display:none;z-index:120;white-space:nowrap;box-shadow:0 10px 25px -8px rgba(0,0,0,.5)}
+.netinfo .ni-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ni{background:var(--soft);border:1px solid var(--border);border-radius:14px;padding:9px 11px;min-width:0}
+.ni.wide{grid-column:1/-1}
+.ni .k{font-size:11px;font-weight:700;color:var(--muted)}
+.ni .v{font-size:14px;font-weight:800;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ni .v.ip{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:15px;background:linear-gradient(90deg,var(--accent),var(--accent-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.ni .v.err{color:var(--danger);font-size:12px}
+.ni .skeleton{display:inline-block;width:70%;height:14px;border-radius:6px;background:linear-gradient(90deg,rgba(148,163,184,.25),rgba(148,163,184,.45),rgba(148,163,184,.25));background-size:200% 100%;animation:ni-shimmer 1.2s linear infinite;vertical-align:middle}
+@keyframes ni-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.netinfo .ni-refresh{margin-top:8px;width:100%;height:32px;font-size:12px;border-radius:11px}
+/* 平板 */
+@media (min-width:768px){
+  .wrap{max-width:880px;padding:0 24px 36px}
+  .head h1{font-size:30px}.sub{font-size:14px;margin-top:8px}
+  .tabs{gap:10px;margin:18px 0 14px}.tab{padding:10px 16px;font-size:14px}
+  #list{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;align-items:start}
+  #list>.card{margin:0;padding:18px}#list>.card:only-child{grid-column:1/-1}
+  .off-grid{grid-template-columns:1fr;gap:10px}.off-btn{padding:13px 14px;font-size:14px}
+  .cgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.ctile{min-height:70px}.ctile .cn{font-size:14px}
+  .netinfo{padding:18px}.ni{padding:11px 13px}.ni .v{font-size:15px}
+  .foot{font-size:12px;margin-top:14px}
+  .modal .mbox{max-width:420px;padding:24px}#qrBox img,#qrBox svg{width:240px;height:240px}
+}
+@media (min-width:1100px){.wrap{max-width:980px}.cgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.mod-badge{font-size:11px;font-weight:800;color:#fff;background:linear-gradient(90deg,#5b6cff,#c084fc);padding:6px 11px;border-radius:999px;white-space:nowrap;box-shadow:var(--shadow)}
+
+.links{flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:480px){.head{flex-direction:column;align-items:stretch}.links{justify-content:flex-start}}
+.fb-card{padding:12px 14px;margin:10px 0 12px;border-radius:18px}
+.fb-title{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.fb-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fb-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;padding:10px 6px;border-radius:13px;background:rgba(255,255,255,.66);border:1px solid rgba(255,255,255,.85);box-shadow:0 4px 14px rgba(30,40,80,.06);color:#1d2433;font-weight:700;font-size:13px;line-height:1.3;transition:transform .12s ease,background .12s ease}
+.fb-btn:active{transform:scale(.97);background:rgba(255,255,255,.92)}
+.fb-btn small{font-size:10px;font-weight:500;color:#6b7280;margin-top:3px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-btn.fb-ask{border-color:rgba(99,102,241,.28);background:rgba(99,102,241,.09);color:#4338ca}
+.fb-btn.fb-qq{border-color:rgba(14,165,233,.28);background:rgba(14,165,233,.09);color:#0369a1}
+.fb-btn.fb-dy{border-color:rgba(244,63,94,.24);background:rgba(244,63,94,.07);color:#be123c}
+@media (max-width:380px){.fb-btn{font-size:12px;padding:9px 4px}.fb-btn small{font-size:9px}}
+
+@media (min-width:768px){.wrap{padding:18px 24px 36px}}
+.mod-badge{font-size:11px;font-weight:800;color:#fff;background:linear-gradient(90deg,#5b6cff,#c084fc);padding:6px 11px;border-radius:999px;white-space:nowrap;box-shadow:var(--shadow)}
+
+.links{flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:480px){.head{flex-direction:column;align-items:stretch}.links{justify-content:flex-start}}
+.fb-card{padding:12px 14px;margin:10px 0 12px;border-radius:18px}
+.fb-title{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.fb-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fb-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;padding:10px 6px;border-radius:13px;background:rgba(255,255,255,.66);border:1px solid rgba(255,255,255,.85);box-shadow:0 4px 14px rgba(30,40,80,.06);color:#1d2433;font-weight:700;font-size:13px;line-height:1.3;transition:transform .12s ease,background .12s ease}
+.fb-btn:active{transform:scale(.97);background:rgba(255,255,255,.92)}
+.fb-btn small{font-size:10px;font-weight:500;color:#6b7280;margin-top:3px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-btn.fb-ask{border-color:rgba(99,102,241,.28);background:rgba(99,102,241,.09);color:#4338ca}
+.fb-btn.fb-qq{border-color:rgba(14,165,233,.28);background:rgba(14,165,233,.09);color:#0369a1}
+.fb-btn.fb-dy{border-color:rgba(244,63,94,.24);background:rgba(244,63,94,.07);color:#be123c}
+@media (max-width:380px){.fb-btn{font-size:12px;padding:9px 4px}.fb-btn small{font-size:9px}}
+
+/* 右上角打赏码蓝色入口（适配 iPhone 与 iPad） */
+.head{display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 10px}
+.head h1{flex:0 1 auto}
+.reward-link{order:2;display:inline-flex;align-items:center;justify-content:center;gap:5px;flex-shrink:0;margin-left:auto;padding:7px 13px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.2;color:#ffffff !important;text-decoration:none;white-space:nowrap;background:linear-gradient(135deg,#1677ff 0%,#2f8cff 55%,#38bdf8 100%);border:1px solid rgba(59,130,246,.45);box-shadow:0 6px 16px rgba(37,99,235,.28),inset 0 1px 0 rgba(255,255,255,.35);-webkit-tap-highlight-color:transparent}
+.reward-link:active{transform:scale(.96)}
+.reward-link svg{width:13px;height:13px;flex-shrink:0;display:block}
+.head .links{order:3;flex:1 1 100%;justify-content:flex-start;align-items:center;flex-wrap:wrap;margin-top:2px}
+@media (min-width:768px){
+  .head{row-gap:10px}
+  .head .links{order:2;flex:0 1 auto;margin-left:auto;margin-top:0}
+  .reward-link{order:3;margin-left:2px;padding:8px 15px;font-size:13px}
+}
+.dacts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.vbtn{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--border,#d0d5dd);background:var(--soft,rgba(120,120,140,.1));color:var(--muted,#667085);display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;flex-shrink:0;transition:all .18s ease;vertical-align:middle}
+.vbtn:active{transform:scale(.94)}
+.vbtn.ok{color:var(--ok,#12a150);border-color:var(--ok,#12a150);background:var(--ok-bg,rgba(18,161,80,.1))}
+.vbtn.exp{color:var(--danger,#d92d20);border-color:var(--danger,#d92d20);background:var(--danger-bg,rgba(217,45,32,.12))}
+.vbtn.spin{color:var(--accent,#2f6bff);border-color:var(--accent,#2f6bff)}
+.vbtn.spin svg{animation:verifySpin .85s linear infinite}
+@keyframes verifySpin{to{transform:rotate(360deg)}}
+.vtag{font-size:11px;font-weight:600;white-space:nowrap;color:var(--muted,#667085)}
+.vtag.ok{color:var(--ok,#12a150)}
+.vtag.exp{color:var(--danger,#d92d20)}
+.vtag.net{color:#d97706}
+.upd-bar{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.log-btn{border:1px solid var(--border,#d0d5dd);background:var(--soft,rgba(120,120,140,.1));color:var(--text,#101828);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;cursor:pointer;line-height:1.5}
+.log-btn:active{opacity:.8}
+.upd-ver-tag{font-size:11px;color:var(--muted,#667085)}
+.upd-banner{margin:10px 0;padding:12px 14px;border-radius:14px;border:1.5px solid var(--accent,#2f6bff);background:var(--accent-bg,rgba(47,107,255,.08));color:var(--text,#101828);text-align:left;font-size:13px;line-height:1.5}
+.upd-banner.imp{border-color:var(--danger,#d92d20);background:var(--danger-bg,rgba(217,45,32,.1))}
+.ub-title{font-weight:700;font-size:14px;margin-bottom:4px}
+.upd-banner.imp .ub-title{color:var(--danger,#d92d20)}
+.ub-desc{color:var(--text,#101828);opacity:.9;font-size:12px;word-break:break-word}
+.ub-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+.ub-btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border,#d0d5dd);background:var(--soft,#fff);color:var(--text,#101828);border-radius:9px;padding:6px 11px;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;line-height:1.3}
+.ub-btn.primary{background:var(--accent,#2f6bff);border-color:var(--accent,#2f6bff);color:#fff}
+.upd-banner.imp .ub-btn.primary{background:var(--danger,#d92d20);border-color:var(--danger,#d92d20);color:#fff}
+.cl-body{text-align:left;max-height:56vh;overflow-y:auto;margin-top:10px;-webkit-overflow-scrolling:touch}
+.cl-entry{border-bottom:1px solid var(--border,#e5e7eb);padding:10px 0}
+.cl-entry:last-child{border-bottom:none}
+.cl-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:700;font-size:14px;color:var(--text,#101828)}
+.cl-date{font-size:11px;font-weight:400;color:var(--muted,#667085)}
+.cl-badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:6px;font-weight:600}
+.cl-badge.new{background:var(--ok-bg,rgba(18,161,80,.12));color:var(--ok,#12a150)}
+.cl-badge.cfg{background:var(--danger-bg,rgba(217,45,32,.14));color:var(--danger,#d92d20)}
+.cl-list{margin:6px 0 0 18px;padding:0;font-size:12.5px;line-height:1.6;color:var(--text,#101828)}
+.cl-list li{margin-bottom:2px}
+.cl-note{font-size:12px;color:var(--muted,#667085);margin-top:8px;text-align:left;line-height:1.5}
+.imp-link-row{display:block;margin:12px 0;padding:10px 12px;border-radius:10px;background:var(--danger,#d92d20);color:#fff;font-weight:700;font-size:14px;text-align:center;text-decoration:none}
+.imp-input{width:100%;box-sizing:border-box;margin-top:6px;padding:7px 8px;border:1px solid var(--border,#d0d5dd);border-radius:8px;font-size:11px;background:var(--soft,#f5f6fa);color:var(--text,#101828)}
+
+
+.cap-box{display:none;margin:10px 0 6px}
 .cap-hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted);margin:0 auto 6px;max-width:310px}
-.cap-stage{position:relative;width:100%;max-width:310px;margin:0 auto;overflow:hidden;border-radius:10px;background:var(--soft);touch-action:none;user-select:none;-webkit-user-select:none}
+.cap-stage{position:relative;width:100%;max-width:310px;margin:0 auto;overflow:hidden;border-radius:12px;background:var(--soft,rgba(120,120,140,.12));border:1px solid var(--border,rgba(140,140,170,.22));touch-action:none;user-select:none;-webkit-user-select:none}
 .cap-bg{display:block;width:100%;height:auto;pointer-events:none;-webkit-user-drag:none}
 .cap-piece{position:absolute;left:0;top:0;height:auto;pointer-events:none;-webkit-user-drag:none}
-.cap-track{position:relative;width:100%;max-width:310px;height:40px;margin:10px auto 0;border-radius:20px;background:var(--soft);border:1px solid var(--border);touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
-.cap-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--accent-bg);pointer-events:none}
+.cap-track{position:relative;width:100%;max-width:310px;height:40px;margin:10px auto 0;border-radius:20px;background:var(--soft,rgba(120,120,140,.12));border:1px solid var(--border,rgba(140,140,170,.25));touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+.cap-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(99,102,241,.18);pointer-events:none}
 .cap-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted);pointer-events:none;transition:opacity .12s}
-.cap-thumb{position:absolute;left:2px;top:2px;width:44px;height:34px;border-radius:17px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;cursor:grab;box-shadow:0 2px 6px rgba(0,0,0,.18);touch-action:none}
+.cap-thumb{position:absolute;left:2px;top:2px;width:44px;height:34px;border-radius:17px;background:var(--accent,#6366f1);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;cursor:grab;box-shadow:0 2px 8px rgba(79,70,229,.28);touch-action:none}
 .cap-thumb.busy{opacity:.6;cursor:default}
-@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--card:#161b22;--text:#f3f4f6;--muted:#9ca3af;--accent:#60a5fa;--accent-bg:rgba(59,130,246,.16);--ok:#4ade80;--ok-bg:rgba(34,197,94,.16);--danger:#f87171;--danger-bg:rgba(239,68,68,.16);--border:#2b323d;--soft:#1f2630}.gh{background:rgba(59,130,246,.18);color:#93c5fd}.bili{background:rgba(232,83,130,.18);color:#f9a8d4}.tab .tmode{background:rgba(96,165,250,.18)}.tab.active,.primary{background:#2563eb;border-color:#2563eb;color:#fff}.sec-t,.cl-body{color:#d1d5db}.sw span{background:#374151}.ctile.sel{border-color:#93c5fd;background:#1f2937}.vbtn:active{background:#374151}.vbtn.exp{border-color:rgba(248,113,113,.45)}.subsel,select,input{background:#1f2630;color:var(--text)}.ghost{background:#252d3a;color:var(--text)}.mbox{background:var(--card);border:1px solid var(--border)}.upd{background:#2a2210;border-color:#6b4f15}.upd-t{color:#fcd34d}.upd-d{color:#fde68a}.fver{color:#6b7280}.toast{background:#262f3d;color:#f9fafb;border:1px solid var(--border)}#qrBox img,#qrBox svg{background:#fff;padding:6px}}
-
-/* 二改液态玻璃与更新通知样式（叠加在原版样式之上，兼容深浅色模式） */
-body{background-image:radial-gradient(1200px 600px at 10% -10%,rgba(120,170,255,.18),transparent 60%),radial-gradient(900px 500px at 100% 0%,rgba(120,230,220,.16),transparent 55%);background-attachment:fixed}
-.card{background:var(--card);background-color:rgba(255,255,255,.78);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);border:1px solid rgba(255,255,255,.45);box-shadow:0 10px 30px rgba(30,50,90,.07);border-radius:18px}
-@media (prefers-color-scheme:dark){.card{background-color:rgba(30,35,45,.72);border-color:rgba(255,255,255,.1)}}
-@media (min-width:768px){.wrap{max-width:780px;margin-left:auto;margin-right:auto}}
-.ctile{border-radius:14px;transition:transform .15s ease,box-shadow .15s ease}
-.ctile:active{transform:scale(.97)}
-.links .dy{display:inline-flex;align-items:center;gap:4px;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;text-decoration:none;background:rgba(254,44,85,.12);color:#fe2c55;border:1px solid rgba(254,44,85,.28)}
-.upd-banner{display:block;margin:10px 0;padding:12px 14px;border-radius:14px;border:1.5px solid var(--accent);background:var(--accent-bg);color:var(--text);text-align:left;font-size:13px;line-height:1.5}
-.upd-banner.imp{border-color:var(--danger);background:var(--danger-bg)}
-.ub-title{font-weight:700;font-size:14px;margin-bottom:4px}
-.upd-banner.imp .ub-title{color:var(--danger)}
-.ub-desc{color:var(--text);opacity:.9;font-size:12px;word-break:break-word}
-.ub-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
-.ub-btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:9px;padding:6px 11px;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;line-height:1.3}
-.ub-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.cl-body{text-align:left;max-height:52vh;overflow-y:auto;margin-top:10px;-webkit-overflow-scrolling:touch}
-.cl-entry{border-bottom:1px solid var(--border);padding:10px 0}
-.cl-entry:last-child{border-bottom:none}
-.cl-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:700;font-size:14px;color:var(--text)}
-.cl-date{font-size:11px;font-weight:400;color:var(--muted)}
-.cl-badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:6px;font-weight:600}
-.cl-badge.cfg{background:var(--danger-bg);color:var(--danger)}
-.cl-list{margin:6px 0 0 18px;padding:0;font-size:12.5px;line-height:1.6;color:var(--text)}
-.cl-note{font-size:12px;color:var(--muted);margin-top:8px;text-align:left;line-height:1.5}
-.imp-link-row{display:block;margin:12px 0;padding:10px 12px;border-radius:10px;background:var(--danger);color:#fff;font-weight:700;font-size:14px;text-align:center;text-decoration:none}
-.imp-input{width:100%;box-sizing:border-box;margin-top:6px;padding:7px 8px;border:1px solid var(--border);border-radius:8px;font-size:12px;background:var(--soft);color:var(--text)}
+#m233CapTip{font-size:12px;color:var(--muted);text-align:center;margin-top:5px}
 
 </style></head><body>
 <div class="wrap">
   <div class="head">
     <h1>网易多渠道</h1>
-    <div class="links">
-      <a class="dy" href="https://v.douyin.com/group/503373568153" target="_blank" rel="noopener noreferrer">抖音群 ↗</a>
+    
+    <div class="links"><a class="gh" href="https://github.com/Lunaoc123/netease-android" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a class="bili" href="https://v.douyin.com/group/503373568153" target="_blank" rel="noopener noreferrer" style="color:#ff2e63">抖音群 ↗</a><span class="mod-badge" title="面板封面为本地修改，脚本其余部分为作者原版">魔改版 封面版</span><span class="mod-badge" id="connBadge" style="margin-left:6px;font-size:11px;color:#b26a00;background:rgba(255,193,7,.16)">连接中…</span>
     </div>
   </div>
-  <div class="tabs" id="gameTabs"></div>
-  <div id="updBar" class="upd"></div>
-  <div id="updateNoticeBox"></div>
-  <div id="list"><div class="card" style="text-align:center;color:var(--muted);font-size:13px">加载中...</div></div>
-  <div class="foot">切换模式或账号后，在游戏内重新登录或重开生效；第三方渠道服请点「渠道服秒登(扫码)」或「扫码登录」。<div class="fver"><span>${SCRIPT_TAG} · 原版v2.1.4</span><span id="updCurVerTag" style="display:none"></span><span>·</span><button type="button" class="fver-btn" onclick="openChangelog()">更新日志</button><span>·</span><button type="button" class="fver-btn" id="chkUpdBtn" onclick="checkUpdate(true)">检查更新</button><span>·</span><button type="button" class="fver-btn" id="spoofPickerBtn">设备伪装</button><span>·</span><button type="button" class="fver-btn" id="clearWebCacheBtn">清除网页缓存</button></div></div>
+  <div class="tabs" id="gameTabs"></div><div id="updateNoticeBox"></div>
+  <div class="card fb-card" id="feedbackCard">
+    <div class="fb-title"><span>问题反馈与交流群</span><span style="font-weight:500">点击直达（新标签打开）</span></div>
+    <div class="fb-grid">
+      <a class="fb-btn fb-ask" id="fbLinkFeedback" href="https://wejot.pro/6404nazh" target="_blank" rel="noopener noreferrer"><span>反馈问题</span><small>提交 Bug / 建议</small></a>
+      <a class="fb-btn fb-qq" id="fbLinkQq" href="https://qm.qq.com/q/Ndo1DG5w4M" target="_blank" rel="noopener noreferrer"><span>QQ 交流群</span><small>iOS 登录安卓群</small></a>
+      <a class="fb-btn fb-dy" id="fbLinkDy" href="https://v.douyin.com/group/503373568153" target="_blank" rel="noopener noreferrer"><span>抖音交流群</span><small>群聊直达</small></a>
+    </div>
+  </div>
+  <div id="list"><div class="card" style="text-align:center;color:var(--muted);font-size:13px">正在加载面板…（网络较慢时会自动重试）</div></div>
+  <div class="card" id="skipCard" style="margin-top:10px"><div class="sec-h" id="diagHead" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer"><span class="sec-t">游戏登录诊断</span><button type="button" id="diagToggleBtn" style="border:1px solid rgba(0,0,0,.12);background:rgba(255,255,255,.65);border-radius:10px;padding:4px 12px;font-size:12px;color:#333">展开</button></div><div id="skipText" style="font-size:13px;color:#444;line-height:1.6;display:none"></div></div>
+  
+  <div class="foot"><div class="upd-bar"><button type="button" class="log-btn" id="openChangelogBtn">更新日志</button><button type="button" class="log-btn" id="checkUpdBtn">检查更新</button><button type="button" class="log-btn" id="clearWebCacheBtn">清除网页缓存</button><span class="upd-ver-tag" id="updCurVerTag"></span></div>脚本版本 ${SCRIPT_TAG} ｜ 切换模式或账号后，划掉游戏后台重开生效；第三方渠道服可点「扫码登录」或「网页登录」。<br>基于作者原版 v2.1.4 二改 · OPPO/vivo 完整原版二维码 · 魔改版 封面版</div>
 </div>
+<div class="modal" id="changelogModal"><div class="mbox" style="max-width:440px"><div class="title">更新日志</div><div id="clCurLine" style="font-size:12px;color:var(--muted);margin-top:4px"></div><div class="cl-body" id="changelogBody"></div><div class="btns" style="margin-top:14px"><button type="button" class="btn sm" id="closeChangelogBtn">关闭</button></div></div></div>
+<div class="modal" id="impUpdModal"><div class="mbox" style="max-width:440px"><div class="title" style="color:var(--danger)">重要更新通知</div><div class="cl-body" id="impUpdBody"></div><div class="btns" id="impUpdBtns" style="margin-top:14px;flex-wrap:wrap"></div></div></div>
 <div class="modal" id="qrModal"><div class="mbox">
   <div class="title" id="qrTitle">扫码登录</div>
   <div id="qrBox">加载中...</div>
@@ -7588,9 +7677,12 @@ body{background-image:radial-gradient(1200px 600px at 10% -10%,rgba(120,170,255,
   <div class="btns" style="justify-content:center">
     <a class="btn primary" id="qrWebBtn" target="_blank" style="display:none">本机网页登录</a>
     <button type="button" class="primary" id="qrGrantBtn" onclick="confirmQrGrant()" style="display:none">确认授权</button>
+    <button class="primary" id="qrRefreshBtn" type="button" onclick="refreshCurrentQr()">刷新二维码</button>
     <button class="ghost" onclick="closeQr()">关闭</button>
   </div>
 </div></div>
+<div class="modal" id="oppoModal"><iframe id="oppoFrame" title="OPPO 登录" allowtransparency="true" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent"></iframe></div>
+<div class="modal" id="vivoModal"><iframe id="vivoFrame" title="VIVO 登录" allowtransparency="true" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent"></iframe></div>
 <div class="modal" id="ucModal"><div class="mbox">
   <div class="title" id="ucTitle">短信验证码登录</div>
   <div id="ucStep1">
@@ -7619,21 +7711,311 @@ body{background-image:radial-gradient(1200px 600px at 10% -10%,rgba(120,170,255,
       <button class="ghost" onclick="closeUc()">关闭</button>
     </div>
   </div>
-  <div class="status" id="ucStatus"></div>
-</div></div>
-<div class="modal" id="clModal"><div class="mbox cl-box">
-  <div class="title">更新日志</div>
-  <div class="cl-body" id="clBody"><div class="cl-empty">加载中...</div></div>
-  <div class="btns" style="justify-content:center">
-    <a class="btn ghost sm" id="clMirrorBtn" href="${CONFIG_DOWNLOAD_URL}" target="_blank" rel="noopener noreferrer">下载最新配置 ↗</a>
-    <a class="btn ghost sm" href="https://github.com/Lunaoc123/netease-android/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-    <button class="primary sm" onclick="closeChangelog()">关闭</button>
+  <div id="ucStep2" style="display:none">
+    <div class="tip" id="ucStep2Tip">该手机号下有多个游戏账号，请选择一个：</div>
+    <div id="ucAccts"></div>
+    <div class="btns" style="justify-content:center;margin-top:10px">
+      <button class="ghost" onclick="closeUc()">取消</button>
+    </div>
   </div>
+  <div class="status" id="ucStatus"></div>
+  <div class="btns" id="ucAuthBtns" style="display:none;justify-content:center;margin-top:10px"><a class="btn primary" id="ucAuthBtn" target="_blank" rel="noopener noreferrer">去九游页面完成验证</a></div>
+</div></div>
+<div class="modal" id="douyinModal"><div class="mbox">
+  <div class="title">抖音渠道服短信登录</div>
+  <div class="tip" style="margin-bottom:10px">输入抖音服绑定的网易通行证手机号，接收短信验证码登录。登录成功后请划掉游戏后台重开进入抖音渠道服。</div>
+  <div id="douyinStep1">
+  <div class="frow"><input id="douyinPhone" type="tel" maxlength="11" autocomplete="tel" placeholder="请输入网易手机账号手机号"></div>
+  <div class="frow">
+    <input id="douyinCode" type="tel" maxlength="6" placeholder="短信验证码">
+    <button class="ghost" id="douyinSendBtn" type="button" onclick="douyinSend()">发送验证码</button>
+  </div>
+  <div class="btns" style="justify-content:center;margin-top:12px">
+    <button class="primary" id="douyinLoginBtn" type="button" onclick="douyinSubmit()">登录</button>
+    <button class="ghost" type="button" onclick="closeDouyin()">关闭</button>
+  </div>
+  </div>
+  <div id="douyinStep2" style="display:none">
+    <div class="tip" style="margin-bottom:10px">该手机号下绑定了多个网易游戏账号，请选择抖音服角色所在的账号登录：</div>
+    <div id="douyinAccts"></div>
+    <div class="btns" style="justify-content:center;margin-top:10px">
+      <button class="ghost" type="button" onclick="douyinShowStep(1);document.getElementById('douyinStatus').textContent=''">返回</button>
+      <button class="ghost" type="button" onclick="closeDouyin()">取消</button>
+    </div>
+  </div>
+  <div class="status" id="douyinStatus"></div>
+  <div class="btns" id="douyinVerifyBtns" style="display:none;justify-content:center;margin-top:10px"><a class="btn primary" id="douyinVerifyBtn" target="_blank" rel="noopener noreferrer">去网易页面完成安全验证</a></div>
 </div></div>
 <div class="toast" id="toast"></div>
-
-<div class="modal" id="impUpdModal"><div class="mbox" style="max-width:440px"><div class="title" style="color:var(--danger)">重要更新通知</div><div class="cl-body" id="impUpdBody"></div><div class="btns" id="impUpdBtns" style="margin-top:14px;flex-wrap:wrap"></div></div></div>
 <script>
+var verifyingKey="";
+var verifyState={};
+var lastUpdInfo=null;
+var autoPopupCfgVer=0;
+var manualUpdBusy=false;
+
+function vKey(ch,aid){return (curGame||"")+":"+String(ch||"")+":"+String(aid||"");}
+
+async function verifyChannel(ch,aid,name){
+  var key=vKey(ch,aid);
+  if(verifyingKey===key)return;
+  verifyingKey=key;
+  if(lastState)renderAll(lastState);
+  var shouldRefresh=false;
+  try{
+    var r=await api("verify?ch="+encodeURIComponent(ch)+"&aid="+encodeURIComponent(aid||""));
+    if(r&&r.ok){
+      var resKey=vKey(ch,r.accountId||aid);
+      verifyState[resKey]={status:r.status||"network_error",message:r.message||"",ts:Date.now()};
+      var label=name||ch;
+      if(r.status==="valid"){
+        toast("「"+label+"」"+(r.nick?r.nick+"：":"")+(r.message||"凭证有效"));
+        shouldRefresh=true;
+      }else if(r.status==="local_ok"){
+        toast("「"+label+"」"+(r.message||"本地凭据已保存"));
+      }else if(r.status==="expired"){
+        toast("「"+label+"」"+(r.message||"凭证已过期，请重新登录"));
+      }else{
+        toast("「"+label+"」"+(r.message||"网络异常，请稍后重试"));
+      }
+    }else{
+      toast("验活失败："+String((r&&r.error)||"该渠道尚未登录"));
+    }
+  }catch(e){
+    toast("验活请求异常，请检查网络后重试");
+  }finally{
+    verifyingKey="";
+    if(lastState)renderAll(lastState);
+    if(shouldRefresh)refresh();
+  }
+}
+
+function renderChangelogHtml(items,curNum){
+  if(!Array.isArray(items)||!items.length)return '<div class="cl-note">暂无更新日志。</div>';
+  var h="";
+  for(var i=0;i<items.length;i++){
+    var it=items[i]||{};
+    var vn=Number(it.version)||0;
+    var badges="";
+    if(curNum&&vn>curNum)badges+='<span class="cl-badge new">新版本</span>';
+    if(it.configRequired)badges+='<span class="cl-badge cfg">需重新导入配置</span>';
+    h+='<div class="cl-entry"><div class="cl-head"><span>版本 '+vn+'</span>'+badges+(it.date?'<span class="cl-date">'+esc(it.date)+'</span>':'')+'</div><ul class="cl-list">';
+    var arr=Array.isArray(it.items)?it.items:[];
+    for(var j=0;j<arr.length;j++)h+='<li>'+esc(String(arr[j]))+'</li>';
+    h+='</ul></div>';
+  }
+  return h;
+}
+
+function openModalById(id){var m=document.getElementById(id);if(m)m.classList.add("open");}
+function closeModalById(id){var m=document.getElementById(id);if(m)m.classList.remove("open");}
+
+async function openChangelog(){
+  openModalById("changelogModal");
+  var bodyEl=document.getElementById("changelogBody");
+  var lineEl=document.getElementById("clCurLine");
+  if(lastUpdInfo){
+    if(lineEl)lineEl.textContent="当前版本："+lastUpdInfo.currentTag+(lastUpdInfo.remoteTag?(" · 远端最新："+lastUpdInfo.remoteTag):"");
+    if(bodyEl)bodyEl.innerHTML=renderChangelogHtml(lastUpdInfo.changelog,lastUpdInfo.currentNum);
+  }else{
+    if(lineEl)lineEl.textContent="正在读取本地更新日志...";
+  }
+  try{
+    var r=await api("update/changelog");
+    if(r&&r.ok){
+      lastUpdInfo=r;
+      if(lineEl)lineEl.textContent="当前版本："+r.currentTag+(r.remoteTag?(" · 远端最新："+r.remoteTag):"");
+      if(bodyEl)bodyEl.innerHTML=renderChangelogHtml(r.changelog,r.currentNum);
+    }
+  }catch(e){}
+  try{
+    var r2=await api("update/check");
+    if(r2&&r2.ok){
+      lastUpdInfo=r2;
+      if(document.getElementById("changelogModal")&&document.getElementById("changelogModal").classList.contains("open")){
+        if(lineEl)lineEl.textContent="当前版本："+r2.currentTag+(r2.remoteTag?(" · 远端最新："+r2.remoteTag):"")+(r2.remoteOk?"":"（离线缓存/本地日志）");
+        if(bodyEl)bodyEl.innerHTML=renderChangelogHtml(r2.changelog,r2.currentNum);
+      }
+    }
+  }catch(e){}
+}
+
+function jsDirectDownloadUrl(info){
+  return "https://luna.2609026.xyz/netease/dl/proxypin.js";
+}
+function openImpUpdModal(info){
+  if(!info)return;
+  lastUpdInfo=info;
+  var dlUrl=jsDirectDownloadUrl(info);
+  var body=document.getElementById("impUpdBody");
+  if(body){
+    body.innerHTML='<div style="font-weight:600;margin:0 0 8px">'+esc(info.summary||"原作者改掉")+'</div>'
+      +'<a class="imp-link-row" href="'+esc(dlUrl)+'" download="netease-ios-all-channels.js" rel="noopener">直接下载 JS 脚本 ↓</a>'
+      +'<div style="font-size:12px;color:var(--muted);line-height:1.6">点上方红色按钮直接保存当前端最新 .js 脚本文件（不再打开文本网页），重新导入脚本不会删除面板里已保存的登录账号。</div>'
+      +'<div style="font-size:11px;color:var(--muted);margin-top:10px">脚本同步直链（便于核对脚本是否最新）：</div>'
+      +'<input class="imp-input" readonly value="'+esc(info.scriptDownloadUrl||"")+'" onclick="this.select()">'
+      +((info.changelog&&info.changelog.length)?'<div style="font-size:11px;color:var(--muted);margin-top:10px">本次更新内容：</div><div style="max-height:130px;overflow:auto;margin-top:4px">'+renderChangelogHtml(info.changelog.slice(0,2),info.currentNum)+'</div>':'');
+  }
+  var btns=document.getElementById("impUpdBtns");
+  if(btns)btns.innerHTML='<button type="button" class="btn sm" data-ua="dismiss_close">稍后提醒</button><button type="button" class="btn sm primary" data-ua="open_log">查看更新日志</button>';
+  openModalById("impUpdModal");
+}
+
+function renderUpdateNotice(info,manual){
+  if(!info||!info.ok)return;
+  lastUpdInfo=info;
+  var vt=document.getElementById("updCurVerTag");
+  if(vt)vt.textContent=info.currentTag||"";
+  var box=document.getElementById("updateNoticeBox");
+  if(box){
+    if(info.needReimportBanner){
+      box.innerHTML='<div class="upd-banner imp"><div class="ub-title">⚠ 重要更新：需下载并导入最新脚本</div>'
+        +'<div class="ub-desc">'+esc(info.summary||"原作者改掉")+'</div>'
+        +'<div class="ub-btns"><a class="ub-btn primary" href="'+esc(jsDirectDownloadUrl(info))+'" download="netease-ios-all-channels.js" rel="noopener">直接下载 JS 脚本 ↓</a>'
+        +'<button type="button" class="ub-btn" data-ua="open_imp">查看详情</button>'
+        +'<button type="button" class="ub-btn" data-ua="dismiss_close">稍后提醒</button></div></div>';
+    }else if(info.hasNewVersion&&(manual||Number(info.dismissedNum||0)<Number(info.remoteNum||0))){
+      box.innerHTML='<div class="upd-banner"><div class="ub-title">发现新版本 '+esc(info.remoteTag||"")+'</div>'
+        +'<div class="ub-desc">当前 '+esc(info.currentTag||"")+(info.summary?(' · '+esc(info.summary)):" · 更新内容已写入更新日志，可查看详情")+'</div>'
+        +'<div class="ub-btns"><a class="ub-btn primary" href="'+esc(jsDirectDownloadUrl(info))+'" download="netease-ios-all-channels.js" rel="noopener">直接下载 JS 脚本 ↓</a><button type="button" class="ub-btn" data-ua="open_imp">详情</button>'
+        +'<button type="button" class="ub-btn" data-ua="open_log">查看更新日志</button>'
+        +'<button type="button" class="ub-btn" data-ua="dismiss">忽略此版本</button></div></div>';
+    }else{
+      box.innerHTML="";
+    }
+  }
+  if(info.showAutoPopup&&Number(info.cfgVer||0)!==autoPopupCfgVer){
+    autoPopupCfgVer=Number(info.cfgVer||0);
+    openImpUpdModal(info);
+  }
+}
+
+async function manualCheckUpdate(){
+  if(manualUpdBusy)return;
+  manualUpdBusy=true;
+  var btn=document.getElementById("checkUpdBtn");
+  if(btn){btn.disabled=true;btn.textContent="检查中...";}
+  try{
+    var r=await api("update/check?force=1");
+    if(r&&r.ok){
+      if(r.remoteOk){
+        renderUpdateNotice(r,true);
+        if(r.needReimportBanner){
+          openImpUpdModal(r);
+        }else if(r.hasNewVersion){
+          toast("发现新版本 "+(r.remoteTag||"")+"，查看最新更新日志");
+          openChangelog();
+        }else{
+          toast("当前已是最新版本（"+(r.currentTag||"")+"）");
+        }
+      }else{
+        toast("暂时连不上更新服务器，已打开本地更新日志");
+        openChangelog();
+      }
+    }else{
+      toast("检查更新失败，请稍后重试");
+    }
+  }catch(e){
+    toast("检查更新网络异常，请稍后重试");
+  }finally{
+    manualUpdBusy=false;
+    if(btn){btn.disabled=false;btn.textContent="检查更新";}
+  }
+}
+
+async function handleUpdateAction(act){
+  if(!lastUpdInfo)return;
+  if(act==="open_log"){openChangelog();return;}
+  if(act==="open_imp"){openImpUpdModal(lastUpdInfo);return;}
+  if(act==="dismiss"){
+    var v=String(lastUpdInfo.remoteNum||lastUpdInfo.notifyNum||lastUpdInfo.currentNum||"");
+    try{
+      var r=await api("update/dismiss?v="+encodeURIComponent(v));
+      if(r&&r.ok){r.remoteOk=lastUpdInfo.remoteOk;renderUpdateNotice(r,false);toast("已忽略该版本更新提示");}
+    }catch(e){toast("操作失败，请稍后重试");}
+    return;
+  }
+  if(act==="dismiss_close"){
+    closeModalById("impUpdModal");
+    var v2=String(lastUpdInfo.cfgVer||lastUpdInfo.notifyNum||lastUpdInfo.remoteNum||"");
+    try{await api("update/dismiss?v="+encodeURIComponent(v2));}catch(e){}
+    try{var r2=await api("update/changelog");if(r2&&r2.ok){r2.remoteOk=lastUpdInfo.remoteOk;renderUpdateNotice(r2,false);}}catch(e){}
+    return;
+  }
+  if(act==="confirm_cfg"){
+    var cv=String(lastUpdInfo.cfgVer||lastUpdInfo.currentNum||"");
+    try{
+      var r3=await api("update/confirm_cfg?v="+encodeURIComponent(cv));
+      if(r3&&r3.ok){
+        r3.remoteOk=lastUpdInfo.remoteOk;
+        renderUpdateNotice(r3,false);
+        closeModalById("impUpdModal");
+        toast("已记录重新导入确认，本次配置提醒已关闭");
+      }
+    }catch(e){toast("操作失败，请稍后重试");}
+  }
+}
+
+async function autoCheckUpdateOnce(){
+  try{
+    var r=await api("update/check");
+    if(r&&r.ok)renderUpdateNotice(r,false);
+  }catch(e){}
+}
+
+(function bindUpdateUi(){
+  var cBtn=document.getElementById("openChangelogBtn");
+  if(cBtn)cBtn.addEventListener("click",function(){openChangelog();});
+  var ccBtn=document.getElementById("closeChangelogBtn");
+  if(ccBtn)ccBtn.addEventListener("click",function(){closeModalById("changelogModal");});
+  var clM=document.getElementById("changelogModal");
+  if(clM)clM.addEventListener("click",function(e){if(e.target===clM)closeModalById("changelogModal");});
+  var impM=document.getElementById("impUpdModal");
+  if(impM)impM.addEventListener("click",function(e){
+    if(e.target===impM)closeModalById("impUpdModal");
+    var b=e.target&&e.target.closest?e.target.closest("[data-ua]"):null;
+    if(b)handleUpdateAction(b.getAttribute("data-ua"));
+  });
+  var ckBtn=document.getElementById("checkUpdBtn");
+  if(ckBtn)ckBtn.addEventListener("click",function(){manualCheckUpdate();});
+  var ccbBtn=document.getElementById("clearWebCacheBtn");
+  if(ccbBtn)ccbBtn.addEventListener("click",function(){clearWebCacheAction();});
+  var clearCacheBusy=false;
+  async function clearWebCacheAction(){
+    if(clearCacheBusy)return;
+    clearCacheBusy=true;
+    var btn=document.getElementById("clearWebCacheBtn");
+    if(btn){btn.disabled=true;btn.textContent="清理中...";}
+    var backendOk=false;
+    try{
+      var r=await api("cache/clear",{cache:"no-store"});
+      backendOk=!!(r&&r.ok);
+    }catch(e){backendOk=false;}
+    try{
+      if(window.caches&&typeof window.caches.keys==="function"){
+        var ckeys=await window.caches.keys();
+        for(var ci=0;ci<ckeys.length;ci++){try{await window.caches.delete(ckeys[ci]);}catch(e1){}}
+      }
+    }catch(e){}
+    try{if(typeof apiInflightGet==="object"&&apiInflightGet){for(var ck in apiInflightGet){if(Object.prototype.hasOwnProperty.call(apiInflightGet,ck))delete apiInflightGet[ck];}}}catch(e){}
+    try{fetch(location.href.split("#")[0],{cache:"reload",credentials:"same-origin"}).catch(function(){});}catch(e){}
+    try{api("update/changelog").then(function(u){if(u&&u.ok&&typeof renderUpdateNotice==="function")renderUpdateNotice(u,false);}).catch(function(){});}catch(e){}
+    try{if(typeof refresh==="function")refresh();}catch(e){}
+    if(btn){btn.disabled=false;btn.textContent="已清理 ✓";}
+    if(backendOk){toast("已清除网页缓存，已保存账号不受影响");}
+    else{toast("网页缓存已清理，面板缓存稍后自动重试");}
+    setTimeout(function(){if(btn){btn.textContent="清除网页缓存";}clearCacheBusy=false;},1800);
+  }
+  var nb=document.getElementById("updateNoticeBox");
+  if(nb)nb.addEventListener("click",function(e){
+    var b=e.target&&e.target.closest?e.target.closest("[data-ua]"):null;
+    if(b)handleUpdateAction(b.getAttribute("data-ua"));
+  });
+  var vt=document.getElementById("updCurVerTag");
+  if(vt)vt.textContent="";
+  setTimeout(function(){autoCheckUpdateOnce();},1500);
+})();
+
 // Minimal pure-JS QR Code (Byte mode, ECC-L, Versions 1..14, up to 458 UTF-8 bytes)
 const QR=(()=>{
 const EXP=new Uint8Array(512),LOG=new Uint8Array(256);
@@ -7724,17 +8106,67 @@ return {renderSvg};
 const PANEL_PREFIX="${PANEL_PATH}";
 let curGame=(new URLSearchParams(location.search)).get("game")||"";
 let curGameName="当前游戏";
-let curSelCh="",lastState=null;
-let pollTimer=null,activeQrCh=null,polling=false,pollAbort=null,pollSeq=0,qrDone=true,lastResumeAt=0,toastTimer=null;
+let curSelCh="",lastState=null,refreshSeq=0;
+let pollTimer=null,activeQrCh=null,polling=false,toastTimer=null,qrGen=0,qrMeta=null,qrRunningGen=0;
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function toast(m){const t=document.getElementById("toast");t.textContent=m;t.style.display="block";if(toastTimer)clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display="none",2200);}
 function withGame(p){if(!curGame)return p;return p+(p.indexOf("?")>=0?"&":"?")+"game="+encodeURIComponent(curGame);}
-let verifyingKey="";const verifyState={};
-function vKey(ch,aid){return curGame+":"+ch+":"+(aid||"");}
-function clearVerifyChannel(ch){const p=curGame+":"+ch+":";for(const k of Object.keys(verifyState)){if(k.indexOf(p)===0)delete verifyState[k];}}
-async function api(p,opt){const r=await fetch(PANEL_PREFIX+"/api/"+withGame(p),opt);return r.json();}
+let apiInflightGet={};
+function setConnBadge(ok){
+  try{
+    const b=document.getElementById("connBadge");if(!b)return;
+    if(ok){b.textContent="已连接";b.style.color="#1b7f4d";b.style.background="rgba(46,204,113,.14)";}
+    else{b.textContent="重连中…";b.style.color="#b26a00";b.style.background="rgba(255,193,7,.16)";}
+  }catch(_){}
+}
+function api(p,opt){
+  const rel=PANEL_PREFIX+"/api/"+withGame(p);
+  const method=String((opt&&opt.method)||"GET").toUpperCase();
+  const isPost=method!=="GET";
+  const isQrPoll=p.indexOf("qr/poll")===0;
+  const key=method+" "+rel;
+  if(!isPost&&!isQrPoll&&apiInflightGet[key])return apiInflightGet[key];
+  const timeoutMs=isPost?24000:(isQrPoll?21000:12000);
+  const maxTry=(isPost||isQrPoll)?1:2;
+  const runP=(async function(){
+    let lastErr=null;
+    for(let attempt=0;attempt<maxTry;attempt++){
+      if(attempt>0)await new Promise(function(r){setTimeout(r,600);});
+      const o=Object.assign({},opt||{});let to=null,to2=null;
+      try{
+        let ac=null;
+        if(typeof AbortController!=="undefined"){ac=new AbortController();o.signal=ac.signal;to=setTimeout(function(){try{ac.abort();}catch(e){}},timeoutMs);}
+        const fetchP=fetch(rel,o);
+        const guardP=new Promise(function(_,rej){to2=setTimeout(function(){rej(new Error("client_timeout"));},timeoutMs+200);});
+        const r=await Promise.race([fetchP,guardP]);
+        if(to)clearTimeout(to);
+        const t=await Promise.race([r.text(),new Promise(function(_,rej){setTimeout(function(){rej(new Error("body_timeout"));},4000);})]);
+        const parsed=JSON.parse(t);
+        setConnBadge(true);
+        return parsed;
+      }catch(e){
+        const msg=String(e&&e.message||e);
+        if(e&&e.name==="AbortError"||msg==="client_timeout")lastErr=new Error("连接面板超时，正在自动重试");
+        else if(msg==="body_timeout")lastErr=new Error("数据读取超时，请稍后重试");
+        else if(/Load failed|NetworkError|Failed to fetch|network/i.test(msg))lastErr=new Error("网络连接波动，正在自动恢复（请确认脚本与抓包已开启）");
+        else if(msg&&msg.indexOf("Unexpected")>=0||msg.indexOf("JSON")>=0)lastErr=new Error("面板响应格式异常，正在重试");
+        else lastErr=new Error(msg.slice(0,48)||"请求失败，请稍后重试");
+      }finally{
+        if(to)clearTimeout(to);
+        if(to2)clearTimeout(to2);
+      }
+    }
+    throw lastErr||new Error("网络请求失败");
+  })();
+  if(!isPost&&!isQrPoll){
+    apiInflightGet[key]=runP;
+    const clearK=function(){if(apiInflightGet[key]===runP)delete apiInflightGet[key];};
+    runP.then(clearK,clearK);
+  }
+  return runP;
+}
 function renderAll(st){
-  if(!st)return;
+  if(!st||!st.gameId||!Array.isArray(st.modes))return;
   lastState=st;
   curGame=st.gameId||curGame;
   curGameName=st.gameName||curGame||"当前游戏";
@@ -7766,10 +8198,16 @@ function renderAll(st){
   }
   html+='<div class="div"></div>';
   html+='<div class="opt"><div><div class="ot">记住扫码账号</div><div class="od">通用扫码登录免重复扫码</div></div><label class="sw"><input type="checkbox" id="qrRemToggle"'+(st.qrRemember?' checked':'')+'><span></span></label></div>';
-  if(st.appScheme){
-    html+='<div class="div"></div>';
-    html+='<div class="opt"><div class="ot">启动 '+esc(curGameName)+'</div><a class="btn sm primary" style="white-space:nowrap" href="'+esc(st.appScheme)+'://">打开游戏 ↗</a></div>';
-  }
+  const spCur=st.deviceSpoof||"off";
+  html+='<div class="div"></div>';
+  html+='<div class="opt" style="display:block"><div><div class="ot">设备伪装（安卓）</div><div class="od">改写渠道登录与网易 uni_sauth 上报的设备机型；仅作设备指纹伪装，不保证避免封号</div></div>';
+  html+='<div class="off-grid" style="grid-template-columns:repeat(3,1fr);margin-top:9px">';
+  [["off","关闭"],["mi15","小米 15"],["mi18","小米 18"]].forEach(function(sp){
+    html+='<button type="button" class="off-btn'+(spCur===sp[0]?' active':'')+'" data-act="spoof" data-id="'+sp[0]+'" style="justify-content:center;padding:9px 6px;font-size:12px">'+sp[1]+'</button>';
+  });
+  html+='</div>';
+  if(spCur!=="off") html+='<div class="od" style="margin-top:7px;color:var(--accent)">当前伪装：'+(spCur==="mi18"?"小米 18（安卓 17）":"小米 15（安卓 15）")+' · 重启游戏后生效</div>';
+  html+='</div>';
   html+='</div>';
 
   if(chModes.length){
@@ -7778,51 +8216,55 @@ function renderAll(st){
     html+='<div class="cgrid">'+chModes.map(m=>{
       const cnt=Array.isArray(m.accounts)?m.accounts.length:(m.loggedIn?1:0);
       const cls=(m.active?' active':'')+(selCh&&selCh.id===m.id?' sel':'');
-      const curAid=m.activeAccountId||(Array.isArray(m.accounts)&&m.accounts[0]?m.accounts[0].id:"");
-      const vst=curAid?verifyState[vKey(m.id,curAid)]:null;
-      const isExp=Boolean(vst&&vst.status==="expired");
-      const stTxt=isExp?'已过期':(m.active?'生效中':(cnt>1?(cnt+'个号'):(cnt===1?'已存':'未登录')));
-      const stCls=isExp?' warn':(m.active?' on':(cnt>0?' ok':''));
+      const stTxt=m.active?'生效中':(cnt>1?(cnt+'个号'):(cnt===1?'已存':'未登录'));
+      const stCls=m.active?' on':(cnt>0?' ok':'');
       return '<button type="button" class="ctile'+cls+'" data-act="focus_ch" data-id="'+esc(m.id)+'"><span class="cn">'+esc(m.shortName||m.name)+'</span><span class="cs'+stCls+'">'+stTxt+'</span></button>';
     }).join("")+'</div>';
 
     if(selCh){
       const accts=Array.isArray(selCh.accounts)?selCh.accounts:[];
-      const curAcct=accts.length>0?(accts.find(a=>a.id===selCh.activeAccountId)||accts[0]):null;
-      const curAid=curAcct?curAcct.id:"";
-      const vk=curAid?vKey(selCh.id,curAid):"";
-      const isVer=Boolean(vk&&verifyingKey===vk);
-      const vst=vk?(verifyState[vk]||null):null;
-      const addLabel=accts.length>0?'+ 添加账号':'登录';
+      const addLabel=accts.length>0?'+ 添加账号':(selCh.id==="douyin"?'短信登录':((selCh.id==="oppo"||selCh.id==="nearme_vivo")?'扫码登录':(selCh.auth==="redirect"?'网页登录':(selCh.auth==="sms"?'短信登录':'扫码登录'))));
       let addBtn="";
-      if(selCh.id==="nearme_vivo"||selCh.id==="oppo"){
-        addBtn='<button type="button" class="sm primary" data-act="qr" data-id="'+esc(selCh.id)+'" data-name="'+esc(selCh.name)+'">'+addLabel+'</button>';
+      if(selCh.id==="oppo"){
+        addBtn='<a class="btn sm primary" href="'+PANEL_PREFIX+'/start/oppo?game='+encodeURIComponent(curGame)+'">账号登录</a> <button type="button" class="btn sm primary" data-act="qr" data-id="oppo" data-name="OPPO">扫码登录</button>';
+      }else if(selCh.id==="nearme_vivo"){
+        addBtn='<a class="btn sm primary" href="'+PANEL_PREFIX+'/start/nearme_vivo?game='+encodeURIComponent(curGame)+'">账号登录</a> <button type="button" class="btn sm primary" data-act="qr" data-id="nearme_vivo" data-name="VIVO">扫码登录</button>';
+      }else if(selCh.id==="huawei"){
+        addBtn='<button type="button" class="sm primary" data-act="qr" data-id="huawei" data-name="'+esc(selCh.name)+'">扫码登录</button> <button type="button" class="btn sm primary" data-act="huawei_web">本机密码登录</button>';
+      }else if(selCh.id==="douyin"){
+        addBtn='<button type="button" class="sm primary" data-act="douyin">'+addLabel+'</button>';
       }else if(selCh.auth==="redirect"){
         addBtn='<a class="btn sm primary" href="'+PANEL_PREFIX+'/start/'+encodeURIComponent(selCh.id)+'?game='+encodeURIComponent(curGame)+'">'+addLabel+'</a>';
-      }else if(selCh.auth==="douyin_sms"){
-        addBtn='<button type="button" class="sm primary" data-act="douyin" data-id="'+esc(selCh.id)+'" data-name="'+esc(selCh.shortName||selCh.name)+'">'+addLabel+'</button>';
       }else if(selCh.auth==="sms"){
         addBtn='<button type="button" class="sm primary" data-act="sms" data-id="'+esc(selCh.id)+'" data-name="'+esc(selCh.shortName||selCh.name)+'">'+addLabel+'</button>';
       }else{
         addBtn='<button type="button" class="sm primary" data-act="qr" data-id="'+esc(selCh.id)+'" data-name="'+esc(selCh.name)+'">'+addLabel+'</button>';
       }
-      const vCls="vbtn"+(isVer?" spin":(vst&&vst.status==="expired"?" exp":""));
-      const verBtn=accts.length>0?('<button type="button" class="'+vCls+'" title="刷新并检测凭证" aria-label="刷新并检测凭证" data-act="verify" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(curAid)+'" data-name="'+esc(selCh.shortName||selCh.name)+'"'+(verifyingKey?' disabled':'')+'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></button>'):"";
-      html+='<div class="detail"><div class="dhead"><div class="dtitle">'+esc(selCh.name)+'</div><div class="dacts">'+verBtn+addBtn+'</div></div>';
+      var __vAcct=accts.find(a=>a.id===selCh.activeAccountId)||accts[0],__vAid=__vAcct?__vAcct.id:"",__vKey=(curGame||"")+":"+selCh.id+":"+__vAid,__vSt=verifyState[__vKey],__vCls="vbtn",__vTag="";
+if(__vSt&&__vSt.status==="valid"){__vCls+=" ok";__vTag='<span class="vtag ok">有效</span>';}
+else if(__vSt&&__vSt.status==="local_ok"){__vCls+=" ok";__vTag='<span class="vtag ok">已保存</span>';}
+else if(__vSt&&__vSt.status==="expired"){__vCls+=" exp";__vTag='<span class="vtag exp">已过期</span>';}
+else if(__vSt&&__vSt.status==="network_error"){__vTag='<span class="vtag net">网络异常</span>';}
+if(accts.length>0&&verifyingKey===__vKey)__vCls+=" spin";
+var __vBtnHtml=accts.length>0?('<button type="button" class="'+__vCls+'" data-act="verify" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(__vAid)+'" data-name="'+esc(selCh.name)+'" title="检测并刷新当前凭据是否有效" aria-label="验活"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>'):"";
+html+='<div class="detail"><div class="dhead"><div class="dtitle">'+esc(selCh.name)+'</div><div class="dacts">'+__vTag+__vBtnHtml+addBtn+'</div></div>';
       if(accts.length===0){
         html+='<div class="dempty">暂无已存账号 · '+esc(selCh.desc)+'</div>';
       }else{
+        const curAcct=accts.find(a=>a.id===selCh.activeAccountId)||accts[0];
+        const curAid=curAcct?curAcct.id:"";
         html+='<div class="abar"><select class="asel'+(selCh.active?' on':'')+'" data-act="acct_sel" data-ch="'+esc(selCh.id)+'">'+
           accts.map(a=>{
             const isSel=a.id===curAid;
             const mark=(selCh.active&&isSel)?' (生效中)':'';
             return '<option value="'+esc(a.id)+'"'+(isSel?' selected':'')+'>'+esc(a.nick||a.id)+mark+'</option>';
-          }).join("")+'</select>'+
+          }).join("");
+          
+          html+='</select>'+
           (selCh.active?'':'<button type="button" class="usebtn primary" data-act="pick_acct" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(curAid)+'">启用</button>')+
           '<button type="button" class="adel" title="移除当前账号" data-act="del_acct" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(curAid)+'">&times;</button></div>';
         if(curAcct&&(selCh.id==="nearme_vivo"||selCh.id==="oppo"||selCh.id==="uc_platform")&&Array.isArray(curAcct.subAccounts)&&curAcct.subAccounts.length>1){
-          const subAct=selCh.id==="oppo"?"oppo_sub":(selCh.id==="uc_platform"?"uc_sub":"vivo_sub");
-          html+='<div class="subrow"><select class="subsel" data-act="'+subAct+'">'+
+          html+='<div class="subrow"><select class="subsel" data-act="'+(selCh.id==="oppo"?"oppo_sub":(selCh.id==="nearme_vivo"?"vivo_sub":"uc_sub"))+'">'+
             curAcct.subAccounts.map(s=>'<option value="'+esc(s.subOpenId)+'"'+(s.subOpenId===curAcct.subOpenId?' selected':'')+'>小号：'+esc(s.nickName)+'</option>').join("")+
             '</select></div>';
         }
@@ -7833,15 +8275,49 @@ function renderAll(st){
   }
   document.getElementById("list").innerHTML=html;
 }
+let statusRetryTimer=null,statusRetryN=0;
+function scheduleStatusRetry(){
+  if(statusRetryTimer)clearTimeout(statusRetryTimer);
+  const n=Math.min(statusRetryN+1,8);statusRetryN=n;
+  const ms=Math.min(9000,2000+n*800);
+  statusRetryTimer=setTimeout(function(){statusRetryTimer=null;if(!lastState)refresh();},ms);
+}
 async function refresh(){
-  const st=await api("status");
-  renderAll(st);
+  const mySeq=++refreshSeq;
+  try{
+    const st=await api("status");
+    if(mySeq!==refreshSeq)return;
+    if(!st||!st.gameId||!Array.isArray(st.modes))throw new Error("bad_status_payload");
+    statusRetryN=0;if(statusRetryTimer){clearTimeout(statusRetryTimer);statusRetryTimer=null;}
+    setConnBadge(true);
+    renderAll(st);
+  }catch(e){
+    if(mySeq!==refreshSeq)return;
+    setConnBadge(false);
+    const prevG=(lastState&&lastState.gameId)||"";
+    if(prevG&&prevG!==curGame){curGame=prevG;try{history.replaceState(null,"",PANEL_PREFIX+"?game="+encodeURIComponent(curGame));}catch(_){}}
+    if(lastState){
+      renderAll(lastState);
+      toast("游戏切换加载失败，请再点一次游戏标签");
+    }else{
+      const box=document.getElementById("list");
+      if(box){
+        box.innerHTML='<div class="card" style="text-align:center;padding:26px 16px;color:var(--muted)"><div style="font-size:15px;color:#333;margin-bottom:8px">面板连接较慢，正在自动重连…</div><div style="font-size:12px;margin-bottom:14px">请确认 ProxyPin 抓包开关与脚本开关已开启</div><button type="button" class="btn primary" id="statusRetryNowBtn" style="display:inline-block;width:auto">立即重试</button></div>';
+        const rb=document.getElementById("statusRetryNowBtn");
+        if(rb)rb.onclick=function(){if(statusRetryTimer){clearTimeout(statusRetryTimer);statusRetryTimer=null;}refresh();};
+      }
+      scheduleStatusRetry();
+    }
+  }
 }
 document.getElementById("gameTabs").addEventListener("click",e=>{
   const b=e.target.closest("button[data-game]");if(!b)return;
-  const g=b.dataset.game;if(!g||g===curGame)return;
-  closeQr();closeUc();curGame=g;curSelCh="";
+  const g=b.dataset.game;if(!g)return;
+  if(g===curGame&&lastState&&lastState.gameId===g)return;
+  closeQr();closeUc();closeOppo();closeVivo();closeDouyin();curGame=g;curSelCh="";
   try{history.replaceState(null,"",PANEL_PREFIX+"?game="+encodeURIComponent(g));}catch(_){}
+  const tabBtns=document.querySelectorAll("#gameTabs button[data-game]");
+  for(let i=0;i<tabBtns.length;i++)tabBtns[i].classList.toggle("active",tabBtns[i].getAttribute("data-game")===g);
   refresh();
 });
 document.getElementById("list").addEventListener("click",e=>{
@@ -7853,8 +8329,12 @@ document.getElementById("list").addEventListener("click",e=>{
   else if(act==="del_acct")removeAccount(b.dataset.ch,b.dataset.aid);
   else if(act==="verify")verifyChannel(b.dataset.ch,b.dataset.aid,b.dataset.name||b.dataset.ch);
   else if(act==="qr")openQr(id,b.dataset.name||id);
-  else if(act==="douyin")openDouyinModal(id);
+  else if(act==="oppo")openOppo();
+  else if(act==="vivo")openVivo();
+  else if(act==="spoof")setSpoof(id);
   else if(act==="sms"||act==="uc")openUc(id||"uc_platform",b.dataset.name||"");
+  else if(act==="douyin")openDouyin();
+  else if(act==="huawei_web")openHuaweiWeb();
 });
 document.getElementById("list").addEventListener("change",async e=>{
   if(e.target&&e.target.id==="qrRemToggle"){
@@ -7869,137 +8349,364 @@ document.getElementById("list").addEventListener("change",async e=>{
   if(s.dataset.act==="acct_sel")selectAccount(s.dataset.ch,s.value);
   else if(s.dataset.act==="vivo_sub")selectVivoSub(s.value);
   else if(s.dataset.act==="oppo_sub")selectOppoSub(s.value);
-  else if(s.dataset.act==="uc_sub")selectUcSub(s.value);
 });
-async function setMode(id){await api("mode?id="+encodeURIComponent(id));toast("已切换，请重新登录 "+curGameName);refresh();}
-async function selectAccount(ch,aid){const r=await api("account/select?ch="+encodeURIComponent(ch)+"&aid="+encodeURIComponent(aid));if(r.ok){curSelCh=ch;toast("已切换账号，请重新登录 "+curGameName);}else toast("切换失败");refresh();}
-async function removeAccount(ch,aid){const r=await api("account/remove?ch="+encodeURIComponent(ch)+"&aid="+encodeURIComponent(aid));if(r.ok)delete verifyState[vKey(ch,aid)];toast(r.ok?"已移除账号":"移除失败");refresh();}
-async function verifyChannel(ch,aid,name){
-  if(!ch||verifyingKey)return;
-  const g=curGame,vk=g+":"+ch+":"+(aid||"");
-  verifyingKey=vk;renderAll(lastState);
-  toast("正在检测并刷新「"+name+"」凭证...");
-  try{
-    const r=await api("verify?ch="+encodeURIComponent(ch));
-    verifyingKey="";
-    if(curGame!==g){renderAll(lastState);return;}
-    if(!r||!r.ok){
-      toast("「"+name+"」"+((r&&r.error)||"检测失败"));
-      renderAll(lastState);return;
-    }
-    const resKey=g+":"+ch+":"+(r.accountId||aid||"");
-    verifyState[resKey]={status:r.status,message:r.message||"",ts:Date.now()};
-    if(r.status==="valid"){
-      toast("「"+name+"」"+(r.nick?"（"+r.nick+"）":"")+(r.message||"凭证有效"));
-      await refresh();
-    }else if(r.status==="expired"){
-      toast("「"+name+"」"+(r.message||"凭证已过期，请重新登录"));
-      renderAll(lastState);
-    }else{
-      toast("「"+name+"」检测失败："+(r.message||"网络异常"));
-      renderAll(lastState);
-    }
-  }catch(e){
-    verifyingKey="";
-    toast("「"+name+"」检测异常："+e);
-    renderAll(lastState);
-  }
+async function setMode(id){await api("mode?id="+encodeURIComponent(id));toast("已切换，请重启 "+curGameName+" 生效");refresh();}
+async function setSpoof(id){const r=await api("device_spoof?mode="+encodeURIComponent(id));toast(id==="mi15"?"已切换设备伪装：小米 15（重启游戏生效）":id==="mi18"?"已切换设备伪装：小米 18（重启游戏生效）":"已关闭设备伪装");refresh();}
+async function selectAccount(ch,aid){
+  if(String(aid).indexOf("sub:")===0){selectUcSub(String(aid).slice(4));return;}
+  const r=await api("account/select?ch="+encodeURIComponent(ch)+"&aid="+encodeURIComponent(aid));if(r.ok){curSelCh=ch;toast("已切换账号，请重启 "+curGameName+" 生效");}else toast("切换失败");refresh();
 }
+async function removeAccount(ch,aid){const r=await api("account/remove?ch="+encodeURIComponent(ch)+"&aid="+encodeURIComponent(aid));toast(r.ok?"已移除账号":"移除失败");refresh();}
 async function selectVivoSub(sub){const r=await api("vivo_sub?sub="+encodeURIComponent(sub));toast(r.ok?"已切换 VIVO 小号":"切换失败");refresh();}
 async function selectOppoSub(sub){const r=await api("oppo_sub?sub="+encodeURIComponent(sub));toast(r.ok?"已切换 OPPO 小号":"切换失败");refresh();}
-async function selectUcSub(sub){toast("正在切换九游小号...");const r=await api("uc_sub?sub="+encodeURIComponent(sub));toast(r&&r.ok?"已切换九游小号":((r&&r.error)||"切换失败"));refresh();}
-async function openQr(ch,name){
-  closeQr();activeQrCh=ch;qrDone=true;
-  document.getElementById("qrTitle").textContent=curGameName+" · "+name;
-  const qb=document.getElementById("qrBox");qb.style.display="";qb.innerHTML="正在获取二维码...";
+async function openQr(ch,name,isAuto,webWin){
+  closeQr();if(!isAuto){window.__qrAutoExp={};}activeQrCh=ch;qrMeta={ch:ch,name:name||ch};const gen=qrGen;
+  const closeWin=()=>{if(webWin){try{webWin.close();}catch(e){}}};
+  document.getElementById("qrTitle").textContent=curGameName+" · "+(name||ch);
+  document.getElementById("qrBox").innerHTML="正在获取二维码...";
   document.getElementById("qrStatus").textContent="初始化中...";
   document.getElementById("qrTip").textContent="";
-  document.getElementById("qrWebBtn").style.display="none";
-  const gb=document.getElementById("qrGrantBtn");gb.disabled=false;gb.style.display="none";
+  document.getElementById("qrWebBtn").style.display="none";var _gb=document.getElementById("qrGrantBtn");if(_gb){_gb.disabled=false;_gb.style.display="none";}var _qb=document.getElementById("qrBox");if(_qb)_qb.style.display="";var _mrb=document.getElementById("qrManualRefreshBtn");if(_mrb)_mrb.style.display="";
   document.getElementById("qrModal").classList.add("open");
   try{
     const r=await api("qr/start?ch="+encodeURIComponent(ch));
-    if(activeQrCh!==ch)return;
-    if(!r.ok){document.getElementById("qrStatus").textContent=r.error||"获取失败";document.getElementById("qrBox").innerHTML="";if(r.webUrl){const wb=document.getElementById("qrWebBtn");wb.href=r.webUrl;wb.textContent=r.webLabel||"网页登录";if(r.webUrl.indexOf("http")===0)wb.setAttribute("target","_blank");else wb.removeAttribute("target");wb.style.display="inline-flex";}return;}
-    if(r.kind==="img")document.getElementById("qrBox").innerHTML='<img src="'+r.qrImg+'">';
+    if(gen!==qrGen||activeQrCh!==ch){closeWin();return;}
+    if(!r.ok){
+      closeWin();
+      document.getElementById("qrStatus").textContent="二维码生成失败："+(r.error||"未知错误");
+      document.getElementById("qrBox").innerHTML="";
+      return;
+    }
+    if(r.kind==="img")document.getElementById("qrBox").innerHTML='<img src="'+r.qrImg+'" alt="扫码登录二维码">';
     else document.getElementById("qrBox").innerHTML=QR.renderSvg(r.qrText);
     document.getElementById("qrTip").textContent=r.tip||"";
     document.getElementById("qrStatus").textContent="等待扫码确认...";
     if(r.webUrl){const wb=document.getElementById("qrWebBtn");wb.href=r.webUrl;wb.textContent=r.webLabel||"本机网页登录";if(r.webUrl.indexOf("http")===0)wb.setAttribute("target","_blank");else wb.removeAttribute("target");wb.style.display="inline-flex";}
-    qrDone=false;pollLoop();
-  }catch(e){document.getElementById("qrStatus").textContent="请求异常："+e;}
+    if(webWin){if(r.webUrl){try{webWin.location.href=new URL(r.webUrl,location.origin).href;}catch(e){closeWin();}}else closeWin();}
+    var _mrb2=document.getElementById("qrManualRefreshBtn");if(_mrb2)_mrb2.style.display="inline-block";pollLoop(gen,ch,0);
+  }catch(e){
+    closeWin();
+    if(gen!==qrGen||activeQrCh!==ch)return;
+    document.getElementById("qrStatus").textContent="请求异常："+String(e&&e.message||e).slice(0,90);
+  }
 }
-async function pollLoop(){
-  if(!activeQrCh||qrDone||polling)return;
-  const ch=activeQrCh,seq=++pollSeq;
-  polling=true;
-  let ctrl=null,tm=null;
+function openHuaweiWeb(){
+  var w=null;
   try{
-    if(typeof AbortController!=="undefined"){
-      ctrl=new AbortController();pollAbort=ctrl;
-      tm=setTimeout(()=>{try{ctrl.abort();}catch(_){}},10000);
-    }
-    const r=await api("qr/poll?ch="+encodeURIComponent(ch),ctrl?{signal:ctrl.signal}:undefined);
-    if(activeQrCh!==ch||pollSeq!==seq)return;
-    if(r.status==="ok"){
-      qrDone=true;curSelCh=ch;clearVerifyChannel(ch);
+    w=window.open("about:blank","_blank");
+    if(w){try{w.document.write('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><p style="font-family:sans-serif;padding:28px;font-size:16px">正在加载华为登录页，请稍候…</p>');w.document.close();}catch(e){}}
+  }catch(e){}
+  openQr("huawei","华为渠道服",false,w);
+}
+function refreshCurrentQr(){
+  if(!activeQrCh)return;
+  window.__qrAutoExp={};
+  const ch=activeQrCh,nm=(qrMeta&&qrMeta.name)||ch;
+  openQr(ch,nm,false);
+}
+async function pollLoop(gen,ch,failN){
+  if(gen!==qrGen||activeQrCh!==ch)return;
+  if(qrRunningGen===gen)return;
+  qrRunningGen=gen;
+  let delay=(ch==="bilibili_sdk"||ch==="myapp_qq")?1500:700;
+  try{
+    const r=await api("qr/poll?ch="+encodeURIComponent(ch));
+    if(gen!==qrGen||activeQrCh!==ch)return;
+    if(r.status==="need_grant"){var _qb2=document.getElementById("qrBox");if(_qb2)_qb2.style.display="none";document.getElementById("qrWebBtn").style.display="none";document.getElementById("qrStatus").textContent=r.msg||"该账号尚未授权此游戏，请点击「确认授权」继续";if(r.tip)document.getElementById("qrTip").textContent=r.tip;var _gb2=document.getElementById("qrGrantBtn");if(_gb2){_gb2.disabled=false;_gb2.style.display="inline-block";}return;}if(r.status==="ok"){
+      curSelCh=ch;
+      if(window.__qrAutoExp)delete window.__qrAutoExp[ch+""];
       document.getElementById("qrStatus").textContent="登录成功："+(r.nick||"");
-      toast("登录成功，请重新登录 "+curGameName);setTimeout(()=>{closeQr();refresh();},900);return;
-    }else if(r.status==="need_grant"){
-      qrDone=true;
-      document.getElementById("qrBox").style.display="none";
-      document.getElementById("qrWebBtn").style.display="none";
-      document.getElementById("qrStatus").textContent=r.msg||"该账号尚未授权此游戏";
-      document.getElementById("qrTip").textContent=r.tip||"";
-      const gb=document.getElementById("qrGrantBtn");gb.disabled=false;gb.style.display="inline-flex";
+      toast("登录成功，请重启 "+curGameName);
+      const myG=gen;setTimeout(()=>{if(myG===qrGen){closeQr();refresh();}},900);
       return;
     }else if(r.status==="scanned"){
-      document.getElementById("qrStatus").textContent="已扫码，请在手机上确认...";
-    }else if(r.status==="expired"||r.status==="error"){
-      qrDone=true;
-      document.getElementById("qrStatus").textContent=r.msg||"登录失败或已过期";return;
+      document.getElementById("qrStatus").textContent=r.msg||"已扫码，请在手机上确认...";
+      delay=900;
+    }else if(r.status==="expired"){
+      if(!window.__qrAutoExp)window.__qrAutoExp={};
+      const key=ch+"";
+      const cnt=window.__qrAutoExp[key]||0;
+      if(cnt<2){
+        window.__qrAutoExp[key]=cnt+1;
+        document.getElementById("qrStatus").textContent=r.msg||"二维码已过期，正在刷新...";
+        const myG=gen,myCh=ch,nm=(qrMeta&&qrMeta.name)||ch;
+        setTimeout(()=>{if(myG===qrGen&&activeQrCh===myCh)openQr(myCh,nm,true);},800);
+        return;
+      }
+      document.getElementById("qrStatus").textContent="二维码已过期，请点击下方「刷新二维码」重新获取";
+      return;
+    }else if(r.status==="error"){
+      const fn=(failN||0)+1;
+      document.getElementById("qrStatus").textContent=r.msg||(fn<=2?"扫码处理异常，正在重试…":"扫码失败，请点下方「刷新二维码」重试");
+      if(fn<=2){
+        pollTimer=setTimeout(()=>{pollLoop(gen,ch,fn);},2500);
+      }
+      return;
+    }else{
+      if(r.msg&&(r.code==="retry"||r.code==="http"||r.code==="exception"||r.code==="busy"||r.code==="timeout")){document.getElementById("qrStatus").textContent=String(r.msg).slice(0,80);}
+      if(r.code==="busy"||r.code==="timeout")delay=1200;
     }
-    pollTimer=setTimeout(pollLoop,(ch==="myapp"||ch==="myapp_qq")?1200:1800);
+    pollTimer=setTimeout(()=>{pollLoop(gen,ch,0);},delay);
   }catch(e){
-    if(activeQrCh===ch&&pollSeq===seq&&!qrDone)pollTimer=setTimeout(pollLoop,2000);
+    if(gen!==qrGen||activeQrCh!==ch)return;
+    const fn=(failN||0)+1;
+    document.getElementById("qrStatus").textContent="连接稍慢，正在自动恢复轮询（"+Math.min(fn,99)+"）";
+    pollTimer=setTimeout(()=>{pollLoop(gen,ch,fn);},Math.min(6000,1500+fn*1000));
   }finally{
-    if(tm)clearTimeout(tm);
-    if(pollSeq===seq){polling=false;pollAbort=null;}
+    if(qrRunningGen===gen)qrRunningGen=0;
   }
 }
-function resumeQrPoll(){
-  if(!activeQrCh||qrDone||document.hidden)return;
-  const now=Date.now();if(now-lastResumeAt<300)return;lastResumeAt=now;
-  if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}
-  if(pollAbort){try{pollAbort.abort();}catch(_){}pollAbort=null;}
-  polling=false;pollLoop();
+function closeQr(){var _gb3=document.getElementById("qrGrantBtn");if(_gb3)_gb3.style.display="none";var _qb3=document.getElementById("qrBox");if(_qb3)_qb3.style.display="";qrGen++;activeQrCh=null;qrRunningGen=0;if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}document.getElementById("qrModal").classList.remove("open");}
+function openOppo(){closeQr();closeUc();closeVivo();const m=document.getElementById("oppoModal"),f=document.getElementById("oppoFrame");m.classList.add("open");f.src=PANEL_PREFIX+"/oppo-login?game="+encodeURIComponent(curGame)+"&t="+Date.now();}
+function closeOppo(){const m=document.getElementById("oppoModal"),f=document.getElementById("oppoFrame");if(m)m.classList.remove("open");if(f)f.src="about:blank";}
+function openVivo(){closeQr();closeUc();closeOppo();location.href="/netease-panel/vivo-login?game="+encodeURIComponent(curGame);}
+function closeVivo(){const m=document.getElementById("vivoModal"),f=document.getElementById("vivoFrame");if(m)m.classList.remove("open");if(f)f.src="about:blank";}
+window.addEventListener("message",function(ev){const f=document.getElementById("oppoFrame");if(!f||ev.source!==f.contentWindow)return;const d=ev.data||{};if(d.__oppoPanelDone){closeOppo();toast("OPPO 登录成功，请重启 "+curGameName);setTimeout(refresh,300);}else if(d.__oppoPanelWebLogin){closeOppo();location.href=PANEL_PREFIX+"/start/oppo?game="+encodeURIComponent(curGame)+"&web=1";}else if(d.__oppoPanelClose){closeOppo();}});
+window.addEventListener("message",function(ev){const f=document.getElementById("vivoFrame");if(!f||ev.source!==f.contentWindow)return;const d=ev.data||{};if(d.__vivoPanelDone){closeVivo();toast("VIVO 登录成功"+(d.nick?"："+d.nick:"")+"，请重启 "+curGameName);setTimeout(refresh,300);}else if(d.__vivoPanelWebLogin){closeVivo();location.href=PANEL_PREFIX+"/start/nearme_vivo?game="+encodeURIComponent(curGame);}else if(d.__vivoPanelClose){closeVivo();}});
+let ucCdTimer=null,ucDoneTimer=null,ucPendingTicket="",activeSmsCh="uc_platform",activeSmsName="九游";
+function openUc(ch,name){
+  m233HideCaptcha();
+  activeSmsCh=ch||"uc_platform";
+  activeSmsName=name||"九游";
+  ucPendingTicket="";
+  if(ucCdTimer){clearInterval(ucCdTimer);ucCdTimer=null;}
+  document.getElementById("ucTitle").textContent=activeSmsName+"短信登录";
+  var ccEl=document.getElementById("ucCc");
+  if(ccEl){ccEl.style.display=activeSmsCh==="uc_platform"?"":"none";}
+  var tip2=document.getElementById("ucStep2Tip");if(tip2)tip2.textContent="该手机号下有多个"+activeSmsName+"游戏账号，请选择一个：";
+  document.getElementById("ucStep1").style.display="block";
+  document.getElementById("ucStep2").style.display="none";
+  document.getElementById("ucStatus").textContent="";
+  document.getElementById("ucCode").value="";
+  var sb=document.getElementById("ucSendBtn");if(sb){sb.disabled=false;sb.textContent="发送验证码";}
+  var ab=document.getElementById("ucAuthBtns");if(ab)ab.style.display="none";
+  document.getElementById("ucModal").classList.add("open");
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)resumeQrPoll();});
-window.addEventListener("pageshow",resumeQrPoll);
-window.addEventListener("focus",resumeQrPoll);
-async function confirmQrGrant(){
-  if(!activeQrCh)return;
-  const ch=activeQrCh,gb=document.getElementById("qrGrantBtn");
-  gb.disabled=true;
-  document.getElementById("qrStatus").textContent="正在授权登录...";
+function closeUc(){
+  m233HideCaptcha();
+  if(ucCdTimer){clearInterval(ucCdTimer);ucCdTimer=null;}
+  var sb=document.getElementById("ucSendBtn");if(sb){sb.disabled=false;sb.textContent="发送验证码";}
+  document.getElementById("ucModal").classList.remove("open");
+}
+let ucBusy=false;
+async function ucSend(){
+  const phone=document.getElementById("ucPhone").value.trim();
+  const cc=document.getElementById("ucCc").value.trim()||"86";
+  const st=document.getElementById("ucStatus"),btn=document.getElementById("ucSendBtn");
+  if(!phone){st.textContent="请输入手机号";return;}
+  if((activeSmsCh==="m233"||activeSmsCh==="douyin")&&!/^1[0-9]{10}$/.test(phone)){st.textContent="请输入正确的 11 位手机号";return;}
+  btn.disabled=true;st.textContent="正在发送验证码...";
+  if(activeSmsCh==="m233")m233HideCaptcha();
   try{
-    const r=await api("qr/poll?ch="+encodeURIComponent(ch)+"&confirm=1");
-    if(activeQrCh!==ch)return;
-    if(r.status==="ok"){
-      curSelCh=ch;clearVerifyChannel(ch);
-      gb.style.display="none";
-      document.getElementById("qrStatus").textContent="登录成功："+(r.nick||"");
-      toast("登录成功，请重新登录 "+curGameName);setTimeout(()=>{closeQr();refresh();},900);return;
+    const ep=activeSmsCh==="m233"?"m233/send_sms":(activeSmsCh==="douyin"?"douyin/send_sms":"uc/send_sms");
+    const body=activeSmsCh==="uc_platform"?{game:curGame,mobile:phone,countryCode:cc}:{game:curGame,mobile:phone};
+    const r=await api(ep,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    if(activeSmsCh==="m233"&&r.needCaptcha){await m233ReloadCaptcha();return;}
+    if(!r.ok){st.innerHTML=esc(r.error||"发送失败")+(r.verifyUrl?'<br><a href="'+esc(r.verifyUrl)+'" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">点击完成安全验证 ↗</a>':"");btn.disabled=false;return;}
+    ucStartCountdown(r.length);
+  }catch(e){st.textContent="请求异常："+e;btn.disabled=false;}
+}
+async function ucSubmit(accountId){
+  const phone=document.getElementById("ucPhone").value.trim();
+  const cc=document.getElementById("ucCc").value.trim()||"86";
+  const code=document.getElementById("ucCode").value.trim();
+  const st=document.getElementById("ucStatus");
+  if(!phone||!code){st.textContent="请输入手机号和验证码";return;}
+  if((activeSmsCh==="m233"||activeSmsCh==="douyin")&&!/^1[0-9]{10}$/.test(phone)){st.textContent="请输入正确的 11 位手机号";return;}
+  st.textContent="正在登录...";
+  try{
+    const ep=activeSmsCh==="m233"?"m233/login":(activeSmsCh==="douyin"?"douyin/login":"uc/login");
+    const body=activeSmsCh==="uc_platform"?{game:curGame,mobile:phone,countryCode:cc,smsCode:code}:{game:curGame,mobile:phone,smsCode:code};
+    if(accountId){if(activeSmsCh==="douyin"){body.relationId=accountId;body.ticket=ucPendingTicket;}else if(activeSmsCh==="uc_platform"){body.accountId=accountId;body.serviceTicket=ucPendingTicket;}}
+    const r=await api(ep,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    if(!r.ok){st.textContent=r.error||"登录失败";return;}
+    if(r.needSelect&&r.accounts&&r.accounts.length){
+      ucPendingTicket=r.ticket||r.serviceTicket||"";
+      document.getElementById("ucStep1").style.display="none";
+      document.getElementById("ucStep2").style.display="block";
+      st.textContent="";
+      document.getElementById("ucAccts").innerHTML=r.accounts.map(function(a){return '<button type="button" class="uc-acct" data-aid="'+esc(a.accountId)+'">'+esc(a.label)+'</button>';}).join("");
+      return;
     }
-    gb.style.display="none";
-    document.getElementById("qrStatus").textContent=r.msg||"授权失败";
+    curSelCh=activeSmsCh;
+    if(typeof clearVerifyChannel==="function")clearVerifyChannel(activeSmsCh);
+    st.textContent="登录成功："+(r.nick||"");
+    toast(activeSmsName+"登录成功，请重新登录 "+curGameName);setTimeout(()=>{closeUc();refresh();},800);
+  }catch(e){st.textContent="请求异常："+e;}
+}
+document.getElementById("ucAccts").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-aid]");if(b)ucSubmit(b.dataset.aid);
+});
+let douyinCdTimer=null,douyinDoneTimer=null,douyinBusy=false;
+function openDouyin(){
+  if(douyinDoneTimer){clearTimeout(douyinDoneTimer);douyinDoneTimer=null;}
+  closeQr();closeUc();closeOppo();closeVivo();
+  douyinPendingTicket="";douyinPendingMobile="";
+  douyinShowStep(1);
+  const box=document.getElementById("douyinAccts");if(box)box.innerHTML="";
+  document.getElementById("douyinStatus").textContent="";
+  document.getElementById("douyinCode").value="";
+  douyinShowVerify("");
+  document.getElementById("douyinModal").classList.add("open");
+  setTimeout(function(){try{document.getElementById("douyinPhone").focus();}catch(e){}},50);
+}
+function closeDouyin(){
+  if(douyinDoneTimer){clearTimeout(douyinDoneTimer);douyinDoneTimer=null;}
+  if(douyinCdTimer){clearInterval(douyinCdTimer);douyinCdTimer=null;}
+  douyinPendingTicket="";douyinPendingMobile="";
+  const sb=document.getElementById("douyinSendBtn");if(sb){sb.disabled=false;sb.textContent="发送验证码";}
+  const lb=document.getElementById("douyinLoginBtn");if(lb)lb.disabled=false;
+  douyinBusy=false;
+  douyinShowStep(1);
+  const box=document.getElementById("douyinAccts");if(box)box.innerHTML="";
+  const m=document.getElementById("douyinModal");if(m)m.classList.remove("open");
+}
+
+let douyinPendingTicket="",douyinPendingMobile="";
+function douyinShowStep(n){
+  const s1=document.getElementById("douyinStep1"),s2=document.getElementById("douyinStep2");
+  if(s1)s1.style.display=n===1?"block":"none";
+  if(s2)s2.style.display=n===2?"block":"none";
+}
+document.getElementById("douyinAccts").addEventListener("click",function(e){
+  const b=e.target.closest("button[data-aid]");if(b)douyinSubmit(b.dataset.aid);
+});
+function douyinShowVerify(u){
+  const box=document.getElementById("douyinVerifyBtns"),a=document.getElementById("douyinVerifyBtn");
+  if(!box||!a)return;
+  if(u){a.href=u;box.style.display="flex";}else{box.style.display="none";a.removeAttribute("href");}
+}
+async function douyinSend(){
+  const phone=document.getElementById("douyinPhone").value.trim();
+  const st=document.getElementById("douyinStatus");
+  const btn=document.getElementById("douyinSendBtn");
+  if(!/^[0-9]{11}$/.test(phone)){st.textContent="请输入 11 位手机号";return;}
+  if(douyinCdTimer)return;
+  btn.disabled=true;st.textContent="正在发送短信验证码...";douyinShowVerify("");
+  try{
+    const r=await api("douyin/send_sms",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:curGame,mobile:phone})});
+    if(!r.ok){st.textContent=r.error||"发送失败";btn.disabled=false;if(r.verifyUrl)douyinShowVerify(r.verifyUrl);return;}
+    st.textContent="验证码已发送，请查收短信";
+    let sec=60;btn.textContent=sec+"s";
+    douyinCdTimer=setInterval(()=>{sec--;if(sec<=0){clearInterval(douyinCdTimer);douyinCdTimer=null;btn.disabled=false;btn.textContent="重新发送";}else btn.textContent=sec+"s";},1000);
+  }catch(e){st.textContent="请求异常："+e;btn.disabled=false;}
+}
+async function douyinSubmit(accId){
+  if(douyinBusy)return;
+  const isPick=typeof accId==="string"&&accId.length>0;
+  const phone=isPick?(douyinPendingMobile||document.getElementById("douyinPhone").value.trim()):document.getElementById("douyinPhone").value.trim();
+  const code=document.getElementById("douyinCode").value.trim();
+  const st=document.getElementById("douyinStatus");
+  const btn=document.getElementById("douyinLoginBtn");
+  if(!phone){st.textContent="请输入手机号";return;}
+  if(!isPick&&!code){st.textContent="请输入手机号和短信验证码";return;}
+  if(isPick&&!douyinPendingTicket){douyinShowStep(1);st.textContent="登录票据已失效，请重新发送短信验证码";return;}
+  douyinBusy=true;if(btn)btn.disabled=true;
+  st.textContent="正在校验验证码并登录...";douyinShowVerify("");
+  try{
+    const payload=isPick?{game:curGame,mobile:phone,ticket:douyinPendingTicket,relationId:accId}:{game:curGame,mobile:phone,smsCode:code};
+    const r=await api("douyin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    if(r&&r.needSelect){
+      douyinPendingTicket=r.ticket||"";
+      douyinPendingMobile=phone;
+      douyinShowStep(2);
+      const box=document.getElementById("douyinAccts");
+      const list=Array.isArray(r.accounts)?r.accounts:[];
+      box.innerHTML=list.map(a=>'<button type="button" class="uc-acct" data-aid="'+esc(a.accountId)+'">'+esc(a.label)+'</button>').join("");
+      st.textContent=list.length?"请选择一个账号完成登录":"未获取到可选账号，请返回重试";
+      return;
+    }
+    if(!r.ok){
+      st.textContent=r.error||"登录失败";
+      if(r.verifyUrl)douyinShowVerify(r.verifyUrl);
+      if(isPick&&(Number(r.code)===1306||Number(r.code)===1311)){douyinShowStep(1);douyinPendingTicket="";}
+      return;
+    }
+    curSelCh="douyin";
+    douyinPendingTicket="";
+    document.getElementById("douyinCode").value="";
+    st.textContent="登录成功："+(r.nick||"");
+    toast("抖音渠道服登录成功"+(r.nick?"："+r.nick:"")+"，请重启 "+curGameName);
+    if(douyinDoneTimer)clearTimeout(douyinDoneTimer);douyinDoneTimer=setTimeout(function(){douyinDoneTimer=null;closeDouyin();refresh();},800);
+  }catch(e){st.textContent="请求异常："+e;}
+  finally{douyinBusy=false;if(btn)btn.disabled=false;}
+}
+refresh();
+let diagOpen=false,diagBusy=false,diagTimer=null;
+function scheduleDiagNext(){
+  if(diagTimer){clearTimeout(diagTimer);diagTimer=null;}
+  if(!diagOpen)return;
+  diagTimer=setTimeout(function(){diagTimer=null;runDiagOnce();},10000);
+}
+async function runDiagOnce(){
+  if(!diagOpen||diagBusy)return;
+  if(typeof document!=="undefined"&&document.hidden){scheduleDiagNext();return;}
+  diagBusy=true;
+  const t=document.getElementById("skipText");
+  try{
+    const j=await api("diag_bundle");
+    if(j&&diagOpen&&t){
+      const i=j.info||null;
+      const d=new Date((i&&i.t)||0),p=function(n){return (n<10?'0':'')+n;};
+      const escQ=function(v){return String(v==null?'':v).replace(/</g,'&lt;');};
+      const qq=Array.isArray(j.qq)?j.qq:[],qp=Array.isArray(j.qqPoll)?j.qqPoll:[];
+      const pr=Array.isArray(j.probes)?j.probes:[],olog=Array.isArray(j.oppoLog)?j.oppoLog:[];
+      const qph=qp.length?'<div style="margin-top:8px;color:#555">QQ 扫码轮询（最近在下）：</div>'+qp.map(function(x){return '<div style="font-size:12px;color:#666">返回 '+escQ(x.code)+(x.msg?' ｜ '+escQ(x.msg):'')+'</div>';}).join(''):'';
+      const qh=qq.length?'<div style="margin-top:8px;color:#555">QQ 授权记录（最近在下）：</div>'+qq.map(function(x){return '<div style="font-size:12px;color:#666;word-break:break-all">'+escQ(x.p)+' ｜ 状态 '+escQ(x.st)+(x.r?' ｜ 已读到授权结果':'')+'</div>';}).join(''):'';
+      const phtml=pr.length?'<div style="margin-top:8px;color:#555">九游验证页记录：</div>'+pr.slice(-5).map(function(x){return '<div style="font-size:12px;color:#666;word-break:break-all">'+escQ(x.v)+'</div>';}).join(''):'';
+      const oph=olog.length?'<div style="margin-top:8px;color:#555">OPPO 登录页调用记录：</div>'+olog.slice(-16).map(function(x){return '<div style="font-size:12px;color:#666;word-break:break-all">'+escQ(x.m)+' ｜ '+escQ(String(x.p||'').slice(0,220))+'</div>';}).join(''):'';
+      const bodyHtml=(i?'<div style="color:#c62828;font-weight:600">'+escQ(i.game)+' 的游戏登录请求未被改写</div><div>'+escQ(i.reason)+'</div><div style="color:#8a8aa8;font-size:12px">时间：'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+'</div>':'')+(phtml||'')+qh+qph+oph;
+      t.innerHTML=bodyHtml||'<div style="color:#888">暂无异常诊断记录，登录请求均已被正常处理。</div>';
+    }
   }catch(e){
-    gb.disabled=false;
-    document.getElementById("qrStatus").textContent="请求异常："+e;
+    if(t&&diagOpen)t.innerHTML='<div style="color:#888">诊断读取较慢，稍后自动刷新。</div>';
+  }finally{
+    diagBusy=false;
+    scheduleDiagNext();
   }
 }
-function closeQr(){activeQrCh=null;qrDone=true;pollSeq++;polling=false;if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}if(pollAbort){try{pollAbort.abort();}catch(_){}pollAbort=null;}document.getElementById("qrModal").classList.remove("open");}
-let ucCdTimer=null,activeSmsCh="uc_platform",activeSmsName="九游";
+function toggleDiag(){
+  diagOpen=!diagOpen;
+  const t=document.getElementById("skipText"),b=document.getElementById("diagToggleBtn");
+  if(t)t.style.display=diagOpen?'block':'none';
+  if(b)b.textContent=diagOpen?'收起':'展开';
+  if(diagOpen){runDiagOnce();}else if(diagTimer){clearTimeout(diagTimer);diagTimer=null;}
+}
+(function(){
+  const dh=document.getElementById("diagHead"),db=document.getElementById("diagToggleBtn");
+  if(dh)dh.addEventListener("click",function(ev){ev.preventDefault();toggleDiag();});
+  document.addEventListener("visibilitychange",function(){
+    if(!document.hidden&&diagOpen){if(diagTimer){clearTimeout(diagTimer);diagTimer=null;}if(!diagBusy)runDiagOnce();}
+  });
+
+
+
+
+})();
+
+
+async function selectUcSub(sub){
+  try{var r=await api("uc_sub?sub="+encodeURIComponent(sub));toast(r&&r.ok?"已切换九游小号":((r&&(r.error||r.msg))||"切换失败"));}catch(e){toast("切换失败");}
+  refresh();
+}
+async function confirmQrGrant(){
+  var ch=activeQrCh;if(!ch)return;
+  var gb=document.getElementById("qrGrantBtn");if(gb)gb.disabled=true;
+  try{
+    var r=await api("qr/poll?ch="+encodeURIComponent(ch)+"&confirm=1");
+    if(r&&r.status==="ok"){
+      curSelCh=ch;
+      document.getElementById("qrStatus").textContent="登录成功："+(r.nick||"");
+      toast("登录成功，请重新登录 "+curGameName);
+      setTimeout(function(){closeQr();refresh();},900);
+    }else{
+      if(document.getElementById("qrStatus"))document.getElementById("qrStatus").textContent=(r&&(r.msg||r.error))||"授权未完成，请稍后重试";
+      if(gb)gb.disabled=false;
+    }
+  }catch(e){if(gb)gb.disabled=false;document.getElementById("qrStatus").textContent="请求异常："+e;}
+}
+function qrManualRefresh(){if(activeQrCh)openQr(activeQrCh,curGameName);}
+
 let m233Cap=null,m233CapBusy=false,m233CapTimer=null,m233Drag=null;
 function m233SetSlider(frac){
   const f=Math.max(0,Math.min(1,Number(frac)||0));
@@ -8080,322 +8787,8 @@ async function m233SubmitCaptcha(){
     st.textContent=r.error||"发送失败";if(btn)btn.disabled=false;
   }catch(e){m233CapBusy=false;if(thumb)thumb.classList.remove("busy");st.textContent="请求异常："+e;if(btn)btn.disabled=false;}
 }
-function openUc(ch,name){
-  m233HideCaptcha();
-  activeSmsCh=ch||"uc_platform";
-  activeSmsName=name||"九游";
-  document.getElementById("ucTitle").textContent=activeSmsName+"短信登录";
-  document.getElementById("ucCc").style.display=activeSmsCh==="uc_platform"?"":"none";
-  document.getElementById("ucStatus").textContent="";
-  document.getElementById("ucCode").value="";
-  document.getElementById("ucModal").classList.add("open");
-}
-function closeUc(){
-  if(ucCdTimer){clearInterval(ucCdTimer);ucCdTimer=null;}
-  m233HideCaptcha();
-  document.getElementById("ucSendBtn").disabled=false;
-  document.getElementById("ucSendBtn").textContent="发送验证码";
-  document.getElementById("ucModal").classList.remove("open");
-}
-async function ucSend(){
-  const phone=document.getElementById("ucPhone").value.trim();
-  const cc=document.getElementById("ucCc").value.trim()||"86";
-  if(!phone){document.getElementById("ucStatus").textContent="请输入手机号";return;}
-  if(activeSmsCh==="m233"&&!/^1[0-9]{10}$/.test(phone)){document.getElementById("ucStatus").textContent="请输入正确的 11 位手机号";return;}
-  const btn=document.getElementById("ucSendBtn");
-  btn.disabled=true;document.getElementById("ucStatus").textContent="正在发送验证码...";
-  if(activeSmsCh==="m233")m233HideCaptcha();
-  try{
-    const ep=activeSmsCh==="m233"?"m233/send_sms":"uc/send_sms";
-    const r=await api(ep,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:curGame,mobile:phone,countryCode:cc})});
-    if(activeSmsCh==="m233"&&r.needCaptcha){await m233ReloadCaptcha();return;}
-    if(!r.ok){document.getElementById("ucStatus").textContent=r.error||"发送失败";btn.disabled=false;return;}
-    ucStartCountdown(r.length);
-  }catch(e){document.getElementById("ucStatus").textContent="请求异常："+e;btn.disabled=false;}
-}
-async function ucSubmit(){
-  const phone=document.getElementById("ucPhone").value.trim();
-  const cc=document.getElementById("ucCc").value.trim()||"86";
-  const code=document.getElementById("ucCode").value.trim();
-  if(!phone||!code){document.getElementById("ucStatus").textContent="请输入手机号和验证码";return;}
-  if(activeSmsCh==="m233"&&!/^1[0-9]{10}$/.test(phone)){document.getElementById("ucStatus").textContent="请输入正确的 11 位手机号";return;}
-  document.getElementById("ucStatus").textContent="正在登录...";
-  try{
-    const ep=activeSmsCh==="m233"?"m233/login":"uc/login";
-    const body={game:curGame,mobile:phone,countryCode:cc,smsCode:code};
-    const r=await api(ep,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-    if(!r.ok){document.getElementById("ucStatus").textContent=r.error||"登录失败";return;}
-    curSelCh=activeSmsCh;clearVerifyChannel(activeSmsCh);
-    document.getElementById("ucStatus").textContent="登录成功："+(r.nick||"");
-    toast(activeSmsName+"登录成功，请重新登录 "+curGameName);setTimeout(()=>{closeUc();refresh();},800);
-  }catch(e){document.getElementById("ucStatus").textContent="请求异常："+e;}
-}
-(function(){
-  const thumb=document.getElementById("m233CapThumb"),track=document.getElementById("m233CapTrack");
-  if(!thumb||!track)return;
-  const startDrag=e=>{
-    if(!m233Cap||m233CapBusy)return;
-    const x=e.touches?e.touches[0].clientX:e.clientX;
-    m233Drag={startX:x,startFrac:m233Cap.frac||0};
-    if(e.cancelable)e.preventDefault();
-  };
-  const moveDrag=e=>{
-    if(!m233Drag||!m233Cap||m233CapBusy)return;
-    const x=e.touches?e.touches[0].clientX:e.clientX;
-    const maxThumb=Math.max(1,track.clientWidth-thumb.offsetWidth-4);
-    m233SetSlider(m233Drag.startFrac+(x-m233Drag.startX)/maxThumb);
-    if(e.cancelable)e.preventDefault();
-  };
-  const endDrag=()=>{if(!m233Drag)return;m233Drag=null;m233SubmitCaptcha();};
-  thumb.addEventListener("pointerdown",startDrag);
-  window.addEventListener("pointermove",moveDrag);
-  window.addEventListener("pointerup",endDrag);
-  window.addEventListener("pointercancel",endDrag);
-  const ph=document.getElementById("ucPhone");
-  if(ph)ph.addEventListener("input",()=>{if(activeSmsCh==="m233"&&m233Cap&&!ucCdTimer){const b=document.getElementById("ucSendBtn");if(b)b.disabled=false;}});
-})();
-let lastUpdateInfo=null,checkingUpdate=false,updateReqPromise=null;
-function fetchUpdateApi(force){
-  if(!force&&updateReqPromise)return updateReqPromise;
-  let ctrl=null,tm=null;
-  if(typeof AbortController!=="undefined"){
-    ctrl=new AbortController();
-    tm=setTimeout(()=>{try{ctrl.abort();}catch(_){}},8000);
-  }
-  const p=api(force?"check_update?force=1":"check_update",ctrl?{signal:ctrl.signal}:undefined).finally(()=>{
-    if(tm)clearTimeout(tm);
-    if(updateReqPromise===p)updateReqPromise=null;
-  });
-  updateReqPromise=p;
-  return p;
-}
-async function checkUpdate(force){
-  if(force&&checkingUpdate)return;
-  const btn=force?document.getElementById("chkUpdBtn"):null;
-  if(force){checkingUpdate=true;if(btn){btn.disabled=true;btn.textContent="检查中...";}toast("正在检查更新...");}
-  try{
-    const r=await fetchUpdateApi(Boolean(force));
-    if(r&&r.ok){lastUpdateInfo=r;const mb=document.getElementById("clMirrorBtn");if(mb&&r.mirrorUrl)mb.href=r.mirrorUrl;}
-    const el=document.getElementById("updBar");
-    if(!r||!r.ok){if(force)toast("检查更新失败，请稍后重试");return;}
-    if(!r.hasUpdate){
-      if(el)el.style.display="none";
-      if(force)toast(r.version?("已是最新版本 (v"+(r.currentVersion||r.version)+")"):"检查更新失败，请稍后重试");
-      return;
-    }
-    if(!el)return;
-    const tip=r.proxypinReimport
-      ?"本次更新涉及抓包规则变更，ProxyPin 请重新下载并导入配置"
-      :(r.configRequired
-        ?"本次更新涉及规则变更，请在客户端内点击更新模块/插件"
-        :(r.platform==="proxypin"?"请在 ProxyPin 中刷新脚本或重新导入配置":"请在客户端内点击更新模块/插件"));
-    const desc=(r.summary?r.summary+" · ":"")+tip;
-    el.innerHTML='<div class="upd-h"><span class="upd-t">发现新版本 v'+esc(r.version||r.notifyVersion)+'</span></div>'+
-      '<div class="upd-d">'+esc(desc)+'</div>'+
-      '<div class="upd-a"><button type="button" class="sm primary" id="updLogBtn">更新日志</button>'+
-      (r.mirrorUrl?'<a class="btn sm ghost" href="'+esc(r.mirrorUrl)+'" target="_blank" rel="noopener noreferrer">镜像下载 ↗</a>':'')+
-      '<a class="btn sm ghost" href="'+esc(r.url||"https://github.com/Lunaoc123/netease-android")+'" target="_blank" rel="noopener noreferrer">GitHub ↗</a>'+
-      '<button type="button" class="sm ghost" id="updDismissBtn">忽略</button></div>';
-    el.style.display="block";
-    const lb=document.getElementById("updLogBtn");
-    if(lb)lb.addEventListener("click",()=>openChangelog());
-    const db=document.getElementById("updDismissBtn");
-    if(db)db.addEventListener("click",()=>{
-      el.style.display="none";
-      api("dismiss_update?v="+encodeURIComponent(r.notifyVersion||r.version||"")).catch(()=>{});
-    });
-    if(force){toast("发现新版本 v"+(r.version||r.notifyVersion));el.scrollIntoView({behavior:"smooth",block:"nearest"});}
-  }catch(_){if(force)toast("检查更新失败，请稍后重试");}
-  finally{if(force){checkingUpdate=false;if(btn){btn.disabled=false;btn.textContent="检查更新";}}}
-}
-function renderUpdateNotes(r){
-  const ver=r&&(r.version||r.notifyVersion||r.currentVersion)||"";
-  const items=r&&Array.isArray(r.changelog)&&r.changelog.length?r.changelog:(r&&r.summary?[r.summary]:[]);
-  if(!items.length)return '<div class="cl-empty">暂未获取到当前版本更新日志</div>';
-  let out=ver?'<h3>v'+esc(ver)+' 更新内容</h3>':'';
-  out+='<ul>'+items.map(it=>'<li>'+esc(it)+'</li>').join("")+'</ul>';
-  if(r&&r.configRequired){
-    const hint=r.proxypinReimport
-      ?"注意：本次更新涉及抓包规则变更，ProxyPin 请重新下载并导入配置。"
-      :"注意：本次更新涉及规则变更，请在客户端内点击更新模块/插件。";
-    out+='<p style="margin:8px 0 2px;color:#b45309;font-weight:600">'+esc(hint)+'</p>';
-  }
-  return out;
-}
-async function openChangelog(){
-  const modal=document.getElementById("clModal"),body=document.getElementById("clBody");
-  if(!modal||!body)return;
-  modal.classList.add("open");
-  if(lastUpdateInfo&&(lastUpdateInfo.version||lastUpdateInfo.summary||(Array.isArray(lastUpdateInfo.changelog)&&lastUpdateInfo.changelog.length))){
-    body.innerHTML=renderUpdateNotes(lastUpdateInfo);
-    return;
-  }
-  body.innerHTML='<div class="cl-empty">正在加载更新日志...</div>';
-  try{
-    const r=await (updateReqPromise||fetchUpdateApi(true));
-    if(r&&r.ok){
-      lastUpdateInfo=r;
-      body.innerHTML=renderUpdateNotes(r);
-    }else{
-      body.innerHTML='<div class="cl-empty">暂无法获取更新日志，请稍后重试</div>';
-    }
-  }catch(e){
-    body.innerHTML='<div class="cl-empty">加载超时或失败，请稍后重试</div>';
-  }
-}
-function closeChangelog(){const m=document.getElementById("clModal");if(m)m.classList.remove("open");}
-refresh().then(()=>checkUpdate());
 
-var lastUpdInfo=null,autoPopupCfgVer=0,manualUpdBusy=false,clearCacheBusy=false;
-function openModalById(id){var m=document.getElementById(id);if(m)m.classList.add("open");}
-function closeModalById(id){var m=document.getElementById(id);if(m)m.classList.remove("open");}
-function renderImpChangelogHtml(items){
-  if(!Array.isArray(items)||!items.length)return '<div class="cl-note">暂无更新日志。</div>';
-  var h="";
-  for(var i=0;i<items.length;i++){
-    var it=items[i]||{};var arr=Array.isArray(it.items)?it.items:[];
-    h+='<div class="cl-entry"><div class="cl-head"><span>版本 '+esc(String(it.version||""))+'</span>'+(it.configRequired?'<span class="cl-badge cfg">需重新导入配置</span>':'')+(it.date?'<span class="cl-date">'+esc(it.date)+'</span>':'')+'</div><ul class="cl-list">';
-    for(var j=0;j<arr.length;j++)h+='<li>'+esc(String(arr[j]))+'</li>';
-    h+='</ul></div>';
-  }
-  return h;
-}
-function openImpUpdModal(info){
-  info=info||lastUpdInfo;if(!info)return;lastUpdInfo=info;
-  var bodyEl=document.getElementById("impUpdBody"),btnsEl=document.getElementById("impUpdBtns");
-  var desc=info.summary||"本次更新更换了拦截规则或三端模块配置，仅点「同步脚本」不会完全生效，必须重新获取并导入最新配置文件。";
-  var bh='<div style="font-size:13px;line-height:1.6;color:var(--text)">'+esc(desc)+'</div>'
-    +'<div style="font-size:12px;line-height:1.6;color:var(--muted);margin-top:8px">重新导入配置文件不会删除面板里已保存的登录账号。导入后点下方「我已重新导入」即可关闭提醒。</div>'
-    +'<a class="imp-link-row" href="'+esc(info.configDownloadUrl)+'" target="_blank" rel="noopener noreferrer">重新获取配置文件 ↗</a>'
-    +'<div style="font-size:12px;color:var(--muted);margin-top:10px">当前端脚本直链（便于核对脚本是否最新）：</div>'
-    +'<input class="imp-input" readonly value="'+esc(info.scriptDownloadUrl)+'" onclick="this.select()"/>';
-  var recentLogs=(info.changelog||[]).slice(0,1);
-  if(recentLogs.length)bh+='<div style="margin-top:10px;font-size:12px;font-weight:700;color:var(--text)">本次更新内容：</div>'+renderImpChangelogHtml(recentLogs);
-  if(bodyEl)bodyEl.innerHTML=bh;
-  if(btnsEl)btnsEl.innerHTML='<button type="button" class="btn sm primary" data-ua="confirm_cfg">我已重新导入，不再提醒</button><button type="button" class="btn sm" data-ua="dismiss_close">稍后提醒</button>';
-  openModalById("impUpdModal");
-}
-function renderUpdateNotice(info,manual){
-  if(!info||!info.ok)return;
-  lastUpdInfo=info;
-  var vt=document.getElementById("updCurVerTag");if(vt)vt.textContent=info.currentTag||"";
-  var box=document.getElementById("updateNoticeBox");
-  if(box){
-    if(info.needReimportBanner){
-      box.innerHTML='<div class="upd-banner imp"><div class="ub-title">重要更新：需重新获取并导入配置文件</div>'
-        +'<div class="ub-desc">'+esc(info.summary||"当前版本包含配置变更，仅同步脚本不会完全生效，请重新获取并导入配置文件。")+'</div>'
-        +'<div class="ub-btns"><a class="ub-btn primary" href="'+esc(info.configDownloadUrl)+'" target="_blank" rel="noopener noreferrer">重新获取配置文件 ↗</a>'
-        +'<button type="button" class="ub-btn" data-ua="confirm_cfg">我已重新导入</button>'
-        +'<button type="button" class="ub-btn" data-ua="open_imp">查看详情</button></div></div>';
-    }else if(info.hasNewVersion&&(manual||Number(info.dismissedNum||0)<Number(info.remoteNum||0))){
-      box.innerHTML='<div class="upd-banner"><div class="ub-title">发现新版本 '+esc(info.remoteTag||"")+'</div>'
-        +'<div class="ub-desc">当前 '+esc(info.currentTag||"")+' · 更新内容已写入更新日志，可查看详情</div>'
-        +'<div class="ub-btns"><button type="button" class="ub-btn primary" data-ua="open_imp">查看更新详情</button>'
-        +'<button type="button" class="ub-btn" data-ua="dismiss">忽略此版本</button></div></div>';
-    }else{box.innerHTML="";}
-  }
-  if(info.showAutoPopup&&Number(info.cfgVer||0)!==autoPopupCfgVer){autoPopupCfgVer=Number(info.cfgVer||0);openImpUpdModal(info);}
-}
-async function handleImpUpdateAction(act){
-  if(act==="open_imp"){openImpUpdModal(lastUpdInfo);return;}
-  if(act==="dismiss_close"){
-    closeModalById("impUpdModal");
-    var v2=String((lastUpdInfo&&lastUpdInfo.cfgVer)||(lastUpdInfo&&lastUpdInfo.notifyNum)||"");
-    try{await api("update/dismiss?v="+encodeURIComponent(v2));}catch(e){}
-    try{var r2=await api("update/changelog");if(r2&&r2.ok){r2.remoteOk=lastUpdInfo.remoteOk;renderUpdateNotice(r2,false);}}catch(e){}
-    return;
-  }
-  if(act==="dismiss"){
-    var v=String((lastUpdInfo&&lastUpdInfo.remoteNum)||"");
-    try{var r=await api("update/dismiss?v="+encodeURIComponent(v));if(r&&r.ok){r.remoteOk=lastUpdInfo.remoteOk;renderUpdateNotice(r,false);toast("已忽略该版本更新提示");}}catch(e){toast("操作失败，请稍后重试");}
-    return;
-  }
-  if(act==="confirm_cfg"){
-    var cv=String((lastUpdInfo&&lastUpdInfo.cfgVer)||"1334");
-    try{
-      var r3=await api("update/confirm_cfg?v="+encodeURIComponent(cv));
-      if(r3&&r3.ok){r3.remoteOk=lastUpdInfo.remoteOk;renderUpdateNotice(r3,false);closeModalById("impUpdModal");toast("已记录重新导入确认，本次配置提醒已关闭");}
-    }catch(e){toast("操作失败，请稍后重试");}
-  }
-}
-async function autoCheckUpdateOnce(){
-  try{var r=await api("update/check");if(r&&r.ok)renderUpdateNotice(r,false);}catch(e){}
-}
-async function clearWebCacheAction(){
-  if(clearCacheBusy)return;clearCacheBusy=true;
-  var btn=document.getElementById("clearWebCacheBtn");
-  if(btn){btn.disabled=true;btn.textContent="清理中...";}
-  var backendOk=false;
-  try{var r=await api("cache/clear",{cache:"no-store"});backendOk=!!(r&&r.ok);}catch(e){backendOk=false;}
-  try{if(window.caches&&typeof window.caches.keys==="function"){var ckeys=await window.caches.keys();for(var ci=0;ci<ckeys.length;ci++){try{await window.caches.delete(ckeys[ci]);}catch(e1){}}}}catch(e){}
-  try{await api("update/changelog");}catch(e){}
-  try{refresh();}catch(e){}
-  if(btn){btn.disabled=false;btn.textContent="已清理 ✓";}
-  if(backendOk){toast("已清除网页缓存，已保存账号不受影响");}else{toast("网页缓存已清理，面板缓存稍后自动重试");}
-  setTimeout(function(){if(btn){btn.disabled=false;btn.textContent="清除网页缓存";}clearCacheBusy=false;},1800);
-}
-function openSpoofPicker(){
-  var ov=document.getElementById("spoofModalOv");
-  if(!ov){
-    ov=document.createElement("div");ov.id="spoofModalOv";ov.className="modal";
-    ov.innerHTML='<div class="mbox" style="max-width:420px"><div class="title">设备型号伪装</div><div class="tip" style="margin:8px 0 12px;text-align:left">开启后登录请求中的设备型号、品牌与 UA 将统一伪装为所选机型（覆盖安卓 SDK 与 official 模式），重启游戏生效。</div><div id="spoofOpts"></div><div class="btns" style="margin-top:14px"><button type="button" class="btn sm" id="spoofCloseBtn">关闭</button></div></div>';
-    document.body.appendChild(ov);
-    ov.addEventListener("click",function(e){if(e.target===ov)ov.classList.remove("open");});
-    ov.querySelector("#spoofCloseBtn").onclick=function(){ov.classList.remove("open");};
-  }
-  var cur=(lastState&&lastState.deviceSpoof)||"off";
-  var opts=[{id:"off",label:"关闭伪装（默认真实设备参数）"},{id:"mi15",label:"小米 15（Android 15）"},{id:"mi18",label:"小米 18"}];
-  var box=ov.querySelector("#spoofOpts");
-  box.innerHTML=opts.map(function(o){return '<button type="button" class="btn sm '+(cur===o.id?"primary":"")+'" style="display:block;width:100%;margin-bottom:8px;text-align:left" data-sp="'+o.id+'">'+(cur===o.id?'✓ ':'')+o.label+'</button>';}).join("");
-  box.onclick=async function(e){
-    var b=e.target.closest("[data-sp]");if(!b)return;
-    var id=b.getAttribute("data-sp");
-    try{var r=await api("device_spoof?mode="+encodeURIComponent(id));if(r&&r.ok){ov.classList.remove("open");toast("设备伪装已切换，重启游戏后生效");refresh();}else toast("切换失败");}catch(err){toast("切换失败：网络异常");}
-  };
-  ov.classList.add("open");
-}
-function openDouyinModal(ch){
-  var ov=document.getElementById("dyModalOv");
-  if(!ov){
-    ov=document.createElement("div");ov.id="dyModalOv";ov.className="modal";
-    ov.innerHTML='<div class="mbox" style="max-width:420px"><div class="title">抖音渠道服登录</div><div class="tip" style="margin:8px 0;text-align:left">使用抖音服绑定的网易手机账号短信登录</div><input id="dyMobile" class="imp-input" style="margin-top:8px;font-size:15px;padding:10px" placeholder="请输入手机号" maxlength="11" inputmode="numeric"/><div id="dySmsRow" style="display:none;margin-top:8px;display:none;gap:8px"><input id="dyCode" class="imp-input" style="margin-top:0;font-size:15px;padding:10px;flex:1" placeholder="短信验证码" maxlength="8" inputmode="numeric"/></div><div id="dyStatus" class="status" style="margin-top:8px;font-size:12px;color:var(--muted)"></div><div class="btns" style="margin-top:14px"><button type="button" class="btn sm primary" id="dyMainBtn">发送验证码</button><button type="button" class="btn sm" id="dyCancelBtn">关闭</button></div></div>';
-    document.body.appendChild(ov);
-    ov.querySelector("#dyCancelBtn").onclick=function(){ov.classList.remove("open");};
-    ov.addEventListener("click",function(e){if(e.target===ov)ov.classList.remove("open");});
-  }
-  ov.classList.add("open");
-  var mobileIn=ov.querySelector("#dyMobile"),codeRow=ov.querySelector("#dySmsRow"),codeIn=ov.querySelector("#dyCode"),stEl=ov.querySelector("#dyStatus"),mainBtn=ov.querySelector("#dyMainBtn");
-  codeRow.style.display="none";stEl.textContent="";mainBtn.textContent="发送验证码";mainBtn.disabled=false;
-  mainBtn.onclick=async function(){
-    var m=String(mobileIn.value||"").trim();
-    if(!/^1\\d{10}$/.test(m)){stEl.textContent="请输入正确的 11 位手机号";return;}
-    mainBtn.disabled=true;
-    try{
-      if(mainBtn.textContent==="发送验证码"||mainBtn.textContent==="重新发送"){
-        stEl.textContent="正在发送短信验证码...";
-        var r=await fetch(PANEL_PREFIX+"/api/douyin/send_sms?game="+encodeURIComponent(curGame),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:curGame,mobile:m})});
-        var j=await r.json();
-        if(j&&j.ok){codeRow.style.display="flex";mainBtn.textContent="确认登录";stEl.textContent="验证码已发送，请查收短信";}else{stEl.textContent="发送失败："+((j&&j.error)||"请稍后重试");mainBtn.textContent="重新发送";}
-      }else{
-        var c=String(codeIn.value||"").trim();
-        if(!c){stEl.textContent="请输入短信验证码";mainBtn.disabled=false;return;}
-        stEl.textContent="正在登录抖音渠道服...";
-        var r2=await fetch(PANEL_PREFIX+"/api/douyin/login?game="+encodeURIComponent(curGame),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:curGame,mobile:m,smsCode:c})});
-        var j2=await r2.json();
-        if(j2&&j2.ok){ov.classList.remove("open");toast("抖音渠道登录成功，请重进游戏");setMode("douyin");refresh();}else{stEl.textContent="登录失败："+((j2&&(j2.error||j2.msg))||"请检查验证码");}
-      }
-    }catch(err){stEl.textContent="请求异常，请稍后重试";}
-    mainBtn.disabled=false;
-  };
-}
-(function initCustomFrontUi(){
-  var cb=document.getElementById("clearWebCacheBtn");if(cb)cb.addEventListener("click",clearWebCacheAction);
-  var sb=document.getElementById("spoofPickerBtn");if(sb)sb.addEventListener("click",openSpoofPicker);
-  var ub=document.getElementById("updateNoticeBox");if(ub)ub.addEventListener("click",function(e){var b=e.target.closest("[data-ua]");if(b)handleImpUpdateAction(b.getAttribute("data-ua"));});
-  var im=document.getElementById("impUpdModal");if(im)im.addEventListener("click",function(e){if(e.target===im)closeModalById("impUpdModal");var b=e.target.closest("[data-ua]");if(b)handleImpUpdateAction(b.getAttribute("data-ua"));});
-  setTimeout(function(){autoCheckUpdateOnce();},1200);
-})();
-
+refresh();
 </script></body></html>`;
     }
 
@@ -8467,6 +8860,22 @@ function openDouyinModal(ch){
             );
         }
 
+        if (pathStr === "/api/diag_bundle") {
+            let lastSkip = null;
+            try {
+                const rawSkip = context && context.session ? context.session["netease_last_skip"] : "";
+                if (rawSkip) lastSkip = typeof rawSkip === "string" ? JSON.parse(rawSkip) : rawSkip;
+            } catch (_) {}
+            if (!lastSkip && isPlainObject(state.lastSkipInfo)) lastSkip = state.lastSkipInfo;
+            return setJsonResponse(response, 200, {
+                ok: true,
+                info: isPlainObject(lastSkip) ? lastSkip : null,
+                qq: Array.isArray(state.diagQqLog) ? state.diagQqLog.slice(-6) : [],
+                qqPoll: Array.isArray(state.diagQqPoll) ? state.diagQqPoll.slice(-6) : [],
+                oppoLog: [],
+                probes: []
+            });
+        }
         if (pathStr === "/api/status") return setJsonResponse(response, 200, summarizeState(state, gid));
         if (pathStr === "/api/qr_remember") {
             const v = String(q.on || "").toLowerCase();
@@ -8861,9 +9270,9 @@ const DEVICE_SPOOF_PROFILES = {
         0x18,0xf0,0x7d,0xec,0x3a,0xdc,0x4d,0x20,0x79,0xee,0x5f,0x3e,0xd7,0xcb,0x39,0x48,
     ];
     const OUR_PLATFORM_ID = "proxypin";
-    const SCRIPT_TAG = "QQ-1334";
+    const SCRIPT_TAG = "QQ-1335";
     const SCRIPT_PREFIX = "QQ";
-    const RELEASE_CONFIG_REQUIRED = true;
+    const RELEASE_CONFIG_REQUIRED = false;
     const NAS_REMOTE_UPDATE_URL = "https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js";
     const GITHUB_FALLBACK_SCRIPT_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/proxypin/netease-ios-all-channels.js";
     const SCRIPT_DOWNLOAD_URL = "https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js";
@@ -8871,6 +9280,17 @@ const DEVICE_SPOOF_PROFILES = {
     const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
     const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
     const SCRIPT_CHANGELOG = [
+{
+    "version": "1335",
+    "date": "2026-12-28",
+    "configRequired": false,
+    "items": [
+      "原作者改掉",
+      "恢复 QQ-1333 液态玻璃面板外观与结构（含问题反馈交流群卡、内嵌设备伪装三按钮、游戏登录诊断卡、封面版徽章、三端远程更新订阅卡），保留作者 v2.1.4 完整未改动的 OPPO/vivo 原版二维码与协议。",
+      "重要更新弹窗下方红色按钮改为直接下载当前端最新 .js 脚本附件（走 NAS 强制附件下载，不再打开文本网页），顶部更新横幅按钮同步改为直接下载 JS。",
+      "保留国密 SM3/SM4、小米设备伪装、抖音渠道、验活小圆钮、清除网页缓存、更新日志，并补齐荣耀授权确认、233乐园滑块验证与九游小号下拉切换。"
+    ]
+  },
   {
     "version": "1334",
     "date": "2026-12-28",

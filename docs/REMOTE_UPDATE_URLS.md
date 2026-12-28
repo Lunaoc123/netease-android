@@ -12,22 +12,22 @@
 
 ## 各平台链接明细
 
-### 1. ProxyPin（当前脚本 `QQ-1334`）
+### 1. ProxyPin（当前脚本 `QQ-1335`）
 - 导入配置（订阅 JSON）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json`
 - 远程更新网址（`remoteUrl`）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`
 - 纯脚本下载（等价路径）：`https://luna.2609026.xyz/script.js`
 
-### 2. Quantumult X（当前脚本 `QX-1334`）
+### 2. Quantumult X（当前脚本 `QX-1335`）
 - 重写订阅（`.conf`）：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1334`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1335`
 
-### 3. Shadowrocket（当前脚本 `SR-1334`）
+### 3. Shadowrocket（当前脚本 `SR-1335`）
 - 模块订阅（`.sgmodule`）：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1334`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1335`
 
-### 4. Loon（当前脚本 `LN-1334`）
+### 4. Loon（当前脚本 `LN-1335`）
 - 插件订阅（`.plugin`）：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1334`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1335`
 - Loon 插件已包含抖音接口 `/netease-panel/api/(?:uc|m233|douyin)/` 的 `requires-body=true` 规则，确保九游、233乐园与抖音短信登录参数正确传递。
 
 ## 仓库内直连脚本（GitHub Raw 备用）
@@ -48,7 +48,8 @@
 
 远端版本与通知清单（GitHub Raw，面板自动读取，无需手动访问）：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json
 
-## 当前版本说明（`1334`）
+## 当前版本说明（`1335`）
 
-- 已同步作者最新原版 `v2.1.4`，OPPO 与 vivo 扫码二维码完整保留作者原版实现、未经修改。
-- 本次变更了 ProxyPin 拦截正则（官方域段兼容 `?game=` 查询串、移除旧自研域）及三端配置（脚本版本参数与 Loon 抖音 `requires-body=true` 组），属于重要更新（`configRequired: true`）：旧版面板会自动弹出「重新获取配置文件」通知并展示常驻横幅，提供上方对应端的直达下载链接。
+- 恢复 QQ-1333 液态玻璃面板外观与卡片布局（紫粉/渐变毛玻璃、内嵌设备伪装三按钮、交流群与问题反馈卡、游戏登录诊断折叠卡、三端远程更新订阅卡、清除网页缓存、验活圆钮、更新日志），保留作者 v2.1.4 完整未改动的 OPPO/vivo 原版二维码后端与国密、设备伪装、抖音、清除缓存后端。
+- 本次为纯 JS 更新（拦截规则与三端配置规则与 1334 一致），`configRequired: false`，旧版面板直接「同步脚本」即可升级到 1335 液态玻璃面板，不会弹出强制重新导入配置提示。
+- 重要更新弹窗首段为「原作者改掉」，下方红色链接与更新链接直达 NAS `/netease/dl/<平台>.js` 强制附件下载路由，点击直接下载保存 `.js` 脚本文件，不再打开纯文本页面。

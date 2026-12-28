@@ -1,36 +1,47 @@
 {
   "schema": 1,
-  "version": "1334",
-  "notifyVersion": "1334",
+  "version": "1335",
+  "notifyVersion": "1335",
   "configVersion": "1334",
-  "configRequired": true,
+  "configRequired": false,
   "updatedAt": "2026-12-28",
-  "summary": "【重要更新：需重新获取并导入配置文件】脚本已升级至作者最新原版 v2.1.4，OPPO/vivo 完整采用原版二维码（未做任何修改），修复旧版 OPPO 扫码异常与 vivo 进官服问题；保留国密 QQ UA、设备伪装、抖音渠道、液态玻璃、验活圆钮与清除缓存。因拦截规则与三端配置已变更，仅点「同步脚本」无法完全生效，请点击下方按钮重新获取并导入配置文件！",
+  "summary": "原作者改掉",
   "versions": {
-    "proxypin": "QQ-1334",
-    "quantumultx": "QX-1334",
-    "shadowrocket": "SR-1334",
-    "loon": "LN-1334"
+    "proxypin": "QQ-1335",
+    "quantumultx": "QX-1335",
+    "shadowrocket": "SR-1335",
+    "loon": "LN-1335"
   },
   "urls": {
     "proxypin": {
-      "config": "https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json",
+      "config": "https://luna.2609026.xyz/netease/dl/proxypin.js",
       "script": "https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js"
     },
     "quantumultx": {
-      "config": "https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf",
+      "config": "https://luna.2609026.xyz/netease/dl/quantumultx.js",
       "script": "https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js"
     },
     "shadowrocket": {
-      "config": "https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule",
+      "config": "https://luna.2609026.xyz/netease/dl/shadowrocket.js",
       "script": "https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js"
     },
     "loon": {
-      "config": "https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin",
+      "config": "https://luna.2609026.xyz/netease/dl/loon.js",
       "script": "https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js"
     }
   },
   "changelog": [
+    {
+      "version": "1335",
+      "date": "2026-12-28",
+      "configRequired": false,
+      "items": [
+        "原作者改掉",
+        "恢复 QQ-1333 液态玻璃面板外观与结构（含问题反馈交流群卡、内嵌设备伪装三按钮、游戏登录诊断卡、封面版徽章、三端远程更新订阅卡），保留作者 v2.1.4 完整未改动的 OPPO/vivo 原版二维码与协议。",
+        "重要更新弹窗下方红色按钮改为直接下载当前端最新 .js 脚本附件（走 NAS 强制附件下载，不再打开文本网页），顶部更新横幅按钮同步改为直接下载 JS。",
+        "保留国密 SM3/SM4、小米设备伪装、抖音渠道、验活小圆钮、清除网页缓存、更新日志，并补齐荣耀授权确认、233乐园滑块验证与九游小号下拉切换。"
+      ]
+    },
     {
       "version": "1334",
       "date": "2026-12-28",
