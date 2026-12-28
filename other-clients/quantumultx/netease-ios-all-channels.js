@@ -1754,6 +1754,10 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
             deviceSpoof: "off",
             games: {},
             pendingBridgeQr: null,
+            lastBridgeQr: null,
+            oppoQrCookieJar: null,
+            oppoQrCtx: null,
+            oppoLog: [],
             pendingOppoWeb: null,
             lastQrSauth: null,
             lastQrChannel: null,
@@ -1796,6 +1800,10 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
                 deviceSpoof: normalizeDeviceSpoofMode(parsed.deviceSpoof),
                 games,
                 pendingBridgeQr: isPlainObject(parsed.pendingBridgeQr) ? parsed.pendingBridgeQr : null,
+                lastBridgeQr: isPlainObject(parsed.lastBridgeQr) ? parsed.lastBridgeQr : null,
+                oppoQrCookieJar: isPlainObject(parsed.oppoQrCookieJar) ? parsed.oppoQrCookieJar : null,
+                oppoQrCtx: isPlainObject(parsed.oppoQrCtx) ? parsed.oppoQrCtx : null,
+                oppoLog: Array.isArray(parsed.oppoLog) ? parsed.oppoLog : [],
                 pendingOppoWeb: isPlainObject(parsed.pendingOppoWeb) ? parsed.pendingOppoWeb : null,
                 lastQrSauth: isPlainObject(parsed.lastQrSauth) ? parsed.lastQrSauth : null,
                 lastQrChannel: isPlainObject(parsed.lastQrChannel) ? parsed.lastQrChannel : null,
@@ -3543,61 +3551,200 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
         const game = getGame(gid);
         const cfg = getChannelCfg(gid, "oppo");
         if (!cfg) throw new Error("当前游戏未配置 OPPO 渠道");
-        if (!isPlainObject(loginResp) || !isPlainObject(loginResp.accountToken)) {
-            throw new Error("OPPO 登录响应缺少 accountToken");
+        if (!isPlainObject(loginResp) && typeof loginResp !== "string") throw new Error("登录响应格式不正确");
+        if (typeof loginResp === "string") {
+            try { const pj = JSON.parse(loginResp); if (isPlainObject(pj)) loginResp = pj; } catch (_) {}
         }
-        const idToken = String(loginResp.accountToken.idToken || "");
-        const ssoid = String(loginResp.ssoid || "");
-        if (!idToken || !ssoid) throw new Error("OPPO 登录响应不完整");
-
-        let dev = ensureOppoDevice(state, gid, String(loginResp.deviceId || ""));
-        const authResp = await oppoAuthorizeOpenAccount(dev, idToken);
-        if (!authResp || authResp.success !== true) {
-            throw new Error("OPPO OpenAccount 授权失败");
+        if (isPlainObject(loginResp) && isPlainObject(loginResp.loginResp)) loginResp = loginResp.loginResp;
+        if (isPlainObject(loginResp) && isPlainObject(loginResp.data)) {
+            const d0 = loginResp.data;
+            if ((!loginResp.accountToken && !loginResp.secondaryTokenMap && !loginResp.ssoid) || isPlainObject(d0.loginResp)) {
+                loginResp = isPlainObject(d0.loginResp) ? d0.loginResp : d0;
+            }
         }
-        const serverDevId = isPlainObject(authResp.data) ? String(authResp.data.deviceId || "") : "";
-        if (serverDevId) {
-            loginResp.deviceId = serverDevId;
-            dev = ensureOppoDevice(state, gid, serverDevId);
-        }
-
-        const cred = {
-            loginResp,
-            authorized: true,
-            updatedAt: Date.now(),
+        const parseObj = (v) => {
+            if (isPlainObject(v)) return Object.assign({}, v);
+            if (typeof v === "string") { try { const pj = JSON.parse(v); if (isPlainObject(pj)) return Object.assign({}, pj); } catch (_) {} }
+            return null;
         };
-        const sdkVer = parseInt(cfg.sdk_version, 10) || 6070105;
-        const secondaryToken = oppoPickSecondaryToken(cred);
-        let displayNick = ssoid;
+        const mergeSecMap = (base, extra) => {
+            const out = Object.assign({}, isPlainObject(base) ? base : {});
+            if (isPlainObject(extra)) for (const k of Object.keys(extra)) { if (extra[k] && !out[k]) out[k] = String(extra[k]); }
+            return out;
+        };
+        const withTimeout = (p, ms, label) => Promise.race([
+            p,
+            new Promise((_, rej) => setTimeout(() => rej(new Error(label + "_timeout")), ms)),
+        ]);
 
-        if (secondaryToken && cfg.package_name) {
+        let lr = Object.assign({}, isPlainObject(loginResp) ? loginResp : {});
+        let at = parseObj(lr.accountToken || lr.account_token) || {};
+        if (!at.idToken && lr.idToken) at.idToken = String(lr.idToken);
+        if (!at.idToken && lr.id_token) at.idToken = String(lr.id_token);
+        if (!at.accessToken && lr.accessToken) at.accessToken = String(lr.accessToken);
+        if (!at.refreshToken && lr.refreshToken) at.refreshToken = String(lr.refreshToken);
+        if (at.accessToken && !at.idToken) at.idToken = String(at.accessToken);
+        lr.accountToken = at;
+        let secMap = mergeSecMap(lr.secondaryTokenMap, null);
+        if (!Object.keys(secMap).length) secMap = mergeSecMap(parseObj(lr.secondaryTokenMap), null);
+        if (!lr.ssoid && (lr.ssoId || lr.sso_id)) lr.ssoid = String(lr.ssoId || lr.sso_id);
+        if (!lr.ssoid && at.ssoid) lr.ssoid = String(at.ssoid);
+
+        try {
+            const poCk = (isPlainObject(state.pendingOppoWeb) && state.pendingOppoWeb.gameId === gid && isPlainObject(state.pendingOppoWeb.openAccountResp) && (Date.now() - Number(state.pendingOppoWeb.checkpointAt || 0) < 1800000)) ? state.pendingOppoWeb : null;
+            if (poCk) {
+                const cLr = poCk.openAccountResp;
+                if (!lr.secondaryTokenMap || !Object.keys(lr.secondaryTokenMap || {}).length) {
+                    const cs = mergeSecMap(cLr.secondaryTokenMap || poCk.secondaryTokenMap, null);
+                    if (Object.keys(cs).length) lr.secondaryTokenMap = cs;
+                }
+                if (!isPlainObject(lr.accountToken)) lr.accountToken = {};
+                if (!lr.accountToken.refreshToken && cLr.accountToken && cLr.accountToken.refreshToken) lr.accountToken.refreshToken = String(cLr.accountToken.refreshToken);
+                if (!lr.ssoid && cLr.ssoid) lr.ssoid = String(cLr.ssoid);
+            }
+        } catch (_) {}
+
+        const t0Oppo = Date.now();
+        const budgetOppoMs = 20000;
+        const remOppo = (ms) => Math.max(800, Math.min(Number(ms) || 8000, budgetOppoMs - (Date.now() - t0Oppo)));
+
+        let dev = ensureOppoDevice(state, gid, String(lr.deviceId || ""));
+        const gs = getGameState(state, gid);
+        const prevCred = getChannelCred(gs, "oppo");
+        const idToken = String((lr.accountToken && lr.accountToken.idToken) || "");
+        let authorizeErr = "";
+        if (idToken) {
             try {
-                const loginRes = await oppoCallGameSdkLogin(cfg.package_name, secondaryToken, dev, sdkVer);
-                if (loginRes.userName) displayNick = loginRes.userName;
-                const roleRes = await oppoCallGameSdkLatestRole(cfg.package_name, secondaryToken, dev, sdkVer);
-                const acctList = roleRes.accounts.length > 0 ? roleRes.accounts : loginRes.fallbackAccounts;
-                if (acctList.length > 0) {
-                    const fmt = oppoFormatRoleAccounts(acctList);
-                    cred.subAccounts = fmt.subAccounts;
-                    const sorted = acctList.slice().sort((a, b) => (b.loginTime || 0) - (a.loginTime || 0));
-                    const best = sorted[0];
-                    cred.chosenAccountId = best.accountId;
-                    if (fmt.labelMap[best.accountId]) displayNick = fmt.labelMap[best.accountId];
+                const authResp = await withTimeout(oppoAuthorizeOpenAccount(dev, idToken), remOppo(8500), "authorize");
+                if (authResp && authResp.success === true && isPlainObject(authResp.data)) {
+                    const ad = authResp.data;
+                    secMap = mergeSecMap(parseObj(ad.secondaryTokenMap), secMap);
+                    const refreshTok = String(ad.refreshToken || ad.refresh_token || "");
+                    if (refreshTok && !lr.accountToken.refreshToken) lr.accountToken.refreshToken = refreshTok;
+                    if (ad.accessToken && !lr.accountToken.accessToken) lr.accountToken.accessToken = String(ad.accessToken);
+                    for (const k of ["primaryToken", "refreshTicket"]) if (ad[k] && !lr[k]) lr[k] = String(ad[k]);
+                    if (!lr.ssoid && ad.ssoid) lr.ssoid = String(ad.ssoid);
+                    const serverDevId = String(ad.deviceId || "");
+                    if (serverDevId) { lr.deviceId = serverDevId; dev = ensureOppoDevice(state, gid, serverDevId); }
+                } else {
+                    authorizeErr = String((authResp && authResp.error && (authResp.error.code || authResp.error.message)) || (authResp && authResp.code) || "unknown");
+                }
+            } catch (eA) {
+                authorizeErr = String(eA && eA.message || eA || "err").slice(0, 80);
+            }
+        }
+        if (Object.keys(secMap).length) lr.secondaryTokenMap = secMap;
+
+        let secondaryToken = oppoPickSecondaryToken({ loginResp: lr });
+        let refreshErr = "";
+        if (!secondaryToken && lr.accountToken && lr.accountToken.refreshToken) {
+            try {
+                const refreshResp = await withTimeout(oppoRefreshOpenAccount(dev, lr), remOppo(6500), "refresh");
+                if (refreshResp && refreshResp.success === true && isPlainObject(refreshResp.data)) {
+                    const d = refreshResp.data;
+                    const rm = parseObj(d.secondaryTokenMap);
+                    if (rm) {
+                        secMap = mergeSecMap(secMap, rm);
+                        lr.secondaryTokenMap = mergeSecMap(lr.secondaryTokenMap, secMap);
+                    }
+                    if (d.refreshToken) lr.accountToken.refreshToken = String(d.refreshToken);
+                    if (d.accessToken) lr.accountToken.accessToken = String(d.accessToken);
+                    if (d.deviceId) { lr.deviceId = String(d.deviceId); dev = ensureOppoDevice(state, gid, lr.deviceId); }
+                    secondaryToken = oppoPickSecondaryToken({ loginResp: lr });
+                } else {
+                    refreshErr = String((refreshResp && refreshResp.code) || (refreshResp && refreshResp.msg) || "refresh_fail");
+                }
+            } catch (eR) { refreshErr = String(eR && eR.message || eR || "refresh_err").slice(0, 80); }
+        }
+        if (!secondaryToken) {
+            throw new Error("OPPO 未取得游戏登录令牌" + (authorizeErr ? "（授权:" + authorizeErr + "）" : (refreshErr ? "（刷新:" + refreshErr + "）" : "")) + "，请重试");
+        }
+
+        try {
+            const prevPo = (isPlainObject(state.pendingOppoWeb) && state.pendingOppoWeb.gameId === gid) ? state.pendingOppoWeb : {};
+            state.pendingOppoWeb = {
+                gameId: gid,
+                createdAt: Number(prevPo.createdAt || Date.now()),
+                mode: prevPo.mode || "qr",
+                openAccountResp: Object.assign({}, lr, { secondaryTokenMap: mergeSecMap(secMap, lr.secondaryTokenMap) }),
+                secondaryTokenMap: mergeSecMap(secMap, lr.secondaryTokenMap),
+                ssoid: lr.ssoid || "",
+                deviceId: String(lr.deviceId || (dev && dev.deviceId) || ""),
+                checkpointAt: Date.now(),
+            };
+            saveState(state);
+        } catch (_) {}
+
+        const sdkVer = parseInt(cfg.sdk_version, 10) || 6070105;
+        const tryGameLogin = async (tok) => {
+            try {
+                const r = await withTimeout(oppoCallGameSdkLogin(cfg.package_name, tok, dev, sdkVer), remOppo(8500), "game_login");
+                const okRes = r && (r.code === undefined || r.code === null || String(r.code) === "200") && r.ticket;
+                return { ok: !!okRes, r, err: okRes ? "" : ("code=" + (r && r.code) + " " + String((r && (r.msg || r.message)) || "")).trim() };
+            } catch (e) { return { ok: false, r: null, err: String(e && e.message || e || "err").slice(0, 90) }; }
+        };
+        const startRoleList = (tokR) => withTimeout(oppoCallGameSdkLatestRole(cfg.package_name, tokR, dev, sdkVer), Math.max(1500, Math.min(5000, budgetOppoMs - (Date.now() - t0Oppo))), "role_list").catch(() => ({ accounts: [] }));
+        let rolePromise = startRoleList(secondaryToken);
+        let attempt = await tryGameLogin(secondaryToken);
+        if (!attempt.ok && lr.accountToken && lr.accountToken.refreshToken && (budgetOppoMs - (Date.now() - t0Oppo)) > 5500) {
+            try {
+                const r2 = await withTimeout(oppoRefreshOpenAccount(dev, lr), remOppo(4500), "refresh2");
+                if (r2 && r2.success === true && isPlainObject(r2.data)) {
+                    const rm2 = parseObj(r2.data.secondaryTokenMap);
+                    if (rm2) {
+                        secMap = mergeSecMap(secMap, rm2);
+                        lr.secondaryTokenMap = mergeSecMap(lr.secondaryTokenMap, secMap);
+                    }
+                    if (r2.data.refreshToken) lr.accountToken.refreshToken = String(r2.data.refreshToken);
+                    if (r2.data.deviceId) { lr.deviceId = String(r2.data.deviceId); dev = ensureOppoDevice(state, gid, lr.deviceId); }
+                    const sec2 = oppoPickSecondaryToken({ loginResp: lr });
+                    if (sec2 && sec2 !== secondaryToken) {
+                        secondaryToken = sec2;
+                        rolePromise = startRoleList(secondaryToken);
+                        attempt = await tryGameLogin(secondaryToken);
+                    }
                 }
             } catch (_) {}
         }
+        const loginRes = attempt.r;
+        if (!attempt.ok || !loginRes || !loginRes.ticket) {
+            throw new Error("OPPO 游戏登录换票失败（" + (attempt.err || "无游戏票据") + "），请重新登录");
+        }
 
-        cred.nick = displayNick;
-        const gs = getGameState(state, gid);
+        let roleRes = { accounts: [] };
+        try {
+            const rr = await withTimeout(Promise.resolve(rolePromise), remOppo(4500), "role_list_wait");
+            if (isPlainObject(rr) && Array.isArray(rr.accounts)) roleRes = rr;
+        } catch (_) {}
+        let acctList = roleRes.accounts.length > 0 ? roleRes.accounts : (Array.isArray(loginRes.fallbackAccounts) ? loginRes.fallbackAccounts : []);
+        if (acctList.length === 0 && isPlainObject(prevCred) && prevCred.ssoid && lr.ssoid && prevCred.ssoid === lr.ssoid && Array.isArray(prevCred.subAccounts) && prevCred.subAccounts.length > 0) {
+            acctList = prevCred.subAccounts.map((x, idx) => ({ accountId: String(x.subOpenId || ""), accountName: "", roleName: String(x.nickName || ""), loginTime: Date.now() - idx })).filter((x) => x.accountId);
+        }
+        if (acctList.length === 0) throw new Error("OPPO 已换得票据但未获取到游戏角色，请确认该账号已在当前游戏创建角色后再登录");
+
+        const cred = {
+            loginResp: lr,
+            ssoid: lr.ssoid || "",
+            authorized: true,
+            updatedAt: Date.now(),
+        };
+        cred.secondaryTokenMap = mergeSecMap(secMap, lr.secondaryTokenMap);
+        const fmt = oppoFormatRoleAccounts(acctList);
+        cred.subAccounts = fmt.subAccounts;
+        const sorted = acctList.slice().sort((a, b) => (b.loginTime || 0) - (a.loginTime || 0));
+        const best = sorted[0];
+        cred.chosenAccountId = best.accountId;
+        cred.nick = fmt.labelMap[best.accountId] || loginRes.userName || lr.nick || lr.accountName || lr.ssoid || best.accountId;
+
         saveChannelCred(gs, "oppo", cred);
         gs.activeMode = "oppo";
         state.panelGame = gid;
         state.pendingOppoWeb = null;
         saveState(state);
-        notify((game ? game.name : gid) + " OPPO 登录成功", displayNick, "已切换当前模式为 OPPO");
+        notify((game ? game.name : gid) + " OPPO 登录成功", cred.nick, "已切换当前模式为 OPPO");
         return {
             ok: true,
-            nick: displayNick,
+            nick: cred.nick,
             redirectUrl: PANEL_BASE + "?game=" + encodeURIComponent(gid) + "&msg=oppo_ok",
         };
     }
@@ -5727,6 +5874,7 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
                             mode: gs.activeMode,
                             createdAt: Date.now(),
                         };
+                        state.lastBridgeQr = Object.assign({}, state.pendingBridgeQr);
                         saveState(state);
                         obj.query_interval = 1;
                         obj.scanner_guide_text = "正在自动注入安卓渠道服 (" + gs.activeMode + ")，无需扫码...";
@@ -5745,48 +5893,71 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
 
     async function handleMpayQrQuery() {
         const url = String($request.url || "");
-        const uuid = getUrlQueryParam(url, "uuid");
+        const reqUuid = extractMpayBridgeUuid($request, url);
         const state = loadState();
         const pb = state.pendingBridgeQr;
-        const pbGameId = isPlainObject(pb) ? String(pb.gameId || "") : "";
-        const isArmed =
-            Boolean(uuid) &&
-            isPlainObject(pb) &&
-            pb.uuid === uuid &&
-            Boolean(pbGameId) &&
-            Date.now() - Number(pb.createdAt || 0) < 120000 &&
-            isQrBridgeReady(state, pbGameId);
+        let pbGameId = isPlainObject(pb) ? String(pb.gameId || "") : "";
+        const pbCreatedAt = isPlainObject(pb) ? Number(pb.createdAt || 0) : 0;
+        const pbValid = isPlainObject(pb) && Boolean(pbGameId) && Date.now() - pbCreatedAt < 120000 && isQrBridgeReady(state, pbGameId);
+        const lb = isPlainObject(state.lastBridgeQr) ? state.lastBridgeQr : null;
+        const lbGameId = lb ? String(lb.gameId || "") : "";
+        const lbValid = Boolean(lb && lbGameId) && Date.now() - Number(lb.createdAt || 0) < 120000 && isQrBridgeReady(state, lbGameId);
+
+        const uuid = reqUuid || (pbValid ? String(pb.uuid || "") : (lbValid ? String(lb.uuid || "") : ""));
+        if (!pbValid && lbValid && lbGameId) pbGameId = lbGameId;
+
+        const reqGameRaw = getUrlQueryParam(url, "jf_game_id") || getUrlQueryParam(url, "game_id");
+        const reqSid = reqGameRaw ? shortMpayGameId(reqGameRaw) : "";
 
         const up = await fetchDirect(url, $request.method || "GET", $request.headers, $request.body);
-        if (!isArmed || Number(up.statusCode) !== 200 || typeof up.body !== "string") {
-            return sendEcho(up, up.body);
-        }
+        if (reqSid && getGame(reqSid) && pbGameId && reqSid !== pbGameId) return sendEcho(up, up.body);
 
-        let outBody = up.body;
+        const uuidMatched =
+            pbValid ? (String(pb.uuid || "") === uuid || !reqUuid) :
+            (lbValid ? (String(lb.uuid || "") === uuid || !reqUuid) : false);
+        const isArmed = Boolean(uuid) && Boolean(pbGameId) && uuidMatched && (pbValid || lbValid);
+        if (!isArmed) return sendEcho(up, up.body);
+
+        const statusCode = Number(up && up.statusCode || 0);
+        const rawBody = up && typeof up.body === "string" ? up.body : "";
         try {
-            const obj = JSON.parse(up.body);
-            if (isPlainObject(obj)) {
-                const origKeys = Object.keys(obj).join(",");
-                delete obj.code;
-                delete obj.reason;
-                const qrObj = isPlainObject(obj.qrcode) ? obj.qrcode : {};
-                qrObj.status = 2;
-                qrObj.uuid = uuid;
-                qrObj.valid = 1;
-                obj.qrcode = qrObj;
-                obj.login_info = {
-                    login_channel: "netease",
-                    code: BRIDGE_CODE_PREFIX + uuid,
-                };
-                state.pendingBridgeQr = Object.assign({}, pb, { confirmedAt: Date.now() });
-                saveState(state);
-                outBody = JSON.stringify(obj);
-                log("mpay qr_query", "autoBridge=confirmed game=" + pbGameId + " origKeys=" + origKeys);
+            let obj = null;
+            if (statusCode === 200 && rawBody) {
+                try { const parsed = JSON.parse(rawBody); if (isPlainObject(parsed)) obj = parsed; } catch (_) {}
             }
+            if (!obj) obj = {};
+            const origKeys = Object.keys(obj).join(",");
+            delete obj.code;
+            delete obj.reason;
+            const qrObj = isPlainObject(obj.qrcode) ? obj.qrcode : {};
+            qrObj.status = 2;
+            qrObj.uuid = uuid;
+            qrObj.valid = 1;
+            obj.qrcode = qrObj;
+            obj.login_info = {
+                login_channel: "netease",
+                code: BRIDGE_CODE_PREFIX + uuid,
+            };
+            if (isPlainObject(state.pendingBridgeQr) && String(state.pendingBridgeQr.uuid || "") === uuid) {
+                state.pendingBridgeQr = Object.assign({}, state.pendingBridgeQr, { confirmedAt: Date.now() });
+            } else if (!isPlainObject(state.pendingBridgeQr)) {
+                const srcRec = (pbValid ? pb : lb) || {};
+                state.pendingBridgeQr = {
+                    uuid: uuid,
+                    gameId: pbGameId,
+                    mode: String(srcRec.mode || getGameState(state, pbGameId).activeMode || ""),
+                    createdAt: Date.now(),
+                    confirmedAt: Date.now(),
+                };
+            }
+            state.lastBridgeQr = Object.assign({}, lb || {}, { uuid, gameId: pbGameId, createdAt: (lb && lb.createdAt) || Date.now(), confirmedAt: Date.now() });
+            saveState(state);
+            log("mpay qr_query", "autoBridge=confirmed game=" + pbGameId + " origKeys=" + origKeys + (statusCode === 200 ? "" : " (http=" + statusCode + ")"));
+            return jsonReply(200, obj);
         } catch (e) {
             log("mpay qr_query err", String(e && e.message ? e.message : e));
         }
-        return sendEcho(up, outBody);
+        return sendEcho(up, rawBody);
     }
 
     async function handleMpayExchangeToken() {
@@ -5796,15 +5967,23 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
         const pb = state.pendingBridgeQr;
         const pbGameId = isPlainObject(pb) ? String(pb.gameId || "") : "";
         const reqGameId = shortMpayGameId(getUrlQueryParam(url, "jf_game_id") || getUrlQueryParam(url, "game_id"));
-        const bridgeGameId = (reqGameId && getGame(reqGameId)) ? reqGameId : pbGameId;
+        const lbEx = isPlainObject(state.lastBridgeQr) ? state.lastBridgeQr : null;
+        const lbExGameId = lbEx ? String(lbEx.gameId || "") : "";
+        const bridgeGameId = (reqGameId && getGame(reqGameId)) ? reqGameId : (pbGameId || lbExGameId);
         const hasPlainBridge = url.indexOf(BRIDGE_CODE_PREFIX) !== -1 || bodyStr.indexOf(BRIDGE_CODE_PREFIX) !== -1;
         const hasArmedBridge =
-            isPlainObject(pb) &&
-            Number(pb.confirmedAt || 0) > 0 &&
-            Date.now() - Number(pb.confirmedAt) < 15000 &&
-            Boolean(bridgeGameId) &&
-            (!reqGameId || !pbGameId || reqGameId === pbGameId) &&
-            isQrBridgeReady(state, bridgeGameId);
+            (isPlainObject(pb) &&
+                Number(pb.confirmedAt || 0) > 0 &&
+                Date.now() - Number(pb.confirmedAt) < 90000 &&
+                Boolean(bridgeGameId) &&
+                (!reqGameId || !pbGameId || reqGameId === pbGameId) &&
+                isQrBridgeReady(state, bridgeGameId)) ||
+            (Boolean(lbEx) &&
+                Number(lbEx.confirmedAt || 0) > 0 &&
+                Date.now() - Number(lbEx.confirmedAt) < 90000 &&
+                Boolean(lbExGameId) &&
+                (!reqGameId || reqGameId === lbExGameId) &&
+                isQrBridgeReady(state, lbExGameId));
 
         if ((hasPlainBridge || hasArmedBridge) && bridgeGameId && isQrBridgeReady(state, bridgeGameId)) {
             const gs = getGameState(state, bridgeGameId);
@@ -5998,7 +6177,17 @@ const QQ_UA_SM_KEY_PARTS = ["nt-sm4-7c2e", "b9a4-5d10", "Qm#2pL8x"];
 
         const state = loadState();
         const gs = getGameState(state, pathGameId);
-        const mode = gs.activeMode || "ios";
+        let mode = gs.activeMode || "ios";
+        if (mode === "official" || mode === "ios") {
+            const brRec = getActiveBridgeRecord(state, pathGameId);
+            if (brRec && isBridgeSauthPayload(payload)) {
+                const brMode = String(brRec.mode || "");
+                if (brMode && brMode !== "official" && brMode !== "ios" &&
+                    getChannelCfg(pathGameId, brMode) && getChannelCred(gs, brMode)) {
+                    mode = brMode;
+                }
+            }
+        }
         const recentQrCh =
             isPlainObject(state.lastQrChannel) &&
             (!state.lastQrChannel.gameId || state.lastQrChannel.gameId === pathGameId) &&
@@ -6597,7 +6786,7 @@ body{background:linear-gradient(155deg,#eef2ff 0%,#f5f3ff 38%,#ecfeff 100%) fixe
   <div id="list"><div class="card" style="text-align:center;color:var(--muted);font-size:13px">加载中...</div></div>
   <div class="fb-bar"><a class="fb-btn" href="https://wejot.pro/6404nazh" target="_blank" rel="noopener noreferrer">问题反馈</a><a class="fb-btn" href="https://qm.qq.com/q/Ndo1DG5w4M" target="_blank" rel="noopener noreferrer">QQ 交流群</a><a class="fb-btn" href="https://v.douyin.com/group/503373568153" target="_blank" rel="noopener noreferrer">抖音交流群</a></div>
   <div class="card remote-update-card" id="remoteUpdateCard" style="margin-top:10px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.68);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.85);box-shadow:0 4px 18px rgba(0,0,0,.04)"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><span style="font-size:13px;font-weight:600;color:#1f2937">远程更新与订阅</span><a href="https://luna.2609026.xyz/" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#1677ff;text-decoration:none">NAS 更新中心 ↗</a></div><div style="margin-top:6px"><div style="font-size:11px;color:#5b6472;margin-bottom:3px">重写引用订阅地址（.conf）</div><div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap"><input type="text" readonly="readonly" value="https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf" onclick="this.select()" style="flex:1 1 180px;min-width:0;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.8);color:#1f2937;box-sizing:border-box"><button type="button" data-url="https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf" onclick="var u=this.getAttribute('data-url');var self=this;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){self.textContent='已复制 ✓'},function(){prompt('请复制地址',u)})}else{prompt('请复制地址',u)}" style="flex:0 0 auto;padding:6px 12px;font-size:12px;border:none;border-radius:8px;background:#1677ff;color:#fff;cursor:pointer">复制</button></div></div><div style="margin-top:6px"><div style="font-size:11px;color:#5b6472;margin-bottom:3px">远程更新脚本地址（script-path）</div><div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap"><input type="text" readonly="readonly" value="https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js" onclick="this.select()" style="flex:1 1 180px;min-width:0;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.8);color:#1f2937;box-sizing:border-box"><button type="button" data-url="https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js" onclick="var u=this.getAttribute('data-url');var self=this;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){self.textContent='已复制 ✓'},function(){prompt('请复制地址',u)})}else{prompt('请复制地址',u)}" style="flex:0 0 auto;padding:6px 12px;font-size:12px;border:none;border-radius:8px;background:#1677ff;color:#fff;cursor:pointer">复制</button></div></div><div style="font-size:11px;color:#6b7280;margin-top:7px">由香港服务器 NAS 分发 · 远程更新已接入新域名 https://luna.2609026.xyz/</div><div style="margin-top:8px;padding-top:7px;border-top:1px dashed rgba(0,0,0,.08)"><div style="font-size:11px;color:#5b6472;margin-bottom:3px">GitHub 备用脚本下载直链（NAS 断线时备用）</div><div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap"><input type="text" readonly="readonly" value="https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/quantumultx/netease-ios-all-channels.js" onclick="this.select()" style="flex:1 1 180px;min-width:0;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.8);color:#1f2937;box-sizing:border-box"><button type="button" data-url="https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/quantumultx/netease-ios-all-channels.js" onclick="var u=this.getAttribute('data-url');var self=this;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){self.textContent='已复制 ✓'},function(){prompt('请复制地址',u)})}else{prompt('请复制地址',u)}" style="flex:0 0 auto;padding:6px 12px;font-size:12px;border:none;border-radius:8px;background:#1677ff;color:#fff;cursor:pointer">复制</button></div><div style="font-size:10px;color:#6b7280;margin-top:5px;line-height:1.5">NAS 断线时可先用上方 .js 直链下载脚本备用；订阅更新仍以上方 NAS 地址为准，NAS 恢复后切回主线路即可。 <a href="https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/quantumultx/netease-ios-all-channels.js" target="_blank" rel="noopener noreferrer" style="color:#1677ff;text-decoration:none">打开备用直链 ↗</a></div></div></div>
-  <div class="foot">脚本版本 QX-1323（部分功能由 AI 生成存在版本不稳定因素） ｜ 切换模式或账号后，划掉游戏后台重开生效；第三方渠道服请点「渠道服秒登(扫码)」。<br>此版本为原作者修改版本 ｜ 原作者：<a href="https://github.com/Naptila/netease-android" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Naptila</a></div>
+  <div class="foot">脚本版本 QX-1328（部分功能由 AI 生成存在版本不稳定因素） ｜ 切换模式或账号后，划掉游戏后台重开生效；第三方渠道服请点「渠道服秒登(扫码)」。<br>此版本为原作者修改版本 ｜ 原作者：<a href="https://github.com/Naptila/netease-android" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Naptila</a></div>
 </div>
 <div class="modal" id="qrModal"><div class="mbox">
   <div class="title" id="qrTitle">扫码登录</div>
@@ -6983,6 +7172,272 @@ refresh();
 </script></body></html>`;
     }
 
+    // OPPO QR login (usercenter-sdk scheme, same-origin panel host)
+    const OPPO_QR_PAGE_JS = "var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw\"code length overflow. (\"+o.getLengthInBits()+\">\"+8*u+\")\";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||\"Byte\"){case\"Numeric\":e=M(t);break;case\"Alphanumeric\":e=x(t);break;case\"Byte\":e=m(t);break;case\"Kanji\":e=L(t);break;default:throw\"mode:\"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+\",\"+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e=\"\";e+='<table style=\"',e+=\" border-width: 0px; border-style: none;\",e+=\" border-collapse: collapse;\",e+=\" padding: 0px; margin: \"+(r=void 0===r?4*t:r)+\"px;\",e+='\">',e+=\"<tbody>\";for(var n=0;n<f.getModuleCount();n+=1){e+=\"<tr>\";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style=\"',e+=\" border-width: 0px; border-style: none;\",e+=\" border-collapse: collapse;\",e+=\" padding: 0px; margin: 0px;\",e+=\" width: \"+t+\"px;\",e+=\" height: \"+t+\"px;\",e+=\" background-color: \",e+=f.isDark(n,o)?\"#000000\":\"#ffffff\",e+=\";\",e+='\"/>';e+=\"</tr>\"}return e+=\"</tbody>\",e+=\"</table>\"},f.createSvgTag=function(t,r,e,n){var o={};\"object\"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e=\"string\"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||\"qrcode-description\":null,(n=\"string\"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||\"qrcode-title\":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l=\"\";for(c=\"l\"+t+\",0 0,\"+t+\" -\"+t+\",0 0,-\"+t+\"z \",l+='<svg version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\"',l+=o.scalable?\"\":' width=\"'+g+'px\" height=\"'+g+'px\"',l+=' viewBox=\"0 0 '+g+\" \"+g+'\" ',l+=' preserveAspectRatio=\"xMinYMin meet\"',l+=n.text||e.text?' role=\"img\" aria-labelledby=\"'+y([n.id,e.id].join(\" \").trim())+'\"':\"\",l+=\">\",l+=n.text?'<title id=\"'+y(n.id)+'\">'+y(n.text)+\"</title>\":\"\",l+=e.text?'<description id=\"'+y(e.id)+'\">'+y(e.text)+\"</description>\":\"\",l+='<rect width=\"100%\" height=\"100%\" fill=\"white\" cx=\"0\" cy=\"0\"/>',l+='<path d=\"',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+=\"M\"+(i*t+r)+\",\"+u+c);return l+='\" stroke=\"transparent\" fill=\"black\"/>',l+=\"</svg>\"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1})},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o=\"\";return o+=\"<img\",o+=' src=\"',o+=f.createDataURL(t,r),o+='\"',o+=' width=\"',o+=n,o+='\"',o+=' height=\"',o+=n,o+='\"',e&&(o+=' alt=\"',o+=y(e),o+='\"'),o+=\"/>\"};var y=function(t){for(var r=\"\",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case\"<\":r+=\"&lt;\";break;case\">\":r+=\"&gt;\";break;case\"&\":r+=\"&amp;\";break;case'\"':r+=\"&quot;\";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={\"██\":\"█\",\"█ \":\"▀\",\" █\":\"▄\",\"  \":\" \"},l={\"██\":\"▀\",\"█ \":\"▀\",\" █\":\" \",\"  \":\" \"},h=\"\";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i=\"█\",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=\" \"),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=\" \":i+=\"█\",h+=t<1&&r+1>=c?l[i]:g[i];h+=\"\\n\"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join(\"▀\"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join(\"██\"),l=Array(t+1).join(\"  \"),h=\"\",s=\"\";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s=\"\",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+\"\\n\"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?\"black\":\"white\",t.fillRect(o*r,n*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw\"eof\";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+\" != \"+r;return i}(),n=\"?\".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];\"number\"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw\"bad maskPattern:\"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw\"mode:\"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw\"mode:\"+t}else{if(!(r<41))throw\"type:\"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw\"mode:\"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw\"glog(\"+t+\")\";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+\"/\"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw\"bad rs block @ typeNumber:\"+e+\"/errorCorrectionLevel:\"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if(\"0\"<=t&&t<=\"9\")return t.charCodeAt(0)-\"0\".charCodeAt(0);throw\"illegal char :\"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if(\"0\"<=t&&t<=\"9\")return t.charCodeAt(0)-\"0\".charCodeAt(0);if(\"A\"<=t&&t<=\"Z\")return t.charCodeAt(0)-\"A\".charCodeAt(0)+10;switch(t){case\" \":return 36;case\"$\":return 37;case\"%\":return 38;case\"*\":return 39;case\"+\":return 40;case\"-\":return 41;case\".\":return 42;case\"/\":return 43;case\":\":return 44;default:throw\"illegal char :\"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw\"sjis not supported.\";!function(){var t=n(\"友\");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw\"sjis not supported.\"}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw\"illegal char at \"+(e+1)+\"/\"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw\"illegal char at \"+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r=\"\";r+=\"[\";for(var e=0;e<t.length;e+=1)e>0&&(r+=\",\"),r+=t[e];return r+=\"]\"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw\"unexpected end of file./\"+o}var t=r.charAt(e);if(e+=1,\"=\"==t)return o=0,-1;t.match(/^\\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw\"c:\"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString(\"GIF87a\"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(\",\"),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(\";\")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw\"length over\";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw\"dup key:\"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n=\"\",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw\"n:\"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+=\"=\"},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),\"data:image/gif;base64,\"+u};return t}();qrcode.stringToBytesFuncs[\"UTF-8\"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){\"function\"==typeof define&&define.amd?define([],t):\"object\"==typeof exports&&(module.exports=t())}(function(){return qrcode});\n(function(){\n  if (window.__oppoQrClient) return;\n  var BASE = 'https://id-cn.heytap.com';\n  var RSA_PUB = 'MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDpgSW5VkZ6/xvh+wMXezrOokNdiupuvuMj4RVJy44byWDupl4H37z907A26RVdFzMeyLUQB4rsDIaXdxCODlljWW+/K96uF5MsDtOFUBw7VlOclIjcYTv/YDQEul8JoXoOuy1Yf3b5sbTpTuVTcl97tAuLJ8PoGe2K7N3B1eUQqQIDAQAB';\n  var CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz123456789';\n  var APPKEY = '4iAEb620alQ8s8c8ss8o0K8sS';\n  var SECRET = '80620774fE983aab1E8C564e3f213b62';\n  var enc = new TextEncoder();\n  var dec = new TextDecoder();\n\n  function b64enc(buf){ var u = new Uint8Array(buf), s = ''; for (var i=0;i<u.length;i++) s += String.fromCharCode(u[i]); return btoa(s); }\n  function b64dec(s){ var bin = atob(s), u = new Uint8Array(bin.length); for (var i=0;i<bin.length;i++) u[i] = bin.charCodeAt(i); return u; }\n  function randHex(n){ var u = new Uint8Array(n), h=''; crypto.getRandomValues(u); for (var i=0;i<u.length;i++) h += ('0'+u[i].toString(16)).slice(-2); return h; }\n  function randChars(n){ var u = new Uint8Array(n), s=''; crypto.getRandomValues(u); for (var i=0;i<n;i++) s += CHARS[u[i]%CHARS.length]; return s; }\n  function traceId(){ return 'LG_' + randChars(33); }\n  function md5hex(str){\n    function rl(n,c){ return (n<<c)|(n>>>(32-c)); }\n    function au(x,y){ var l=(x&0xFFFF)+(y&0xFFFF), m=(x>>16)+(y>>16)+(l>>16); return (m<<16)|(l&0xFFFF); }\n    function cmn(q,a,b,x,s,t){ return au(rl(au(au(a,q),au(x,t)),s),b); }\n    function ff(a,b,c,d,x,s,t){ return cmn((b&c)|((~b)&d),a,b,x,s,t); }\n    function gg(a,b,c,d,x,s,t){ return cmn((b&d)|(c&(~d)),a,b,x,s,t); }\n    function hh(a,b,c,d,x,s,t){ return cmn(b^c^d,a,b,x,s,t); }\n    function ii(a,b,c,d,x,s,t){ return cmn(c^(b|(~d)),a,b,x,s,t); }\n    var bytes = enc.encode(str), len = bytes.length, nblk = ((len+8)>>6)+1, blks = new Array(nblk*16);\n    for (var i=0;i<nblk*16;i++) blks[i]=0;\n    for (i=0;i<len;i++) blks[i>>2] |= bytes[i] << ((i%4)*8);\n    blks[len>>2] |= 0x80 << ((len%4)*8);\n    blks[nblk*16-2] = len*8;\n    var a=1732584193,b=-271733879,c=-1732584194,d=271733878;\n    for (i=0;i<blks.length;i+=16){\n      var oa=a,ob=b,oc=c,od=d;\n      a=ff(a,b,c,d,blks[i],7,-680876936); d=ff(d,a,b,c,blks[i+1],12,-389564586); c=ff(c,d,a,b,blks[i+2],17,606105819); b=ff(b,c,d,a,blks[i+3],22,-1044525330);\n      a=ff(a,b,c,d,blks[i+4],7,-176418897); d=ff(d,a,b,c,blks[i+5],12,1200080426); c=ff(c,d,a,b,blks[i+6],17,-1473231341); b=ff(b,c,d,a,blks[i+7],22,-45705983);\n      a=ff(a,b,c,d,blks[i+8],7,1770035416); d=ff(d,a,b,c,blks[i+9],12,-1958414417); c=ff(c,d,a,b,blks[i+10],17,-42063); b=ff(b,c,d,a,blks[i+11],22,-1990404162);\n      a=ff(a,b,c,d,blks[i+12],7,1804603682); d=ff(d,a,b,c,blks[i+13],12,-40341101); c=ff(c,d,a,b,blks[i+14],17,-1502002290); b=ff(b,c,d,a,blks[i+15],22,1236535329);\n      a=gg(a,b,c,d,blks[i+1],5,-165796510); d=gg(d,a,b,c,blks[i+6],9,-1069501632); c=gg(c,d,a,b,blks[i+11],14,643717713); b=gg(b,c,d,a,blks[i],20,-373897302);\n      a=gg(a,b,c,d,blks[i+5],5,-701558691); d=gg(d,a,b,c,blks[i+10],9,38016083); c=gg(c,d,a,b,blks[i+15],14,-660478335); b=gg(b,c,d,a,blks[i+4],20,-405537848);\n      a=gg(a,b,c,d,blks[i+9],5,568446438); d=gg(d,a,b,c,blks[i+14],9,-1019803690); c=gg(c,d,a,b,blks[i+3],14,-187363961); b=gg(b,c,d,a,blks[i+8],20,1163531501);\n      a=gg(a,b,c,d,blks[i+13],5,-1444681467); d=gg(d,a,b,c,blks[i+2],9,-51403784); c=gg(c,d,a,b,blks[i+7],14,1735328473); b=gg(b,c,d,a,blks[i+12],20,-1926607734);\n      a=hh(a,b,c,d,blks[i+5],4,-378558); d=hh(d,a,b,c,blks[i+8],11,-2022574463); c=hh(c,d,a,b,blks[i+11],16,1839030562); b=hh(b,c,d,a,blks[i+14],23,-35309556);\n      a=hh(a,b,c,d,blks[i+1],4,-1530992060); d=hh(d,a,b,c,blks[i+4],11,1272893353); c=hh(c,d,a,b,blks[i+7],16,-155497632); b=hh(b,c,d,a,blks[i+10],23,-1094730640);\n      a=hh(a,b,c,d,blks[i+13],4,681279174); d=hh(d,a,b,c,blks[i],11,-358537222); c=hh(c,d,a,b,blks[i+3],16,-722521979); b=hh(b,c,d,a,blks[i+6],23,76029189);\n      a=hh(a,b,c,d,blks[i+9],4,-640364487); d=hh(d,a,b,c,blks[i+12],11,-421815835); c=hh(c,d,a,b,blks[i+15],16,530742520); b=hh(b,c,d,a,blks[i+2],23,-995338651);\n      a=ii(a,b,c,d,blks[i],6,-198630844); d=ii(d,a,b,c,blks[i+7],10,1126891415); c=ii(c,d,a,b,blks[i+14],15,-1416354905); b=ii(b,c,d,a,blks[i+5],21,-57434055);\n      a=ii(a,b,c,d,blks[i+12],6,1700485571); d=ii(d,a,b,c,blks[i+3],10,-1894986606); c=ii(c,d,a,b,blks[i+10],15,-1051523); b=ii(b,c,d,a,blks[i+1],21,-2054922799);\n      a=ii(a,b,c,d,blks[i+8],6,1873313359); d=ii(d,a,b,c,blks[i+15],10,-30611744); c=ii(c,d,a,b,blks[i+6],15,-1560198380); b=ii(b,c,d,a,blks[i+13],21,1309151649);\n      a=ii(a,b,c,d,blks[i+4],6,-145523070); d=ii(d,a,b,c,blks[i+11],10,-1120210379); c=ii(c,d,a,b,blks[i+2],15,718787259); b=ii(b,c,d,a,blks[i+9],21,-343485551);\n      a=au(a,oa); b=au(b,ob); c=au(c,oc); d=au(d,od);\n    }\n    function hex(v){ var s=''; for (var i=0;i<4;i++) s += ('0'+((v>>(i*8))&0xFF).toString(16)).slice(-2); return s; }\n    return hex(a)+hex(b)+hex(c)+hex(d);\n  }\n  function sortedObj(o){ var r={}; Object.keys(o||{}).sort().forEach(function(k){ r[k]=o[k]; }); return r; }\n\n  function getStableDeviceId(){\n    try {\n      var k = '_oppo_qr_device_id';\n      var v = localStorage.getItem(k) || '';\n      if (!/^[0-9a-f]{32}$/.test(v)) { v = randHex(16); localStorage.setItem(k, v); }\n      return v;\n    } catch (e) { return randHex(16); }\n  }\n  function makeCtx(){\n    return { key: randChars(16), iv: randChars(16), deviceId: getStableDeviceId(), traceId: traceId(), encKey: '', encIv: '', pubPromise: null };\n  }\n  async function ensureKeys(ctx){\n    if (ctx.encKey && ctx.encIv) return;\n    if (!ctx.pubPromise){\n      var der = b64dec(RSA_PUB);\n      ctx.pubPromise = crypto.subtle.importKey('spki', der, {name:'RSA-OAEP', hash:'SHA-1'}, false, ['encrypt']);\n    }\n    var pub = await ctx.pubPromise;\n    var ek = await crypto.subtle.encrypt({name:'RSA-OAEP'}, pub, enc.encode(ctx.key));\n    var eiv = await crypto.subtle.encrypt({name:'RSA-OAEP'}, pub, enc.encode(ctx.iv));\n    ctx.encKey = b64enc(ek); ctx.encIv = b64enc(eiv);\n  }\n  async function encryptBody(ctx, plain){\n    await ensureKeys(ctx);\n    var k = await crypto.subtle.importKey('raw', enc.encode(ctx.key), {name:'AES-CTR'}, false, ['encrypt']);\n    var ct = await crypto.subtle.encrypt({name:'AES-CTR', counter: enc.encode(ctx.iv), length: 64}, k, enc.encode(plain));\n    return ctx.encKey + '.' + ctx.encIv + '.' + b64enc(ct);\n  }\n  async function decryptResp(ctx, b64){\n    var k = await crypto.subtle.importKey('raw', enc.encode(ctx.key), {name:'AES-CTR'}, false, ['decrypt']);\n    var pt = await crypto.subtle.decrypt({name:'AES-CTR', counter: enc.encode(ctx.iv), length: 64}, k, b64dec(b64));\n    return dec.decode(pt);\n  }\n  async function hmacSign(plain, t){\n    var str = 'requestBody=' + md5hex(plain) + '&requestTime=' + t + '&signAlgorithm=HMAC1_SK' + APPKEY;\n    var k = await crypto.subtle.importKey('raw', enc.encode(SECRET), {name:'HMAC', hash:'SHA-1'}, false, ['sign']);\n    var sig = await crypto.subtle.sign('HMAC', k, enc.encode(str));\n    return b64enc(sig);\n  }\n\n  async function api(ctx, path, data, extraHeaders, opts){\n    var plain = JSON.stringify(data);\n    var t = String(Date.now());\n    var body = await encryptBody(ctx, plain);\n    var headers = {\n      'accept': 'application/json, text/plain, */*',\n      'content-type': 'application/json;charset=UTF-8',\n      'x-web-client-type': 'pc',\n      'x-app-traceid': ctx.traceId || (ctx.traceId = traceId()),\n      'x-timezone': 'GMT+8',\n      'x-requesttime': t,\n      'x-sign-key': APPKEY,\n      'x-biz-appkey': 'TZeSXfQXxrCyjhvARaVrmw',\n      'x-app-fromht': 'true',\n      'x-envelope-version': 'V1',\n      'x-app-deviceid': ctx.deviceId,\n      'x-device-brand': 'HEYTAP',\n      'x-app-overseaclient': 'false',\n      'x-app-acappkey': 'CuGsbe6HdAe6vDBHFew2Di',\n      'x-device-clienttype': 'WEB',\n      'x-sign': await hmacSign(plain, t)\n    };\n    if (extraHeaders) Object.keys(extraHeaders).forEach(function(k){ headers[k.toLowerCase()] = extraHeaders[k]; });\n\n    // Official interceptor order: HMAC sign computed first, then bspWwas.random receives FULL headers and plain data object\n    var eulerMark = '';\n    if (path === '/identity/v1/authn/check' && !(opts && opts.noBsp)) {\n      try {\n        var eh = await bspRandomSafe('POST', sortedObj(data), BASE + path, Object.assign({}, headers));\n        if (eh && typeof eh === 'object') {\n          Object.keys(eh).forEach(function(k){ if (eh[k] !== undefined && eh[k] !== null) headers[k] = String(eh[k]); });\n          eulerMark = eh['x-euler-const'] ? 'ok' : 'partial';\n        } else {\n          eulerMark = 'raw';\n        }\n      } catch (ee) { eulerMark = { _eulerErr: String(ee) }; }\n    }\n\n    var canDirect = (typeof location !== 'undefined' && (location.origin === BASE || location.hostname === 'muc.heytap.com'));\n    var lastErr = null;\n    if (canDirect && !(ctx && ctx._preferBridge)) {\n      var directHeaders = Object.assign({}, headers);\n      try { delete directHeaders['x-app']; } catch (e) {}\n      var directFailed = false;\n      for (var dAttempt = 0; dAttempt < 2; dAttempt++) {\n        var acD = (typeof AbortController !== 'undefined') ? new AbortController() : null;\n        var toD = setTimeout(function(){ try { if (acD) acD.abort(); } catch(e){} }, 10000);\n        try {\n          var dopts = { method:'POST', credentials:'include', cache:'no-store', headers: directHeaders, body: body };\n          if (acD) dopts.signal = acD.signal;\n          var rD = await fetch(BASE + path, dopts);\n          var txtD = await rD.text();\n          if (!txtD && rD.status !== 204) txtD = '';\n          clearTimeout(toD);\n          if (txtD.charAt(0) === '{') {\n            try {\n              var jo = JSON.parse(txtD);\n              if (jo && typeof jo === 'object' && path === '/identity/v1/authn/check') jo._euler = eulerMark;\n              return jo;\n            } catch (pe) {}\n          }\n          if (txtD) {\n            try {\n              var jd = JSON.parse(await decryptResp(ctx, txtD));\n              if (jd && typeof jd === 'object' && path === '/identity/v1/authn/check') jd._euler = eulerMark;\n              return jd;\n            } catch (de) { return { _http: rD.status, _raw: txtD.slice(0, 200) }; }\n          }\n          return { _http: rD.status, _empty: true };\n        } catch (eD) {\n          clearTimeout(toD);\n          lastErr = eD;\n          directFailed = true;\n          if (dAttempt === 0) await new Promise(function(r){ setTimeout(r, 250); });\n        }\n      }\n      if (directFailed) {\n        if (ctx) ctx._preferBridge = true;\n        try { if (window.__oppoLog) window.__oppoLog('QR_direct_failed_use_bridge', String(lastErr && lastErr.message || lastErr).slice(0, 90)); } catch(e){}\n      }\n    }\n\n    var onMuc = (typeof location !== 'undefined' && location.hostname === 'muc.heytap.com');\n    var canBridge = !!window.__oppoPanelFrame || onMuc || (typeof location !== 'undefined' && location.pathname.indexOf('/netease-panel') === 0);\n    var status = 200, txt = '';\n    if (canBridge) {\n      var payload = JSON.stringify({ path:path, headers:headers, body:body });\n      var bj = null;\n      var bridgeBase = (typeof window !== 'undefined' && typeof window.__oppoBridgeBase === 'string' && window.__oppoBridgeBase) ? window.__oppoBridgeBase : 'https://safe.heytap.com/__np_oppo_bridge';\n      if (bridgeBase.charAt(0) !== '/') bridgeBase = 'https://safe.heytap.com/__np_oppo_bridge';\n      var bUrl = bridgeBase + '/qr_api';\n      for (var attempt = 0; attempt < 3 && !bj; attempt++) {\n        var ac = (typeof AbortController !== 'undefined') ? new AbortController() : null;\n        var to = setTimeout(function(){ try { if (ac) ac.abort(); } catch(e){} }, 9000);\n        try {\n          var bopts = { method:'POST', cache:'no-store', headers:{'Content-Type':'text/plain'}, body: payload };\n          if (ac) bopts.signal = ac.signal;\n          var br = await fetch(bUrl + '?t=' + Date.now() + '_' + attempt, bopts);\n          var bt = await br.text();\n          var tmp = null;\n          try { tmp = JSON.parse(bt); } catch(e){}\n          if (!tmp) throw new Error('桥接响应异常 HTTP ' + (br.status || '?'));\n          if (tmp.ok !== true) throw new Error(String(tmp.error || 'bridge failed').slice(0, 100));\n          bj = tmp;\n        } catch (fe) {\n          lastErr = fe;\n          if (attempt < 2) await new Promise(function(r){ setTimeout(r, 400); });\n        } finally { clearTimeout(to); }\n      }\n      if (bj) { status = Number(bj.status || 200); txt = String(bj.body || ''); }\n    }\n    if (!txt) {\n      if (lastErr) throw (lastErr instanceof Error ? lastErr : new Error(String(lastErr)));\n      return { _http: status, _empty: true };\n    }\n    if (txt.charAt(0) === '{') { try { return JSON.parse(txt); } catch(e){} }\n    try { return JSON.parse(await decryptResp(ctx, txt)); } catch(e) { return { _http: status, _raw: txt.slice(0,200) }; }\n  }\n\n  var bspPromise = null;\n  function withBspTimeout(p, ms, tag){\n    return Promise.race([\n      Promise.resolve(p),\n      new Promise(function(_, rej){ setTimeout(function(){ rej(new Error(tag || 'bsp_timeout')); }, ms); })\n    ]);\n  }\n  async function ensureBsp(){\n    if (!window.bspWwas || typeof window.bspWwas.random !== 'function'){\n      await withBspTimeout(new Promise(function(res, rej){\n        var s = document.createElement('script');\n        s.src = 'https://id.heytap.com/assets/js/bspWwas.js';\n        s.onload = res; s.onerror = function(){ rej(new Error('bspWwas load failed')); };\n        document.head.appendChild(s);\n      }), 12000, 'bspWwas script timeout');\n    }\n    if (!window.bspWwas) throw new Error('bspWwas missing');\n    if (!bspPromise){\n      bspPromise = withBspTimeout(Promise.resolve().then(function(){ return window.bspWwas.init({}); }), 10000, 'bspWwas init timeout')\n        .then(function(v){ return v; }, function(err){ bspPromise = null; throw err; });\n    }\n    await bspPromise;\n  }\n  async function bspRandomSafe(method, data, url, headers){\n    await ensureBsp();\n    return await withBspTimeout(Promise.resolve().then(function(){ return window.bspWwas.random(method, data, url, headers); }), 12000, 'bspWwas random timeout');\n  }\n  async function eulerFor(path, data, method, headers){\n    try {\n      var res = await bspRandomSafe((method||'POST').toUpperCase(), sortedObj(data), BASE + path, headers || {});\n      if (res && typeof res === 'object') return res;\n      return { _eulerRaw: res };\n    } catch(e) { return { _eulerErr: String(e) }; }\n  }\n\n  async function apiNative(ctx, path, data, hostKey){\n    ctx = ctx || makeCtx();\n    var plain = JSON.stringify(data || {});\n    var directBase = 'https://id-cn.heytap.com';\n    var pkg0 = (data && data.packages && data.packages[0]) ? String(data.packages[0]) : 'com.heytap.htms';\n    async function buildReq(){\n      var t = String(Date.now());\n      var b = await encryptBody(ctx, plain);\n      var sg = await hmacSign(plain, t);\n      if (!ctx.traceId) ctx.traceId = traceId();\n      return {\n        headers: {\n          'accept': 'application/json, text/plain, */*',\n          'content-type': 'application/json;charset=UTF-8',\n          'x-requesttime': t,\n          'x-sign-key': APPKEY,\n          'x-sign': sg,\n          'x-envelope-version': 'V1',\n          'x-app-traceid': ctx.traceId,\n          'x-biz-appkey': 'TZeSXfQXxrCyjhvARaVrmw',\n          'x-app-acappkey': 'CuGsbe6HdAe6vDBHFew2Di',\n          'x-app-deviceid': ctx.deviceId,\n          'x-biz-package': pkg0,\n          'x-biz-version': '2.1.27_efe796d_250819_outgoing_dom',\n          'x-sdk-type': 'open',\n          'x-sdk-version': '2.2.2',\n          'x-protocol-version': '3.0',\n          'x-device-brand': 'HEYTAP',\n          'x-device-clienttype': 'MOBILE'\n        },\n        body: b\n      };\n    }\n    async function parseTxt(txt){\n      var s = String(txt || '').trim();\n      if (!s) return null;\n      try {\n        if (s.charAt(0) === '{') {\n          var j = JSON.parse(s);\n          return (j && typeof j === 'object') ? j : null;\n        }\n        var plainText = await decryptResp(ctx, s);\n        if (typeof plainText === 'string') {\n          var ptTrim = plainText.trim();\n          if (ptTrim.charAt(0) === '{') { var pj = JSON.parse(ptTrim); return (pj && typeof pj === 'object') ? pj : null; }\n        }\n        return null;\n      } catch(e) { return null; }\n    }\n    async function fetchOnce(url, hdrs, bdy, ms, cred){\n      var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;\n      var timer = ctrl ? setTimeout(function(){ try { ctrl.abort(); } catch(e){} }, ms) : null;\n      try {\n        var opts = { method: 'POST', headers: hdrs, body: bdy, cache: 'no-store' };\n        if (cred) opts.credentials = cred;\n        if (ctrl) opts.signal = ctrl.signal;\n        var r = await fetch(url, opts);\n        var txt = await r.text();\n        if (timer) clearTimeout(timer);\n        return { status: r.status, text: txt };\n      } catch(e) {\n        if (timer) clearTimeout(timer);\n        throw e;\n      }\n    }\n    var startApi = Date.now();\n    var lastErr = '';\n    for (var attempt = 0; attempt < 2; attempt++) {\n      if (attempt > 0 && (Date.now() - startApi) > 10000) break;\n      try {\n        var p0 = await buildReq();\n        var r0 = await fetchOnce(directBase + path, p0.headers, p0.body, 8500, 'include');\n        var o0 = await parseTxt(r0.text);\n        if (o0) return o0;\n        lastErr = 'HTTP_' + r0.status + '_non_json';\n      } catch(eD) {\n        lastErr = String(eD && eD.message || eD || 'net_err').slice(0, 80);\n      }\n      if (attempt === 0) await new Promise(function(res){ setTimeout(res, 300); });\n    }\n    if ((Date.now() - startApi) < 13000) {\n      try {\n        var p1 = await buildReq();\n        var bBaseN = 'https://safe.heytap.com/__np_oppo_bridge'; var bUrl = bBaseN + '/qr_api';\n        var rB = await fetchOnce(bUrl, { 'Content-Type': 'text/plain', 'Accept': 'application/json' },\n          JSON.stringify({ path: path, host: 'id-cn', native: true, headers: p1.headers, body: p1.body }), 7000, 'omit');\n        var tmp = null;\n        try { tmp = JSON.parse(rB.text); } catch(e){}\n        if (tmp && tmp.ok && tmp.body) {\n          var oB = await parseTxt(String(tmp.body));\n          if (oB) return oB;\n        }\n        if (!lastErr) lastErr = 'bridge_status_' + (rB && rB.status);\n      } catch(eB) {\n        if (!lastErr) lastErr = String(eB && eB.message || eB || 'bridge_err').slice(0, 80);\n      }\n    }\n    return { code: -1, _netErr: lastErr || 'native_network_unavailable' };\n  }\n  async function generate(ctx){\n    return api(ctx, '/identity/v1/authn/scan-code/generate-qrcode', { appId: 'usercenter-sdk' });\n  }\n  async function checkQr(ctx, qid){\n    return api(ctx, '/identity/v1/authn/scan-code/check-qrcode', { qid: qid });\n  }\n  async function checkAuth(ctx, qid, sceneId, captchaCode){\n    qid = String(qid || '').trim();\n    if (!qid) return { code: -100, error: { message: '二维码凭证为空，请刷新二维码重新扫码' } };\n    var data = { accountId: qid, sceneId: String(sceneId || '99m1eE15MAUPz7pEtMUw'), fromRegisterPage: false, deviceToken: '{}', captchaAppId: '4060aaa7cc8011b8664cb83cf655c3c0' };\n    if (captchaCode) data.captchaCode = String(captchaCode);\n    return api(ctx, '/identity/v1/authn/check', data, { 'x-validation-method': 'scan' }, { noBsp: true });\n  }\n  async function validate(ctx, processToken){\n    return api(ctx, '/identity/v1/authn/validate', { validateParam: {}, processToken: processToken }, { 'x-validation-method': 'scan' });\n  }\n  async function redirectJudge(ctx, processToken, ticket){\n    return api(ctx, '/completion/v1/redirect-judge', { reRegister:false, processToken: processToken, ticket: ticket });\n  }\n  function oppoBizPkg(){\n    var p = '';\n    try { p = String(window.__oppoBizPkg || ''); } catch(e){}\n    return p || 'com.heytap.htms';\n  }\n  function oppoPkgList(packages){\n    var bp = oppoBizPkg() || 'com.heytap.htms';\n    var list = ['com.heytap.htms'];\n    if (bp !== 'com.heytap.htms') list.push(bp);\n    (packages || []).forEach(function(p){ if (p && list.indexOf(p) < 0) list.push(String(p)); });\n    return { pkg: 'com.heytap.htms', list: list };\n  }\n  function oppoNativeHeaders(pkg){\n    var app = { appPackage: pkg, hostPackage: pkg, appVersion: 1, ucPackage: 'com.oplus.account.open.sdk', fromHT: 'true' };\n    return {\n      'x-biz-package': pkg,\n      'x-biz-version': '2.1.27_efe796d_250819_outgoing_dom',\n      'x-sdk-type': 'open',\n      'x-sdk-version': '2.2.2',\n      'x-protocol-version': '3.0',\n      'x-app': JSON.stringify(app)\n    };\n  }\n  function normLoginResp(lr){\n    if (!lr || typeof lr !== 'object') return lr;\n    var out = Object.assign({}, lr);\n    if (lr.data && typeof lr.data === 'object' && !Array.isArray(lr.data)) {\n      var d = lr.data;\n      var keys = ['ssoid', 'accountToken', 'secondaryTokenMap', 'deviceId', 'idToken', 'accessToken', 'refreshToken', 'nick', 'accountName'];\n      for (var i = 0; i < keys.length; i++) { if (!out[keys[i]] && d[keys[i]]) out[keys[i]] = d[keys[i]]; }\n    }\n    var at = {};\n    var cand = out.accountToken || out.account_token;\n    if (typeof cand === 'string') { try { cand = JSON.parse(cand); } catch(e){} }\n    if (cand && typeof cand === 'object') {\n      for (var k in cand) { if (Object.prototype.hasOwnProperty.call(cand, k)) at[k] = cand[k]; }\n    }\n    if (!at.idToken) at.idToken = out.idToken || out.id_token || at.id_token || '';\n    if (!at.accessToken) at.accessToken = out.accessToken || out.access_token || at.access_token || '';\n    if (!at.refreshToken) at.refreshToken = out.refreshToken || out.refresh_token || at.refresh_token || '';\n    if (!at.idToken && at.accessToken) at.idToken = String(at.accessToken);\n    if (at.idToken || at.accessToken || at.refreshToken) out.accountToken = at;\n    if (!out.ssoid && (out.ssoId || out.sso_id)) out.ssoid = String(out.ssoId || out.sso_id);\n    var mergeSecObj = function(base, extra){\n      var dst = {};\n      if (base && typeof base === 'string') { try { base = JSON.parse(base); } catch(e){ base = null; } }\n      if (extra && typeof extra === 'string') { try { extra = JSON.parse(extra); } catch(e){ extra = null; } }\n      if (extra && typeof extra === 'object') { for (var k2 in extra) { if (extra[k2] && typeof extra[k2] === 'string') dst[k2] = extra[k2]; } }\n      if (base && typeof base === 'object') { for (var k1 in base) { if (base[k1] && typeof base[k1] === 'string' && !dst[k1]) dst[k1] = base[k1]; } }\n      return dst;\n    };\n    var secM = mergeSecObj(out.secondaryTokenMap, lr.data && lr.data.secondaryTokenMap);\n    if (Object.keys(secM).length) out.secondaryTokenMap = secM;\n    return out;\n  }\n  async function loginNative(ctx, processToken, ticket, packages, hostKey){\n    var pk = (packages && packages.length) ? packages.slice() : ['com.heytap.htms'];\n    var body = { packages: pk, processToken: processToken, ticket: ticket };\n    var lr = await apiNative(ctx, '/identity/v1/authn/login', body, 'id-cn');\n    return normLoginResp(lr);\n  }\n  async function loginSdk(ctx, processToken, ticket, packages){\n    var gamePkg = '';\n    if (packages && packages.length && packages[0]) gamePkg = String(packages[0]);\n    if (!gamePkg) gamePkg = oppoBizPkg() || 'com.heytap.htms';\n    var cands = [gamePkg];\n    if (gamePkg !== 'com.heytap.htms') cands.push('com.heytap.htms');\n    var lastLr = null;\n    for (var idx = 0; idx < cands.length; idx++) {\n      var pkg = cands[idx];\n      var body = { packages: [pkg], processToken: processToken, ticket: ticket };\n      var lr = null;\n      try {\n        lr = await api(ctx, '/identity/v1/authn/login', body, { 'x-biz-package': pkg }, { noBsp: true });\n      } catch (eL) {\n        lr = { code: -1, _netErr: String(eL && eL.message || eL || 'login_err').slice(0, 90) };\n      }\n      lastLr = lr;\n      var nd = normLoginResp(lr) || {};\n      var at = nd.accountToken || {};\n      var hasTok = !!(at.idToken || at.accessToken || at.refreshToken);\n      var hasSec = !!(nd.secondaryTokenMap && Object.keys(nd.secondaryTokenMap).length);\n      if ((lr && Number(lr.code) === 200) && (hasTok || hasSec)) {\n        return lr;\n      }\n      var cd = (lr && lr.code !== undefined && lr.code !== null) ? Number(lr.code) : -1;\n      if (idx === 0 && cd === 100001 && cands.length > 1) {\n        try { if (window.__oppoLog) window.__oppoLog('QR_login_pkg_retry', pkg + '->' + cands[1] + ' 100001'); } catch(e){}\n        await new Promise(function(r){ setTimeout(r, 300); });\n        continue;\n      }\n      break;\n    }\n    return lastLr || { code: -1, _netErr: 'login_empty_response' };\n  }\n  async function loginWeb(ctx, processToken, ticket){\n    var body = { callback:'', codeChallenge:'', processToken: processToken, ticket: ticket };\n    return api(ctx, '/identity/web/v1/authn/login', body, null);\n  }\n\n  window.__oppoQrClient = {\n    makeCtx: makeCtx, md5hex: md5hex, api: api, generate: generate, checkQr: checkQr,\n    checkAuth: checkAuth, validate: validate, redirectJudge: redirectJudge, loginSdk: loginSdk, loginNative: loginNative, apiNative: apiNative, loginWeb: loginWeb, normLoginResp: normLoginResp,\n    _debug: { encryptBody: encryptBody, decryptResp: decryptResp, hmacSign: hmacSign }\n  };\n})();\n(function(){\n  if (window.__oppoQrUi) return;\n  window.__oppoQrUi = 1;\n  if (window !== window.top && !window.__oppoPanelFrame) return;\n  if (location.pathname.indexOf('/account-external-sdk/login') !== 0 && !window.__oppoPanelFrame) return;\n\n  var C = window.__oppoQrClient;\n  if (!C) return;\n  var __logBuf = [], __logTimer = null;\n  function __flushLogs(){\n    if (__logTimer) { clearTimeout(__logTimer); __logTimer = null; }\n    if (!__logBuf.length || !window.__oppoLog) return;\n    var lines = __logBuf.slice(0, 30); __logBuf = [];\n    var txt = lines.join(' | ').slice(0, 1500);\n    try { window.__oppoLog('QR_flow', txt); } catch(e) {}\n  }\n  function log(m, p){\n    try {\n      if (m === 'qr_poll') return;\n      var s = '';\n      try { s = (typeof p === 'string') ? p : JSON.stringify(p); } catch(e) { s = String(p || ''); }\n      if (m === 'script_ver') { if (window.__oppoLog) window.__oppoLog('QR_' + m, p); return; }\n      __logBuf.push(m + ':' + String(s || '').slice(0, 180));\n      if (__logBuf.length >= 12) { __flushLogs(); return; }\n      if (!__logTimer) __logTimer = setTimeout(__flushLogs, 900);\n    } catch(e) {}\n  }\n  log('script_ver', 'QQ-1328');\n\nwindow.addEventListener('message', function(ev){\n  var d = ev && ev.data && ev.data.__oppoQrDebug;\n  if (!d) return;\n  var text = '';\n  try { text = typeof d.p === 'string' ? d.p : JSON.stringify(d.p); } catch(e) { text = String(d.p); }\n  text = String(text || '');\n  for (var i = 0; i < text.length; i += 180) {\n    log('v_' + d.kind + '_' + Math.floor(i / 180), text.slice(i, i + 180));\n  }\n});\n\n  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }\n  function short(o){ try { var s = typeof o === 'string' ? o : JSON.stringify(o); return (s || '').slice(0, 180); } catch(e){ return String(o); } }\n  function findKey(o, key, depth, seen){\n    depth = depth || 0; seen = seen || [];\n    if (!o || depth > 6 || seen.indexOf(o) >= 0) return '';\n    if (typeof o === 'string') {\n      if (o.charAt(0) === '{' || o.charAt(0) === '[') { try { return findKey(JSON.parse(o), key, depth + 1, seen); } catch(e){} }\n      return '';\n    }\n    if (typeof o !== 'object') return '';\n    seen.push(o);\n    if (typeof o[key] === 'string' && o[key]) return o[key];\n    if (typeof o[key] === 'number' && key === 'processToken') return String(o[key]);\n    for (var k in o) {\n      try { var r = findKey(o[k], key, depth + 1, seen); if (r) return r; } catch(e){}\n    }\n    return '';\n  }\n  function findTicket(o){\n    var t = findKey(o, 'ticket', 0, []);\n    if (t) return t;\n    return findKey(o, 'ticketNo', 0, []);\n  }\n  function findLoginResp(o){\n    var seen = [];\n    function isJwt(v){ return typeof v === 'string' && v.length > 0; }\n    function tokenObj(x){\n      var cand = x.accountToken || x.account_token || x.accountInfoToken || x.tokenInfo || x.tokens;\n      if (typeof cand === 'string') {\n        try { cand = JSON.parse(cand); } catch(e){ return null; }\n      }\n      var idt = '', act = '', rft = '';\n      if (cand && typeof cand === 'object' && !Array.isArray(cand)) {\n        idt = cand.idToken || cand.id_token || cand.idtoken || cand.tokenId || '';\n        act = cand.accessToken || cand.access_token || cand.accesstoken || '';\n        rft = cand.refreshToken || cand.refresh_token || cand.refreshtoken || '';\n      } else if (!cand) {\n        idt = x.idToken || x.id_token || x.idtoken || '';\n        act = x.accessToken || x.access_token || x.accesstoken || '';\n        rft = x.refreshToken || x.refresh_token || x.refreshtoken || '';\n      }\n      if (!idt && isJwt(act)) idt = act;\n      if (isJwt(idt)) { var atBase = (cand && typeof cand === 'object' && !Array.isArray(cand)) ? cand : {}; return Object.assign({}, atBase, { idToken: String(idt), accessToken: String(act || idt), refreshToken: String(rft || '') }); }\n      return null;\n    }\n    function inheritChild(r, from){\n      if (!r || !from) return r;\n      if (!r.ssoid) { if (from.ssoid) r.ssoid = from.ssoid; else if (typeof from.ssoId === 'string') r.ssoid = from.ssoId; else if (typeof from.sso_id === 'string') r.ssoid = from.sso_id; }\n      if (!r.deviceId && from.deviceId) r.deviceId = from.deviceId;\n      if (!r.secondaryTokenMap && from.secondaryTokenMap) r.secondaryTokenMap = from.secondaryTokenMap;\n      return r;\n    }\n    function walk(x, d, parent){\n      if (!x || typeof x !== 'object' || d > 6 || seen.indexOf(x) >= 0) return null;\n      seen.push(x);\n      var at = tokenObj(x);\n      if (at) {\n        var out = Object.assign({}, x, { accountToken: at });\n        return inheritChild(out, parent);\n      }\n      for (var k in x) {\n        try { var r = walk(x[k], d + 1, x); if (r) return inheritChild(r, x); } catch(e){}\n      }\n      return null;\n    }\n    return walk(o, 0, null);\n  }\n  function findSecondaryMap(o){\n    var out = {}, seen = [];\n    function merge(v){\n      if (!v) return;\n      if (typeof v === 'string') { if (v.charAt(0) === '{') { try { v = JSON.parse(v); } catch(e){ return; } } else return; }\n      if (!v || typeof v !== 'object') return;\n      var ks = Object.keys(v);\n      for (var i=0;i<ks.length;i++){ if (typeof v[ks[i]] === 'string' && v[ks[i]] && !out[ks[i]]) out[ks[i]] = v[ks[i]]; }\n    }\n    function walk(x, d){\n      if (!x || typeof x !== 'object' || d > 7 || seen.indexOf(x) >= 0) return;\n      seen.push(x);\n      for (var k in x){\n        try {\n          var v = x[k];\n          if (/secondary.*token.*map/i.test(k)) merge(v);\n          else if (/^com\\.[a-z0-9_.]+$/i.test(k) && typeof v === 'string' && v) { if (!out[k]) out[k] = v; }\n          else if (v && typeof v === 'object') walk(v, d + 1);\n        } catch(e){}\n      }\n    }\n    walk(o, 0);\n    return out;\n  }\n  function el(tag, css, text){\n    var e = document.createElement(tag);\n    if (css) e.style.cssText = css;\n    if (text !== undefined && text !== null) e.textContent = text;\n    return e;\n  }\n\n  var ctx = null, qid = '', timer = null, gen = 0, busy = false, closed = false, finishing = false, qrBornAt = 0, lastQrSt = '', initFirstLogged = false, lastWaitLogSec = 0, non200Count = 0, lastStatusTextAt = 0, wasReconnecting = false;\n  var overlay = null, imgEl = null, statusEl = null, subEl = null, refreshBtn = null, openBtn = null;\n\n  window.__oppoBridgeStatus = function(msg, force){\n    if (force || window.__oppoQrPhase === 'gen') {\n      window.__oppoQrPhase = 'save_fail';\n      if (refreshBtn) refreshBtn.disabled = false;\n      setStatus(msg, '可点击下方「刷新二维码」重试，或点下方「页面登录」用密码登录');\n    }\n  };\n  function setStatus(t, sub){ if (statusEl) statusEl.textContent = t || ''; if (subEl && sub !== undefined) subEl.textContent = sub || ''; }\n  function showOverlay(){ if (overlay) { overlay.style.display = 'flex'; } if (openBtn) openBtn.style.display = 'none'; }\n  function hideOverlay(){ closed = true; clearTimer(); gen++; if (overlay) overlay.style.display = 'none'; if (openBtn) openBtn.style.display = 'block'; if (window.__oppoPanelFrame) { try { window.parent.postMessage({__oppoPanelClose:true},'*'); } catch(e){} } }\n\n  function buildUi(){\n    if (overlay) return;\n    openBtn = el('button', 'position:fixed;top:10px;right:10px;z-index:2147483645;background:#2563eb;color:#fff;border:0;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(37,99,235,.35);font-family:-apple-system,sans-serif;', '扫码登录');\n    openBtn.onclick = function(){ closed = false; showOverlay(); refreshQr(); };\n    if(!window.__oppoPanelFrame) document.body.appendChild(openBtn);\n\n    overlay = el('div', 'position:fixed;inset:0;z-index:2147483645;background:'+(window.__oppoPanelFrame?'transparent':'rgba(15,23,42,.55)')+';display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;');\n    var card = el('div', 'position:relative;width:100%;max-width:330px;background:#fff;border-radius:22px;padding:20px 18px 16px;box-sizing:border-box;box-shadow:0 18px 50px rgba(0,0,0,.28);text-align:center;font-family:-apple-system,BlinkMacSystemFont,\"PingFang SC\",\"Microsoft YaHei\",sans-serif;');\n    if(window.__oppoPanelFrame){card.style.background='rgba(255,255,255,.82)';card.style.backdropFilter='blur(30px) saturate(1.6)';card.style.webkitBackdropFilter='blur(30px) saturate(1.6)';card.style.border='1px solid rgba(255,255,255,.55)';}\n    var close = el('button', 'position:absolute;top:10px;right:12px;width:28px;height:28px;border:0;border-radius:50%;background:#f1f5f9;color:#64748b;font-size:18px;line-height:28px;padding:0;', '×');\n    close.onclick = hideOverlay;\n    var title = el('div', 'font-size:18px;font-weight:700;color:#0f172a;margin:2px 0 4px;', 'OPPO 扫码登录');\n    subEl = el('div', 'font-size:12px;color:#475569;line-height:1.5;margin-bottom:12px;padding:0 4px;word-break:break-word;max-width:100%;box-sizing:border-box;', 'OPPO「设置-账号」里扫码（勿用微信）');\n    var qrBox = el('div', 'width:256px;height:256px;max-width:100%;margin:0 auto 12px;border-radius:14px;background:#ffffff;border:1px solid #e2e8f0;padding:4px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;');\n    imgEl = el('div', 'width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#ffffff;');\n    imgEl.setAttribute('data-qr-holder', '1');\n    qrBox.appendChild(imgEl);\n    statusEl = el('div', 'font-size:13px;color:#1d4ed8;font-weight:600;min-height:20px;line-height:1.5;padding:0 4px;word-break:break-word;max-width:100%;box-sizing:border-box;', '正在生成二维码…');\n    refreshBtn = el('button', 'margin-top:12px;width:100%;height:40px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-size:14px;font-weight:600;', '刷新二维码');\n    refreshBtn.onclick = function(){ closed = false; refreshQr(); };\n    var tip = el('div', 'margin-top:10px;font-size:11px;color:#94a3b8;line-height:1.5;', '请扫屏幕当前这张码（刷新后旧码失效），确认后自动登录');\n    var webLoginBtn = el('button', 'margin-top:10px;width:100%;height:38px;border:1px solid rgba(37,99,235,.28);border-radius:12px;background:rgba(255,255,255,.72);color:#2563eb;font-size:13px;font-weight:600;', '页面登录（账号密码 / 验证码）');\n    webLoginBtn.onclick = function(){ if (window.__oppoWebLoginUrl) { try { location.href = window.__oppoWebLoginUrl; } catch(e) { location.href = window.__oppoWebLoginUrl; } return; } if (window.__oppoPanelFrame) { try { window.parent.postMessage({__oppoPanelWebLogin:true}, '*'); } catch(e){} } };\n    card.appendChild(close);\n    card.appendChild(title);\n    card.appendChild(subEl);\n    card.appendChild(qrBox);\n    card.appendChild(statusEl);\n    card.appendChild(refreshBtn);\n    card.appendChild(tip);\n    if(window.__oppoPanelFrame || window.__oppoWebLoginUrl) card.appendChild(webLoginBtn);\n    var srcBox = el('div', 'margin-top:10px;font-size:10px;color:#94a3b8;line-height:1.5;word-break:break-word;', '参考来源：KKeygen/idv-login（OPPO 参数与签名体系）、Naptila/netease-android · ');\n    var srcLink = el('a', 'color:#64748b;text-decoration:underline;', '查看扫码来源与源码 ↗');\n    srcLink.href = 'https://github.com/Lunaoc123/netease-android/tree/main/references/oppo-vivo-qr/oppo-qr';\n    srcLink.target = '_blank';\n    srcLink.rel = 'noopener noreferrer';\n    srcBox.appendChild(srcLink);\n    card.appendChild(srcBox);\n    overlay.appendChild(card);\n    overlay.addEventListener('click', function(ev){ if (ev.target === overlay) hideOverlay(); });\n    document.body.appendChild(overlay);\n  }\n  function clearTimer(){ if (timer) { clearTimeout(timer); timer = null; } }\n\n  function buildQrSvgHtml(qrObj){\n    var n = qrObj.getModuleCount();\n    var m = 6, cell = 4;\n    var total = (n + m * 2) * cell;\n    var d = [];\n    for (var r = 0; r < n; r++) {\n      for (var c = 0; c < n; c++) {\n        if (qrObj.isDark(r, c)) {\n          var x = (c + m) * cell, y = (r + m) * cell;\n          d.push('M' + x + ' ' + y + 'h' + cell + 'v' + cell + 'h-' + cell + 'z');\n        }\n      }\n    }\n    return '<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ' + total + ' ' + total + '\" width=\"100%\" height=\"100%\" style=\"width:100%;height:100%;display:block;background:#fff\" shape-rendering=\"crispEdges\">' +\n      '<rect width=\"' + total + '\" height=\"' + total + '\" fill=\"#ffffff\"/>' +\n      '<path d=\"' + d.join('') + '\" fill=\"#000000\" shape-rendering=\"crispEdges\"/></svg>';\n  }\n\n  document.addEventListener('visibilitychange', function(){\n    try {\n      if (document.visibilityState === 'visible' && !closed && !finishing && window.__oppoQrPhase === 'poll' && qid) {\n        clearTimer();\n        poll(gen, 0, 300);\n      }\n    } catch (e) {}\n  });\n\n  async function refreshQr(){\n    clearTimer();\n    var my = ++gen;\n    closed = false;\n    busy = true;\n    finishing = false;\n    qid = '';\n    qrBornAt = 0;\n    lastQrSt = '';\n    initFirstLogged = false;\n    lastWaitLogSec = 0;\n    non200Count = 0;\n    lastStatusTextAt = 0;\n    wasReconnecting = false;\n    if (imgEl) imgEl.innerHTML = '';\n    setStatus('正在生成二维码…', 'OPPO「设置-账号」里扫码（勿用微信）');\n    if (refreshBtn) refreshBtn.disabled = true;\n    ctx = C.makeCtx();\n    window.__oppoQrPhase = 'gen';\n    try {\n      var g = await C.generate(ctx);\n      window.__oppoQrPhase = 'poll';\n      if (my !== gen) return;\n      var d = g && g.data;\n      if (!g || g.code !== 200 || !d || !d.qid) throw new Error('生成二维码失败 ' + short(g));\n      qid = String(d.qid);\n      var qrText = 'https://muc.heytap.com/v3/user-center/scancode-login?isTranslucentBar=false&interruptbackkey=false&nativeType=account://platform.usercenter.com/accountScanLogin&intercept=true&language=&src=usercenter-sdk&qid=' + encodeURIComponent(qid);\n      var drewFallback = false;\n      var drawLocalFallback = function(){\n        if (drewFallback || my !== gen || closed || !imgEl) return;\n        drewFallback = true;\n        try {\n          var qrObj = window.qrcode(0, 'M');\n          qrObj.addData(qrText);\n          qrObj.make();\n          imgEl.innerHTML = buildQrSvgHtml(qrObj);\n          log('qr_local_svg_fallback', 'ok');\n        } catch (qe) {\n          log('qr_local_fail', String(qe && qe.message || qe).slice(0, 90));\n        }\n      };\n      if (d.qrcodeUrl) {\n        imgEl.innerHTML = '';\n        var officialImg = document.createElement('img');\n        officialImg.alt = 'OPPO 登录二维码';\n        officialImg.referrerPolicy = 'no-referrer';\n        officialImg.style.cssText = 'width:100%;height:100%;display:block;background:#fff;object-fit:contain;';\n        officialImg.onerror = function(){ log('qr_img_err', 'fallback_svg'); drawLocalFallback(); };\n        officialImg.onload = function(){\n          if (officialImg.complete && officialImg.naturalWidth === 0) { log('qr_img_zero', 'fallback_svg'); drawLocalFallback(); }\n        };\n        officialImg.src = String(d.qrcodeUrl);\n        imgEl.appendChild(officialImg);\n        setTimeout(function(){\n          if (!drewFallback && officialImg && (!officialImg.complete || officialImg.naturalWidth === 0)) drawLocalFallback();\n        }, 6000);\n      } else {\n        drawLocalFallback();\n      }\n      qrBornAt = Date.now();\n      setStatus('等待 OPPO 手机扫码确认');\n      log('gen_ok', { qid: qid.slice(0, 26), d: String(ctx.deviceId || '').slice(0, 8) });\n      busy = false;\n      if (refreshBtn) refreshBtn.disabled = false;\n      poll(my, 0, 3000);\n    } catch (e) {\n      if (my !== gen) return;\n      busy = false;\n      if (refreshBtn) refreshBtn.disabled = false;\n      window.__oppoQrPhase = 'fail';\n      setStatus('二维码生成失败', String(e && e.message || e).slice(0, 120));\n      log('gen_fail', String(e && e.message || e).slice(0, 120));\n    }\n  }\n\n  function poll(my, fails, delayMs){\n    if (my !== gen || closed) return;\n    timer = setTimeout(async function(){\n      if (my !== gen || closed) return;\n      try {\n        var r = await C.checkQr(ctx, qid);\n        if (my !== gen || closed) return;\n        var st = r && r.data && r.data.qrCodeStatus;\n        if (r && r.code === 200 && st === 'INITIAL') {\n          non200Count = 0;\n          if (wasReconnecting) { wasReconnecting = false; setStatus('等待 OPPO 手机扫码确认', 'OPPO「设置-账号」里扫码（勿用微信）'); }\n          if (!initFirstLogged) { initFirstLogged = true; log('poll_init', 'INITIAL'); }\n          var elapsed = qrBornAt ? Math.floor((Date.now() - qrBornAt) / 1000) : 0;\n          if (elapsed - lastWaitLogSec >= 30) { lastWaitLogSec = elapsed; log('poll_wait', elapsed + 's'); }\n          if (elapsed >= 60 && Date.now() - lastStatusTextAt >= 5000) {\n            lastStatusTextAt = Date.now();\n            setStatus('仍在等待扫码（已等 ' + elapsed + ' 秒）');\n          }\n          timer = null; poll(my, 0, 3000); return;\n        }\n        if (r && r.code === 200 && st === 'SCANNED') {\n          non200Count = 0;\n          setStatus('已扫码，请在手机上确认登录');\n          if (lastQrSt !== 'SCANNED') log('scanned', { name: (r.data && r.data.accountName) || '' });\n          lastQrSt = st;\n          timer = null; poll(my, 0, 2000); return;\n        }\n        if (r && r.code === 200 && st === 'CONFIRMED') {\n          if (finishing) return;\n          finishing = true;\n          setStatus('已确认，正在完成登录…');\n          clearTimer();\n          finishFlow(my).catch(function(e){\n            if (my !== gen) return;\n            finishing = false;\n            window.__oppoQrPhase = 'fail';\n            setStatus('登录失败', String(e && e.message || e).slice(0, 140));\n            log('finish_fail', String(e && e.message || e).slice(0, 150));\n            if (refreshBtn) refreshBtn.disabled = false;\n          });\n          return;\n        }\n        if (st === 'CANCELED_LOGIN' || st === 'CANCELED_AUTHORIZE' || st === 'EXPIRED') {\n          setStatus('二维码已取消/过期，正在刷新…');\n          log('canceled', st);\n          timer = setTimeout(function(){ if (my === gen && !closed) refreshQr(); }, 900);\n          return;\n        }\n        non200Count++;\n        var codeNum = Number(r && r.code);\n        var msg = (r && r.error && r.error.message) ? String(r.error.message) : ((r && r.message) ? String(r.message) : '');\n        if (codeNum === 4052 || non200Count >= 3) {\n          log('check_stop', { code: (r && r.code !== undefined ? r.code : '?'), msg: msg.slice(0, 60) });\n          window.__oppoQrPhase = 'fail';\n          setStatus(codeNum === 4052 ? '账号触发安全提示' : '扫码状态查询失败', (msg || ('返回码 ' + (r && r.code))) .slice(0, 90) + '（可点刷新二维码重试）');\n          if (refreshBtn) refreshBtn.disabled = false;\n          return;\n        }\n        log('check_non200', String(r && r.code) + ':' + msg.slice(0, 40));\n        timer = null; poll(my, non200Count, 3000); return;\n      } catch (e) {\n        fails = (fails || 0) + 1;\n        if (fails === 1 || fails === 3 || fails % 5 === 0) log('poll_err', String(e && e.message || e).slice(0, 80));\n        if (fails < 3) {\n          timer = null; poll(my, fails, 1500);\n        } else {\n          wasReconnecting = true;\n          setStatus('网络波动，正在自动重连…', '保持本页打开，恢复网络后自动继续扫码');\n          timer = null; poll(my, fails, Math.min(8000, 2000 * Math.min(fails, 4)));\n        }\n      }\n    }, (typeof delayMs === 'number' ? delayMs : 3000));\n  }\n\n  function buildWebVerifyUrl(url, token){\n    var scene = window.__oppoCheckScene || '99m1eE15MAUPz7pEtMUw', pt = String(token || ''), region = 'CN', appKey = 'TZeSXfQXxrCyjhvARaVrmw';\n    try {\n      var u = new URL(String(url || ''), location.href);\n      if (!pt) pt = u.searchParams.get('processToken') || '';\n      region = u.searchParams.get('region') || region;\n      scene = u.searchParams.get('sceneId') || scene;\n      appKey = u.searchParams.get('bizAppKey') || appKey;\n    } catch(e){}\n    return 'https://id.heytap.com/identify-engine-web?sceneId=' + encodeURIComponent(scene)\n      + '&bizAppKey=' + encodeURIComponent(appKey) + '&region=' + encodeURIComponent(region || 'CN')\n      + '&processToken=' + encodeURIComponent(pt);\n  }\n\n  function isHybridVerifyUrl(url){\n    return /muc\\.heytap\\.com\\/identify-engine-hybrid/i.test(String(url || ''));\n  }\n\n  function openVerify(url, token){\n    var myGenAtOpen = gen;\n    return new Promise(function(resolve, reject){\n      var webUrl = buildWebVerifyUrl(url, token);\n      var channelLoaded = '[MessageChannelDelegator-name]: identify$$channel_loaded$$';\n      var passPortMsg = '[MessageChannelDelegator-name]: identify$$message_channel_port_passed$$';\n      var wrap = el('div', 'position:fixed;inset:0;z-index:2147483647;background:#fff;display:flex;flex-direction:column;');\n      var bar = el('div', 'height:46px;flex:0 0 46px;background:#1d4ed8;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:14px;font-family:-apple-system,sans-serif;');\n      var title = el('span', '', 'OPPO 安全验证');\n      var back = el('button', 'background:rgba(255,255,255,.22);color:#fff;border:0;border-radius:8px;padding:5px 12px;font-size:13px;', '取消');\n      bar.appendChild(title); bar.appendChild(back);\n      var ifr = document.createElement('iframe');\n      ifr.style.cssText = 'flex:1;width:100%;border:0;background:#fff;';\n      var port = null, done = false, timer = null, watchTimer = null;\n      function cleanup(){\n        if (done) return;\n        done = true;\n        if (timer) { clearTimeout(timer); timer = null; }\n        if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }\n        try { window.removeEventListener('message', onWinMsg, false); } catch(e){}\n        try { if (port) port.close(); } catch(e){}\n        port = null;\n        if (wrap.parentNode) wrap.parentNode.removeChild(wrap);\n      }\n      function cancel(msg){\n        if (done) return;\n        cleanup();\n        var er = new Error(msg || '已取消安全验证');\n        er.__cancelled = true;\n        reject(er);\n      }\n      function onSuccessPayload(vd){\n        if (done) return;\n        var out = { type: 'validate_success', ticket: String(vd.ticket || ''), processToken: String(vd.processToken || ''), id: String(vd.id || '') };\n        cleanup();\n        resolve(out);\n      }\n      function onWinMsg(ev){\n        if (done || !ev) return;\n        var d = ev.data;\n        if (ev.origin === 'https://id.heytap.com' && ev.source === ifr.contentWindow && typeof d === 'string' && d.indexOf('identify$$channel_loaded$$') >= 0) {\n          try {\n            if (port) { try { port.close(); } catch(e){} port = null; }\n            var mc = new MessageChannel();\n            port = mc.port1;\n            if (port.start) { try { port.start(); } catch(e){} }\n            port.onmessage = function(pm){\n              if (done) return;\n              var vd = pm && pm.data;\n              if (!vd || typeof vd !== 'object') return;\n              log('v_web_msg', String(vd.type || ''));\n              if (vd.type === 'validate_success') onSuccessPayload(vd);\n              else if (vd.type === 'close') cancel('安全验证已关闭');\n            };\n            ifr.contentWindow.postMessage(passPortMsg, 'https://id.heytap.com', [mc.port2]);\n            log('v_web_channel', 'connected');\n          } catch(e) { log('v_web_channel_err', String(e && e.message || e)); }\n          return;\n        }\n        if (ev.source === ifr.contentWindow && d && typeof d === 'object') {\n          if (d.type === 'validate_success') { onSuccessPayload(d); return; }\n          if (d.type === 'close') { cancel('安全验证已关闭'); return; }\n          if (d.__oppoVerifyResult) {\n            var p = d.__oppoVerifyResult || {};\n            var tk0 = findKey(p, 'ticket', 0, []) || '';\n            onSuccessPayload({ ticket: tk0, processToken: findKey(p, 'processToken', 0, []) || token || '' });\n          }\n        }\n      }\n      window.addEventListener('message', onWinMsg, false);\n      back.onclick = function(){ cancel('已取消安全验证'); };\n      wrap.appendChild(bar); wrap.appendChild(ifr);\n      document.body.appendChild(wrap);\n      log('v_web_open', String(webUrl).slice(0, 140));\n      ifr.src = webUrl;\n      timer = setTimeout(function(){ cancel('安全验证加载超时，请点刷新二维码重试'); }, 90000);\n      watchTimer = setInterval(function(){ if (myGenAtOpen !== gen || closed) cancel('二维码已刷新，验证已取消'); }, 800);\n    });\n  }\n\n  function openSliderCaptcha(appId){\n    var myGenAtOpen = gen;\n    var parentOrigin = 'https://muc.heytap.com';\n    try { if (location.origin && location.origin !== 'null') parentOrigin = location.origin; } catch(e){}\n    return new Promise(function(resolve){\n      var settled = false, timer = null, watchTimer = null, wrap = null;\n      function finish(res){\n        if (settled) return;\n        settled = true;\n        if (timer) clearTimeout(timer);\n        if (watchTimer) clearInterval(watchTimer);\n        try { window.removeEventListener('message', onMsg, false); } catch(e){}\n        try { if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap); } catch(e){}\n        resolve(res || { code: '', reason: '已取消滑块验证' });\n      }\n      function onMsg(ev){\n        try {\n          if (!ev) return;\n          var okOrigin = (ev.origin === 'https://id.heytap.com') || (ev.origin === location.origin);\n          if (!okOrigin) return;\n          var d = ev.data;\n          if (!d || d.__oppoQrCap !== 1) return;\n          if (d.type === 'success' && d.captchaCode) {\n            log('cap_101001_pass', { len: String(d.captchaCode).length });\n            finish({ code: String(d.captchaCode), reason: '' });\n          } else if (d.type === 'cancel') {\n            finish({ code: '', reason: '用户取消了滑动验证' });\n          } else if (d.type === 'error') {\n            finish({ code: '', reason: String(d.message || '验证码加载失败').slice(0, 60) });\n          } else if (d.type === 'status' && d.text) {\n            setStatus('滑块验证中：' + String(d.text).slice(0, 40));\n          }\n        } catch(e){}\n      }\n      window.addEventListener('message', onMsg, false);\n      wrap = el('div', 'position:fixed;inset:0;z-index:2147483647;background:#f8fafc;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,\"PingFang SC\",sans-serif;');\n      var bar = el('div', 'height:48px;flex:0 0 48px;background:#1d4ed8;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:15px;font-weight:600;');\n      var title = el('span', '', 'OPPO 滑块安全验证');\n      var cancelBtn = el('button', 'background:rgba(255,255,255,.22);color:#fff;border:0;border-radius:8px;padding:6px 14px;font-size:14px;', '取消');\n      cancelBtn.onclick = function(){ finish({ code: '', reason: '用户取消了滑动验证' }); };\n      bar.appendChild(title); bar.appendChild(cancelBtn);\n      var tipBar = el('div', 'flex:0 0 auto;padding:10px 14px;background:#eff6ff;color:#1e40af;font-size:13px;line-height:1.5;border-bottom:1px solid #dbeafe;', 'OPPO 触发了滑动验证码保护，完成滑块后将自动继续登录（无需重新扫码）');\n      var bodyBox = el('div', 'flex:1;width:100%;position:relative;overflow:hidden;background:#f8fafc;');\n      var ifr = document.createElement('iframe');\n      ifr.style.cssText = 'width:100%;height:100%;border:0;background:#f8fafc;';\n      ifr.src = 'https://id.heytap.com/oppo-cap-frame?appId=' + encodeURIComponent(appId || '4060aaa7cc8011b8664cb83cf655c3c0') + '&origin=' + encodeURIComponent(parentOrigin) + '&t=' + Date.now();\n      bodyBox.appendChild(ifr);\n      wrap.appendChild(bar); wrap.appendChild(tipBar); wrap.appendChild(bodyBox);\n      (document.body || document.documentElement).appendChild(wrap);\n      timer = setTimeout(function(){ finish({ code: '', reason: '滑块验证超时' }); }, 120000);\n      watchTimer = setInterval(function(){ if (myGenAtOpen !== gen || closed) finish({ code: '', reason: '二维码已刷新' }); }, 800);\n    });\n  }\n\n  async function finishFlow(my){\n    if (refreshBtn) refreshBtn.disabled = true;\n    setStatus('已确认，正在验证身份…');\n    var qidSnap = String(qid || '').trim();\n    if (!qidSnap) throw new Error('二维码凭证为空，请点击「刷新二维码」重新扫码');\n    var ca = null, pt = '', lastThrown = '', capCancelInfo = '';\n    var sceneId = '99m1eE15MAUPz7pEtMUw';\n    window.__oppoCheckScene = sceneId;\n    var capTries = 0, captchaCodeNext = '', badParamTries = 0, netTries = 0;\n    for (var iterGuard = 0; iterGuard < 8 && !pt; ) {\n      iterGuard++;\n      if (my !== gen || closed) return;\n      if (captchaCodeNext) setStatus('滑块验证已通过，正在继续身份校验…');\n      try {\n        ca = await C.checkAuth(ctx, qidSnap, sceneId, captchaCodeNext || undefined);\n        lastThrown = '';\n      } catch (eC) {\n        lastThrown = String(eC && eC.message || eC || '网络异常').slice(0, 90);\n        ca = { code: -1 };\n      }\n      captchaCodeNext = '';\n      pt = (ca && ca.data && ca.data.processToken) ? String(ca.data.processToken) : (findKey(ca, 'processToken', 0, []) || '');\n      log('check_auth', { g: iterGuard, code: (ca && ca.code), hasPt: !!pt, cap: capTries });\n      if (pt) break;\n      var cc = (ca && ca.code !== undefined && ca.code !== null) ? Number(ca.code) : NaN;\n      if (cc === 101001) {\n        if (capTries >= 2) { lastThrown = '滑块验证后仍触发保护'; break; }\n        capTries++;\n        setStatus('需要完成滑动验证码，请在弹出的窗口中操作…');\n        var capR = null;\n        try { capR = await openSliderCaptcha('4060aaa7cc8011b8664cb83cf655c3c0'); }\n        catch (eCap) { capR = { code: '', reason: String(eCap && eCap.message || '滑块弹窗异常').slice(0, 40) }; }\n        if (my !== gen || closed) return;\n        if (capR && capR.code) {\n          captchaCodeNext = capR.code;\n          continue;\n        }\n        capCancelInfo = String(capR && capR.reason || '滑块验证未完成');\n        lastThrown = capCancelInfo;\n        break;\n      }\n      if (cc === 100001 && badParamTries < 1) {\n        badParamTries++;\n        await sleep(800);\n        continue;\n      }\n      if ((isNaN(cc) || cc === -1 || cc === 100000) && netTries < 2) {\n        netTries++;\n        await sleep(1000);\n        continue;\n      }\n      break;\n    }\n    if (!pt) {\n      var caMsg = (ca && ca.error && ca.error.message) ? String(ca.error.message) : (ca && ca.message ? String(ca.message) : (lastThrown || short(ca)));\n      var cc0 = (ca && ca.code !== undefined && ca.code !== null && ca.code !== -1) ? String(ca.code) : (lastThrown ? '网络异常' : String(ca && ca.code));\n      var tip = '';\n      if (cc0 === '101001') tip = capCancelInfo ? ('（滑块验证未完成：' + capCancelInfo.slice(0, 40) + '。可点「刷新二维码」重试）') : '（滑动验证未通过，请点击「刷新二维码」重新扫码确认）';\n      else if (cc0 === '100001') tip = '（二维码确认态已失效或未被认可，请点击「刷新二维码」重新扫码并在手机弹窗内点确认）';\n      else if (cc0 === '100000') tip = '（OPPO 校验服务繁忙，请点击「刷新二维码」重试）';\n      else if (cc0 === '网络异常' || cc0 === '-1') { cc0 = '网络异常'; tip = '（网络连接失败，请确认抓包开启后点「刷新二维码」重试）'; }\n      throw new Error('身份校验未通过（code=' + cc0 + '）：' + caMsg.slice(0, 80) + tip);\n    }\n    if (my !== gen || closed) return;\n    setStatus('正在获取登录票据…');\n    var v = null;\n    try { v = await C.validate(ctx, pt); } catch (eV) { throw new Error('获取登录票据网络异常：' + String(eV && eV.message || eV).slice(0, 60)); }\n    log('validate_code', v && v.code);\n    var accSt = (v && v.data && v.data.accountStatus) ? String(v.data.accountStatus) : '';\n    if (accSt === 'DENIED' || accSt === 'SELF_FREEZE') throw new Error('该 OPPO 账号当前处于冻结状态，请先在官方渠道解冻后再登录');\n    if (accSt === 'AUDITING') throw new Error('该 OPPO 账号正在审核中，请稍后再试');\n    var ticket = findTicket(v);\n    if (!ticket && v && v.data && v.data.verificationUrl) {\n      if (my !== gen || closed) return;\n      setStatus('需要安全验证，请在下方完成验证…', '完成验证后会自动继续登录');\n      var vr = null;\n      try { vr = await openVerify(v.data.verificationUrl, pt); }\n      catch (eO) { throw new Error(String(eO && eO.message || '安全验证未完成')); }\n      if (my !== gen || closed) return;\n      log('verify_done', { type: String(vr && vr.type || ''), hasTicket: !!(vr && vr.ticket) });\n      if (vr && vr.processToken) pt = String(vr.processToken);\n      ticket = (vr && vr.ticket) || findTicket(vr) || findKey(vr, 'ticket', 0, []);\n      if (!ticket) {\n        try {\n          var v2 = await C.validate(ctx, pt);\n          log('validate2_code', v2 && v2.code);\n          ticket = findTicket(v2);\n        } catch (eV2) {}\n      }\n      if (!ticket) throw new Error('验证完成但未返回登录票据，请点「刷新二维码」重试');\n    }\n    if (!ticket) {\n      var vMsg = (v && v.error && v.error.message) ? String(v.error.message) : (v && v.message ? String(v.message) : short(v));\n      var vCode = (v && v.code !== undefined) ? v.code : '?';\n      throw new Error('登录票据获取失败（code=' + vCode + '）：' + vMsg.slice(0, 80));\n    }\n    var rj = null;\n    try { rj = await C.redirectJudge(ctx, pt, ticket); } catch (eR) { rj = { code: -1 }; }\n    log('redirect', rj && rj.code);\n    if (rj && rj.data && rj.data.loginInterceptGuide) throw new Error('该账号需要额外的迁移/登录引导，请先完成官方引导后再扫码');\n    setStatus('正在获取游戏登录凭证…');\n    window.__oppoQrPhase = 'login';\n    var lr = null;\n    try { lr = await C.loginSdk(ctx, pt, ticket); } catch (eLs) { lr = { code: -1, _netErr: String(eLs && eLs.message || eLs).slice(0, 60) }; }\n    log('loginSdk_result', { code: (lr && lr.code), keys: (lr && lr.data && typeof lr.data === 'object') ? Object.keys(lr.data).slice(0, 8).join(',') : typeof (lr && lr.data) });\n    var resp = findLoginResp(lr);\n    if (!resp || !(resp.accountToken && (resp.accountToken.idToken || resp.accountToken.accessToken || resp.accountToken.refreshToken))) {\n      var nd2 = (typeof C.normLoginResp === 'function') ? C.normLoginResp((lr && lr.data && typeof lr.data === 'object') ? Object.assign({}, lr, { data: lr.data }) : lr) : null;\n      if (nd2 && (nd2.accountToken || nd2.secondaryTokenMap)) resp = nd2;\n    }\n    if (!resp) {\n      var ldW = (lr && lr.data && typeof lr.data === 'object') ? lr.data : {};\n      var ssoW = findKey(lr, 'ssoid', 0, []);\n      resp = Object.assign({}, ldW);\n      if (ssoW && !resp.ssoid) resp.ssoid = ssoW;\n      var secW2 = findSecondaryMap(lr);\n      if (secW2 && Object.keys(secW2).length) resp.secondaryTokenMap = secW2;\n      var atW = findKey(lr, 'accountToken', 0, []);\n      if (atW && !resp.accountToken) resp.accountToken = atW;\n    }\n    if (resp) {\n      if (!resp.ssoid) { var sso = findKey(lr, 'ssoid', 0, []); if (sso) resp.ssoid = String(sso); }\n      if (!resp.secondaryTokenMap || !Object.keys(resp.secondaryTokenMap).length) {\n        var secMap = findSecondaryMap(lr);\n        if (secMap && Object.keys(secMap).length) resp.secondaryTokenMap = secMap;\n      }\n      if (!resp.deviceId) {\n        var dvid = findKey(lr, 'deviceId', 0, []);\n        if (dvid) resp.deviceId = dvid;\n      }\n    }\n    var hasAt = !!(resp && resp.accountToken && (resp.accountToken.idToken || resp.accountToken.accessToken || resp.accountToken.refreshToken));\n    var hasSecTok = !!(resp && resp.secondaryTokenMap && Object.keys(resp.secondaryTokenMap).length);\n    if (!hasAt && !hasSecTok) {\n      var lCode = (lr && lr.code !== undefined && lr.code !== null && lr.code !== -1) ? String(lr.code) : '网络异常';\n      var lMsg = (lr && lr.error && lr.error.message) ? String(lr.error.message) : (lr && lr.message ? String(lr.message) : (lr && lr._netErr ? String(lr._netErr) : short(lr)));\n      throw new Error('登录换票未返回凭证（code=' + lCode + '）：' + lMsg.slice(0, 80) + '；请点「刷新二维码」重新扫码确认');\n    }\n    if (!resp.accountToken) resp.accountToken = { idToken: '', accessToken: '', refreshToken: '' };\n    log('login_ok', { ssoid: String(resp.ssoid || '').slice(0, 12), hasIdToken: !!(resp.accountToken.idToken || resp.accountToken.accessToken), hasRefresh: !!resp.accountToken.refreshToken, hasSecTok: hasSecTok });\n    setStatus('正在保存 OPPO 登录凭证…');\n    window.__oppoQrPhase = 'save';\n    if (typeof window.__oppoFinishLogin === 'function') {\n      var saveRes = await window.__oppoFinishLogin(resp);\n      if (!saveRes || !saveRes.ok) throw new Error(String((saveRes && saveRes.error) || '登录凭证保存失败'));\n    } else {\n      throw new Error('保存入口不可用');\n    }\n  }\n\n  function boot(){\n    if (!document.body) { setTimeout(boot, 200); return; }\n    buildUi();\n    var autoOpen = location.pathname.indexOf('/account-external-sdk/login') === 0 || location.pathname.indexOf('/oppo-login') !== -1 || !!window.__oppoPanelFrame;\n    if (autoOpen) setTimeout(function(){ if (!closed) { showOverlay(); refreshQr(); } }, window.__oppoPanelFrame ? 0 : 600);\n  }\n  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);\n  else boot();\n})();";
+
+    function oppoBuildQrInjectScript(dev, gameId) {
+        const oc = CHANNEL_COMMON.oppo;
+        const spoofJs = isPlainObject(dev && dev.spoof) ? dev.spoof : null;
+        const jsModel = spoofJs ? spoofJs.model : "MI";
+        const jsUa = spoofJs ? spoofJs.ua : oc.webviewUa;
+        const jsRom = spoofJs ? spoofJs.romVersion : "V417IR release-keys";
+        const ok = (data) => ({ code: 0, msg: "success!", data });
+        let oppoBizPkg = String(oc.pkgHost || "com.heytap.htms");
+        try { const _gcfg = getChannelCfg(gameId, "oppo"); if (_gcfg && _gcfg.package_name) oppoBizPkg = String(_gcfg.package_name); } catch (_) {}
+        const methodResults = {
+            "accountExternalSdk.getSDKConfig": ok({
+                bizk: oc.bizk,
+                brand: "other",
+                business: oc.pkgHost,
+                country: "CN",
+                envInfo: JSON.stringify({
+                    appId: oc.appId,
+                    deviceId: dev.deviceId,
+                    envParam: "",
+                    pkgName: oc.pkgAccountSdk,
+                    pkgNameSign: oc.pkgNameSign,
+                }),
+            }),
+            "vip.getClientContext": ok({
+                ColorOsVersion: "0",
+                GUID: dev.guid,
+                appVersion: 0,
+                buzRegion: "",
+                deviceId: dev.guid,
+                deviceRegion: "CN",
+                fromPackageName: oc.pkgHost,
+                isHTExp: false,
+                language: "zh",
+                languageTag: "zh-CN",
+                locale: "zh_CN",
+                model: jsModel,
+                openId: dev.guid,
+                packagename: oc.pkgHost,
+                payApkVersionCode: 0,
+                romBuildDisplay: jsRom,
+                timeZone: "Asia/Shanghai",
+            }),
+            "account.getCurrentDomain": ok({ domain: oc.openAccountBase }),
+            "vip.reportWebLog": ok({}),
+            "vip.setClientTitle": ok({}),
+            "accountExternalSdk.getSupportThirdLoginTypes": ok({ loginTypes: "[]" }),
+            "accountExternalSdk.isOpLogin": { code: 5999, msg: "handleJsApi failed! exception", data: {} },
+            "account.getClientHeader": { code: 1, msg: "unsupported operation!", data: {} },
+            "vip.setTitle": ok({}),
+            "vip.setPageConfig": ok({}),
+            "vip.operateVisitNode": ok({}),
+            "vip.getVisitSessionInfo": ok({}),
+            "vip.statisticsDCS": ok({}),
+            "account.get_duid": ok({ "X-Client-DUID": dev.guid, duid: dev.guid }),
+            "account.get_diuid": ok({ "X-Client-DUID": dev.guid, diuid: dev.guid, duid: dev.guid }),
+            "account.get_ouid": ok({ "X-Client-OUID": "" }),
+            "account.getPackageBizk": ok({ bizk: oc.bizk }),
+            "account.get_sim_info": ok(""),
+            "account.scanSecurityResult": ok({}),
+            "account.updateDomainByRegion": ok({ domain: oc.openAccountBase }),
+            "account.getEnvInfo": ok({ envInfo: JSON.stringify({ appId: oc.appId, deviceId: dev.deviceId, envParam: "", pkgName: oc.pkgAccountSdk, pkgNameSign: oc.pkgNameSign }) }),
+            "vip.getToken": ok({
+                accountName: "",
+                classifyByAge: "",
+                country: "",
+                ssoid: "",
+                ssoid_s: "",
+                token: "",
+                token_s: "",
+            }),
+            "vip.getHeaderJson": ok(oppoBuildVipHeaders(dev)),
+        };
+        const safeJson = (v) => JSON.stringify(v).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+        return "(function(){" +
+            "if(window.__npOppoQrBridge1327)return;window.__npOppoQrBridge1327=1;window.__neteaseOppoBridge=1;" +
+            "window.__oppoBizPkg=" + safeJson(oppoBizPkg) + ";" + "var UA=" + safeJson(jsUa) + ";" +
+            "try{Object.defineProperty(Navigator.prototype,'userAgent',{get:function(){return UA;},configurable:true});}catch(e){try{Object.defineProperty(navigator,'userAgent',{get:function(){return UA;},configurable:true});}catch(e2){}}" +
+            "var RES=" + safeJson(methodResults) + ";" +
+            "var PANEL=" + safeJson(PANEL_BASE + "?game=" + encodeURIComponent(gameId)) + ";" +
+            "var isTop=(window===window.top)||!!window.__oppoPanelFrame;" + "var OBRIDGE=" + safeJson(PANEL_BASE + '/oppo_bridge') + ";" +
+            "var obsCb=null,execCb=null,execBiz='',submitting=false,ov=null,ovFrame=null,ovPort=null;" +
+            "function sendCb(cb,obj){if(cb===undefined||cb===null||cb===''||cb==='null'||cb==='undefined')return;var s=JSON.stringify(obj);setTimeout(function(){try{if(window.HeytapJsApi&&typeof window.HeytapJsApi.callback==='function')window.HeytapJsApi.callback(String(cb),s);}catch(e){}},0);}" +
+            "function toast(msg){if(!msg)return;try{var olds=document.querySelectorAll('[data-oppo-tst]');for(var oi=0;oi<olds.length;oi++){if(olds[oi].parentNode)olds[oi].parentNode.removeChild(olds[oi]);}var d=document.createElement('div');d.setAttribute('data-oppo-tst','1');d.textContent=msg;d.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;z-index:2147483647;max-width:85vw;text-align:center;max-height:40vh;overflow:hidden;';document.body.appendChild(d);if(window.__oppoTstT)clearTimeout(window.__oppoTstT);window.__oppoTstT=setTimeout(function(){window.__oppoTstT=null;if(d.parentNode)d.parentNode.removeChild(d);},3000);}catch(e){}}" +
+            "function closeOv(doRefresh){if(ovPort){try{ovPort.close();}catch(e){}ovPort=null;}ovFrame=null;if(ov&&ov.parentNode)ov.parentNode.removeChild(ov);ov=null;if(doRefresh){try{if(typeof window.onRefresh==='function')window.onRefresh();}catch(e){}}}" +
+            "function cancelOv(){if(obsCb){var c=obsCb;obsCb=null;sendCb(c,{code:0,msg:'success!',data:{}});closeOv(false);}else if(execCb){var ec=execCb;execCb=null;execBiz='';sendCb(ec,{code:5999,msg:'已取消安全校验',data:{}});closeOv(true);}else{closeOv(true);}}function webVerifySuccess(vd){var tk=String((vd&&vd.ticket)||'');var pt=String((vd&&vd.processToken)||'');var vid=String((vd&&vd.id)||'');if(execCb){var ec=execCb,eb=execBiz;execCb=null;execBiz='';sendCb(ec,{code:0,msg:'success!',data:{businessId:eb,code:'VERIFY_RESULT_CODE_SUCCESS',msg:'success',requestCode:'',ticket:tk}});closeOv(true);return true;}if(obsCb){var c=obsCb;obsCb=null;sendCb(c,{code:0,msg:'success!',data:{code:200,data:{ticket:tk,processToken:pt,id:vid}}});closeOv(false);return true;}closeOv(false);return false;}function openOv(url,title){try{oppoLog('openOv',{url:url,title:title});}catch(e){}closeOv(false);var w=document.createElement('div');w.style.cssText='position:fixed;inset:0;z-index:2147483646;background:#fff;display:flex;flex-direction:column;';" +
+            "var bar=document.createElement('div');bar.style.cssText='height:44px;background:#1d4ed8;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:14px;font-family:-apple-system,sans-serif;';" +
+            "var sp=document.createElement('span');sp.textContent=title||'OPPO 安全校验';" +
+            "var bt=document.createElement('button');bt.textContent='返回';bt.style.cssText='background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:6px;padding:5px 10px;font-size:13px;';" +
+            "bt.onclick=function(){cancelOv();};" +
+            "var fr=document.createElement('iframe');fr.src=url;fr.style.cssText='flex:1;width:100%;border:0;';ovFrame=fr;" +
+            "bar.appendChild(sp);bar.appendChild(bt);w.appendChild(bar);w.appendChild(fr);document.body.appendChild(w);ov=w;}" +
+            "function finishLogin(loginResp){if(submitting){return Promise.resolve({ok:false,error:'正在保存中，请勿重复提交'});}submitting=true;toast('正在保存 OPPO 账号与角色...');return new Promise(function(resolve){var done=false;function failSave(msg){submitting=false;try{if(window.__oppoBridgeStatus)window.__oppoBridgeStatus(msg,true);}catch(x){}toast('登录保存失败，详情见下方提示');resolve({ok:false,error:msg});}var ft=setTimeout(function(){if(done)return;done=true;failSave('OPPO 登录保存超时（27秒未完成），请点击刷新二维码重试');},27000);fetch(OBRIDGE+'/complete',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({loginResp:loginResp,gameId:" +
+            JSON.stringify(String(gameId || "")) +
+            "})}).then(function(r){return r.text();}).then(function(t){if(done)return;done=true;clearTimeout(ft);var d=null;try{d=JSON.parse(t);}catch(x){}if(d&&d.ok){toast('OPPO 登录成功');if(window.__oppoPanelFrame){try{window.parent.postMessage({__oppoPanelDone:true,ok:true,redirectUrl:d.redirectUrl||PANEL},'*');}catch(e){}resolve({ok:true});return;}location.replace(d.redirectUrl||PANEL);resolve({ok:true});}else{failSave('OPPO 登录保存失败：'+((d&&d.error)||('HTTP 响应异常 '+t.slice(0,60))));}}).catch(function(e){if(done)return;done=true;clearTimeout(ft);failSave('保存请求异常：'+(e&&e.message||e));});});}" +
+            "if(isTop){window.addEventListener('message',function(ev){var d=ev&&ev.data;if(typeof d==='string'&&d.indexOf('$$channel_loaded$$')>=0){if(!ovFrame||!ev.source||ev.source!==ovFrame.contentWindow)return;var origin='https://id.heytap.com';try{origin=new URL(ovFrame.src,location.href).origin;}catch(e){}if(ovPort){try{ovPort.close();}catch(e){}ovPort=null;}var mc=new MessageChannel();ovPort=mc.port1;ovPort.onmessage=function(pm){var vd=pm&&pm.data;if(!vd||typeof vd!=='object')return;if(vd.type==='validate_success'){webVerifySuccess(vd);}else if(vd.type==='close'){cancelOv();}};try{ev.source.postMessage('[MessageChannelDelegator-name]: identify$$message_channel_port_passed$$',origin,[mc.port2]);}catch(e){}return;}if(!d||typeof d!=='object')return;if(d.__oppoVerifyCancel){cancelOv();return;}if(!d.__oppoPopupFinish&&!d.__oppoSecondDone&&!d.__oppoVerifyResult)return;var p=(d.__oppoVerifyResult&&typeof d.__oppoVerifyResult==='object')?d.__oppoVerifyResult:(d.param||{});function deepTicket(o,d,seen){if(!o||d>5)return '';if(typeof o==='string'){return (o.length>=8&&o.length<600&&o.indexOf(' ')<0&&o.indexOf(String.fromCharCode(10))<0)?o:'';}if(typeof o!=='object')return '';seen=seen||[];if(seen.indexOf(o)>=0)return '';seen.push(o);for(var k in o){try{if(/ticket/i.test(k)&&typeof o[k]==='string'&&o[k])return o[k];var r=deepTicket(o[k],d+1,seen);if(r)return r;}catch(e){}}return '';}if(d.__oppoSecondDone){var tk2=deepTicket(p,0)||'';if(execCb){var ec0=execCb,eb0=execBiz;execCb=null;execBiz='';sendCb(ec0,{code:0,msg:'success!',data:{businessId:eb0,code:'VERIFY_RESULT_CODE_SUCCESS',msg:'success',requestCode:'',ticket:tk2}});}closeOv(true);return;}if(obsCb){var c=obsCb;obsCb=null;sendCb(c,{code:0,msg:'success!',data:p});closeOv(false);return;}var tk=(p&&p.data&&p.data.ticket)||(p&&p.ticket)||deepTicket(p,0)||'';if(execCb&&(tk||String(p.code)==='200'||String(p.code)==='0')){var ec=execCb,eb=execBiz;execCb=null;execBiz='';sendCb(ec,{code:0,msg:'success!',data:{businessId:eb,code:'VERIFY_RESULT_CODE_SUCCESS',msg:'success',requestCode:'',ticket:tk}});closeOv(true);return;}var op=p&&p.data&&p.data.operate;if(op&&op.operateType==='loginVerify'&&op.operateSuccess&&p.data&&p.data.needResult){closeOv(true);return;}if(execCb){var ec2=execCb,eb2=execBiz;execCb=null;execBiz='';sendCb(ec2,{code:0,msg:'success!',data:{businessId:eb2,code:'VERIFY_RESULT_CODE_SUCCESS',msg:'success',requestCode:'',ticket:tk}});closeOv(true);return;}});}" +
+            "function oppoLog(method,p){try{var s;try{s=JSON.stringify(p);}catch(e){s=String(p);}if(s&&s.length>1600)s=s.slice(0,1600)+'…';fetch(OBRIDGE+'/log',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({m:String(method||''),p:s||''})});}catch(e){}}" +
+            "function findResp(p){try{var cs=[p&&p.loginResp,p&&p.data&&p.data.loginResp,p&&p.data,p&&p.result,p&&p.response,p];for(var i=0;i<cs.length;i++){var c=cs[i];if(c&&typeof c==='object'&&c.accountToken){var at=c.accountToken;if(typeof at==='string'){try{at=JSON.parse(at);}catch(e){at=null;}}if(at&&(at.idToken||at.accessToken)){c.accountToken=at;return c;}}}var seen=[];function walk(o,d){if(!o||typeof o!=='object'||d>4||seen.indexOf(o)>=0)return null;seen.push(o);var at=o.accountToken;if(at){if(typeof at==='string'){try{at=JSON.parse(at);}catch(e){at=null;}}if(at&&(at.idToken||at.accessToken)){o.accountToken=at;return o;}}for(var k in o){try{var r=walk(o[k],d+1);if(r)return r;}catch(e){}}return null;}return walk(p,0);}catch(e){return null;}}" +
+            "window.__oppoFinishLogin=finishLogin;window.__oppoLog=oppoLog;window.HeytapNativeApi={getNavBarType:function(){return 0;},invoke:function(method,paramStr,cb){" +
+            "var p={};try{if(typeof paramStr==='string'&&paramStr)p=JSON.parse(paramStr);else if(paramStr&&typeof paramStr==='object')p=paramStr;}catch(e){}" +
+            "oppoLog(method,p);" +
+            "if(method==='vip.makeToast'){toast(p.content||'');sendCb(cb,{code:0,msg:'success!',data:{}});return true;}" +
+            "if(method==='vip.openAndObserveWebview'){if(!p.content){sendCb(cb,{code:5999,msg:'content is empty',data:{}});return true;}obsCb=cb;openOv(p.content,'OPPO 验证');return true;}" +
+            "if(method==='account.CallMethodExecutor'){execCb=cb;execBiz=String(p.businessId||'');function failAuth(msg){if(execCb){var ec=execCb,eb=execBiz;execCb=null;execBiz='';sendCb(ec,{code:5999,msg:String(msg||'安全校验初始化失败'),data:{}});}toast(String(msg||'安全校验初始化失败'));}toast('正在拉起安全校验...');(function tryAuth(n){fetch(OBRIDGE+'/auth_verify',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(p)}).then(function(r){return r.json();}).then(function(d){if(d&&d.ok&&d.verifyUrl){openOv(d.verifyUrl,'OPPO 安全校验');}else{failAuth((d&&d.error)||'安全校验初始化失败');}}).catch(function(e){if(n<3){oppoLog('AUTH_RETRY',{n:n,e:String(e)});setTimeout(function(){tryAuth(n+1);},500);}else{oppoLog('AUTH_FAIL',{e:String(e)});failAuth('安全校验异常：'+e);}});})(1);return true;}" +
+            "if(method==='account.closeWebContainerPullLogin'){if(isTop){var tk3=deepTicket(p,0)||'';if(execCb){var ec3=execCb,eb3=execBiz;execCb=null;execBiz='';sendCb(ec3,{code:0,msg:'success!',data:{businessId:eb3,code:'VERIFY_RESULT_CODE_SUCCESS',msg:'success',requestCode:'',ticket:tk3}});}sendCb(cb,{code:0,msg:'success!',data:{}});closeOv(true);}else{try{window.top.postMessage({__oppoSecondDone:true,param:p},'*');}catch(e){}sendCb(cb,{code:0,msg:'success!',data:{}});}return true;}" +
+            "if(method==='vip.onFinish'&&!isTop){try{window.top.postMessage({__oppoPopupFinish:true,param:p},'*');}catch(e){}return true;}" +
+            "if((method==='vip.onFinish'||method==='accountExternalSdk.setToken')&&isTop){var lr=findResp(p);if(lr){finishLogin(lr);}else{oppoLog('NO_TOKEN_'+(p&&p.loginResp?'loginResp':'p'),p);}sendCb(cb,{code:0,msg:'success!',data:{}});return true;}" +
+            "sendCb(cb,RES[method]||{code:-1,msg:'unknown method',data:{}});return true;}};" +
+            "})();";
+    }
+
+    async function handleOppoQrBridge(state, gid, subPath, body) {
+        try {
+            body = isPlainObject(body) ? body : {};
+            if (subPath === "/qr_api") {
+                const pathStr = String(body.path || "");
+                if (!/^\/(?:identity|completion)\//.test(pathStr)) return { ok: false, error: "bad_path" };
+                const fwdHeaders = Object.assign({}, isPlainObject(body.headers) ? body.headers : {});
+                if (!findHeaderKey(fwdHeaders, "User-Agent")) fwdHeaders["User-Agent"] = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+                if (!findHeaderKey(fwdHeaders, "Origin")) fwdHeaders["Origin"] = "https://id.heytap.com";
+                if (!findHeaderKey(fwdHeaders, "Referer")) fwdHeaders["Referer"] = "https://id.heytap.com/v3/auth/login";
+                const jarState = isPlainObject(state.oppoQrCookieJar) && (Date.now() - Number(state.oppoQrCookieJar.at || 0) < 600000) ? state.oppoQrCookieJar.map : null;
+                if (isPlainObject(jarState)) {
+                    const ckParts = Object.keys(jarState).filter((ck) => jarState[ck]).map((ck) => ck + "=" + jarState[ck]);
+                    if (ckParts.length && !findHeaderKey(fwdHeaders, "Cookie")) fwdHeaders["Cookie"] = ckParts.join("; ");
+                }
+                try {
+                    let th = "", dv = "";
+                    for (const hk of Object.keys(fwdHeaders)) {
+                        const lk = hk.toLowerCase();
+                        if (lk === "x-app-traceid") th = String(fwdHeaders[hk] || "");
+                        else if (lk === "x-app-deviceid") dv = String(fwdHeaders[hk] || "");
+                    }
+                    if (th || dv) { state.oppoQrCtx = { traceId: th, deviceId: dv, at: Date.now() }; saveState(state); }
+                } catch (_) {}
+                let out2 = null, err2 = null;
+                try {
+                    out2 = await Promise.race([
+                        fetchDirect("https://id-cn.heytap.com" + pathStr, "POST", fwdHeaders, String(body.body || "")),
+                        new Promise((_, rej) => setTimeout(() => rej(new Error("upstream_timeout")), 7600)),
+                    ]);
+                } catch (e1) { err2 = e1; }
+                if (!out2) return { ok: false, error: formatErr(err2 || "upstream_empty") };
+                try {
+                    const hdrsOut = out2.headers || {};
+                    let setCk = null;
+                    for (const hk of Object.keys(hdrsOut)) { if (hk.toLowerCase() === "set-cookie") { setCk = hdrsOut[hk]; break; } }
+                    if (setCk) {
+                        const arrCk = Array.isArray(setCk) ? setCk : [setCk];
+                        const prevMap = (isPlainObject(state.oppoQrCookieJar) && (Date.now() - Number(state.oppoQrCookieJar.at || 0) < 600000) && isPlainObject(state.oppoQrCookieJar.map)) ? state.oppoQrCookieJar.map : {};
+                        const jarMap = Object.assign({}, prevMap);
+                        for (const line of arrCk) {
+                            const pair = String(line || "").split(";")[0];
+                            const eq = pair.indexOf("=");
+                            if (eq > 0) {
+                                const k = pair.slice(0, eq).trim();
+                                const v = pair.slice(eq + 1).trim();
+                                if (k) jarMap[k] = v;
+                            }
+                        }
+                        state.oppoQrCookieJar = { map: jarMap, at: Date.now() };
+                        saveState(state);
+                    }
+                } catch (_) {}
+                return { ok: true, status: out2.statusCode, body: out2.body };
+            }
+            if (subPath === "/auth_verify") {
+                const dev = ensureOppoDevice(state, gid, "");
+                const verifyUrl = await oppoBuildVerifyUrl(dev, body);
+                return { ok: true, verifyUrl };
+            }
+            if (subPath === "/complete") {
+                const targetGid = (typeof body.gameId === "string" && getGame(body.gameId)) ? resolveGameId(body.gameId) : gid;
+                let lrQ = body.loginResp || body;
+                if (typeof lrQ === "string") { try { const pj = JSON.parse(lrQ); if (isPlainObject(pj)) lrQ = pj; } catch (_) {} }
+                if (isPlainObject(lrQ)) {
+                    lrQ = Object.assign({}, lrQ);
+                    let atQ = isPlainObject(lrQ.accountToken) ? Object.assign({}, lrQ.accountToken) : null;
+                    if (!atQ && typeof lrQ.accountToken === "string") { try { const pj = JSON.parse(lrQ.accountToken); if (isPlainObject(pj)) atQ = pj; } catch (_) {} }
+                    if (atQ) { if (!atQ.idToken && atQ.accessToken) atQ.idToken = String(atQ.accessToken); lrQ.accountToken = atQ; }
+                }
+                const res = await Promise.race([
+                    completeOppoWebLogin(state, targetGid, lrQ),
+                    new Promise((_, rej) => setTimeout(() => rej(new Error("OPPO 登录保存超时（24秒），请点刷新二维码重试或改用页面登录")), 24000)),
+                ]);
+                return res;
+            }
+            if (subPath === "/log") {
+                try {
+                    const arr = Array.isArray(state.oppoLog) ? state.oppoLog : [];
+                    arr.push({ t: Date.now(), m: String(body.m || ""), p: String(body.p || "").slice(0, 1600) });
+                    state.oppoLog = arr.slice(-48);
+                    saveState(state);
+                } catch (_) {}
+                return { ok: true };
+            }
+            return { ok: false, error: "not_found" };
+        } catch (err) {
+            return { ok: false, error: formatErr(err) };
+        }
+    }
+
+function buildOppoQrLoginHtml(dev, gameId) {
+    const safeJson = (v) => JSON.stringify(v).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+    const webLoginUrl = PANEL_BASE + "/start/oppo?game=" + encodeURIComponent(gameId) + "&web=1";
+    const backUrl = PANEL_BASE + "?game=" + encodeURIComponent(gameId);
+    const panelBridge = PANEL_BASE + "/oppo_bridge";
+    const qrInline = OPPO_QR_PAGE_JS.replace(/<\/script/gi, "<\\/script");
+    const injectInline = oppoBuildQrInjectScript(dev, gameId).replace(/<\/script/gi, "<\\/script");
+    const hostGlue = "(function(){var BACK=" + safeJson(backUrl) + ";window.addEventListener('message',function(ev){try{var d=ev&&ev.data;if(!d||typeof d!=='object')return;if(d.__oppoPanelDone){location.replace(d.redirectUrl||BACK);return;}if(d.__oppoPanelClose){location.replace(BACK);return;}if(d.__oppoPanelWebLogin){location.href=" + safeJson(webLoginUrl) + ";return;}}catch(e){}});})();";
+    return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">' +
+        '<title>OPPO 扫码登录</title>' +
+        '<style>html,body{margin:0;padding:0;width:100%;height:100%;background:linear-gradient(180deg,#e6eefc 0%,#f8fafc 100%)!important;color:#334155;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;}</style>' +
+        '</head><body>' +
+        '<script>window.__oppoPanelFrame=true;window.__oppoPanelBridge=' + safeJson(panelBridge) + ';window.__oppoBridgeBase=' + safeJson(PANEL_PATH + "/oppo_bridge") + ';window.__oppoWebLoginUrl=' + safeJson(webLoginUrl) + ';</script>' +
+        '<script>' + injectInline + '</script>' +
+        '<script>' + hostGlue + '</script>' +
+        '<script>' + qrInline + '</script>' +
+        '</body></html>';
+}
+
+    function extractMpayBridgeUuid(request, url) {
+        const uq = getUrlQueryParam(url, "uuid") || getUrlQueryParam(url, "qr_uuid") || getUrlQueryParam(url, "qrcode_uuid");
+        if (uq) return uq;
+        const bodyStr = typeof (request && request.body) === "string" ? request.body : "";
+        if (bodyStr) {
+            try {
+                const bj = JSON.parse(bodyStr);
+                if (isPlainObject(bj)) {
+                    const ju = bj.uuid || bj.qr_uuid || bj.qrcode_uuid;
+                    if (ju) return String(ju);
+                }
+            } catch (_) {}
+            try {
+                const bf = parseQuery(bodyStr);
+                if (isPlainObject(bf) && (bf.uuid || bf.qr_uuid || bf.qrcode_uuid)) {
+                    return String(bf.uuid || bf.qr_uuid || bf.qrcode_uuid);
+                }
+            } catch (_) {}
+        }
+        return "";
+    }
+
+    function getActiveBridgeRecord(state, gameId) {
+        if (!state) return null;
+        const now = Date.now();
+        const pb = isPlainObject(state.pendingBridgeQr) ? state.pendingBridgeQr : null;
+        if (pb && String(pb.gameId || "") === gameId && now - Number(pb.createdAt || 0) < 180000) {
+            return pb;
+        }
+        const lb = isPlainObject(state.lastBridgeQr) ? state.lastBridgeQr : null;
+        if (lb && String(lb.gameId || "") === gameId && now - Number(lb.createdAt || 0) < 180000) {
+            return lb;
+        }
+        return null;
+    }
+
+    function isBridgeSauthPayload(payload) {
+        if (!isPlainObject(payload)) return false;
+        const sess = String(payload.sessionid || "");
+        const uid = String(payload.sdkuid || "");
+        return (sess && sess.indexOf(BRIDGE_TOKEN) !== -1) || (uid && uid === BRIDGE_UID);
+    }
+
     async function handlePanel(subPath, qs) {
         const path = subPath || "";
         const q = parseQuery(qs || "");
@@ -7007,6 +7462,28 @@ refresh();
             saveState(state);
             return redirectReply(CHANNEL_COMMON.vivo.loginUrl);
         }
+        if (path === "/oppo-login") {
+            if (!getChannelCfg(gid, "oppo")) {
+                return htmlReply("HTTP/1.1 200 OK", "<h3>当前游戏未配置 OPPO 渠道</h3><p><a href='" + PANEL_PATH + "?game=" + encodeURIComponent(gid) + "'>返回控制面板</a></p>");
+            }
+            const devQr = ensureOppoDevice(state, gid, "");
+            state.panelGame = gid;
+            state.redirectGame = gid;
+            state.pendingOppoWeb = { gameId: gid, createdAt: Date.now(), mode: "qr" };
+            saveState(state);
+            return htmlReply("HTTP/1.1 200 OK", buildOppoQrLoginHtml(devQr, gid));
+        }
+        if (path.indexOf("/oppo_bridge/") === 0) {
+            const subBr = path.slice("/oppo_bridge".length);
+            const rawBr = typeof $request !== "undefined" && $request && typeof $request.body === "string" ? $request.body : "";
+            let bodyBr = {};
+            try { bodyBr = JSON.parse(rawBr || "{}"); } catch (_) { bodyBr = {}; }
+            const stateBr = loadState();
+            const bodyGid = (typeof bodyBr.gameId === "string" && bodyBr.gameId && getGame(bodyBr.gameId)) ? bodyBr.gameId : "";
+            const brGid = resolveGameId(bodyGid || (isPlainObject(stateBr.pendingOppoWeb) && stateBr.pendingOppoWeb.gameId) || q.game || stateBr.panelGame || gid);
+            const outBr = await handleOppoQrBridge(stateBr, brGid, subBr, bodyBr);
+            return jsonReply(outBr && outBr.__status ? outBr.__status : 200, outBr || { ok: false, error: "empty" });
+        }
         if (path === "/start/oppo") {
             if (!getChannelCfg(gid, "oppo")) {
                 return htmlReply("HTTP/1.1 200 OK", "<h3>当前游戏未配置 OPPO 渠道</h3><p><a href='" + PANEL_PATH + "?game=" + encodeURIComponent(gid) + "'>返回控制面板</a></p>");
@@ -7014,9 +7491,12 @@ refresh();
             ensureOppoDevice(state, gid, "");
             state.panelGame = gid;
             state.redirectGame = gid;
-            state.pendingOppoWeb = { gameId: gid, createdAt: Date.now() };
+            state.pendingOppoWeb = { gameId: gid, createdAt: Date.now(), mode: "web" };
             saveState(state);
-            return redirectReply(CHANNEL_COMMON.oppo.loginUrl);
+            if (q.web === "1") {
+                return redirectReply(CHANNEL_COMMON.oppo.loginUrl);
+            }
+            return redirectReply(PANEL_BASE + "/oppo-login?game=" + encodeURIComponent(gid));
         }
         if (path === "/start/m233") {
             const cfg = getChannelCfg(gid, "m233");
