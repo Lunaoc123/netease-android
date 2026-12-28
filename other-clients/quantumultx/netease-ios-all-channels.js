@@ -3014,6 +3014,795 @@ async function vivoHandleQrApi(state, gid, body) {
     return { ok: true, status: out.statusCode, body: out.body };
 }
 
+// ── OPPO / VIVO official QR scan endpoints (synced from upstream build, hardened closed-loop) ──
+const OPPO_ID_V1 = {
+        baseUrl: "https://id-cn.heytap.com",
+        signKey: "4iAEb620alQ8s8c8ss8o0K8sS",
+        signSecret: "80620774fE983aab1E8C564e3f213b62",
+        acAppKey: "CuGsbe6HdAe6vDBHFew2Di",
+        rsaPubSpki: "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDpgSW5VkZ6/xvh+wMXezrOokNdiupuvuMj4RVJy44byWDupl4H37z907A26RVdFzMeyLUQB4rsDIaXdxCODlljWW+/K96uF5MsDtOFUBw7VlOclIjcYTv/YDQEul8JoXoOuy1Yf3b5sbTpTuVTcl97tAuLJ8PoGe2K7N3B1eUQqQIDAQAB",
+        sceneWeb: "7ZnczV5V9PmYBpMCKTiL",
+        sceneAndroidSdk: "99m1eE15MAUPz7pEtMUw",
+    };
+const VIVO_QR = {
+        baseUrl: "https://passport.vivo.com.cn",
+        authUrl: "https://passport.vivo.com.cn/v3/web/login/authorize?client_id=67&redirect_uri=" +
+            encodeURIComponent("https://joint.vivo.com.cn/game-subaccount-login?from=login"),
+        rsaSpki: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAgF21fulwAZs3l6ru8M2f" +
+            "LPDO9Y4+0zOF0Dblz7nOmrGYGDIpcPwegNYLvpQrcFq2YjfCzVF+n1xd+k8hiYxd" +
+            "wggp9oiB9UCN4MLr+qOZXtWKxBJDQAOn3w+tu0SwGwKsONI+CDGtF5l5yfjAunTY" +
+            "wLduc3aqZjPmo2UXbGdGqrGbxPS5lY3/kZykce+i+txO7vYfJevHYyg5eaOGfpjN" +
+            "8/666L60mv+Xpqd272c3VcbjbYW5ZJCljhZnHR+cPeAyn6P5encb0afQhoyz0LnA" +
+            "RiRP51C9Nv4avG/RbGgD2o4asbaEXJ6zPgDxRE4e34EkhGM46XcmmJeQSA54LSJ4" +
+            "3QIDAQAB",
+        aesIvStr: "16-Bytes--String",
+    };
+
+function qrHexToBytes(hexStr) {
+    const str = String(hexStr || "");
+    const out = new Uint8Array(str.length >> 1);
+    for (let i = 0; i < out.length; i++) out[i] = parseInt(str.substr(i * 2, 2), 16);
+    return out;
+}
+
+function fetchWithHardTimeout(url, method, headers, body, timeoutMs) {
+    const tMs = timeoutMs && timeoutMs > 0 ? timeoutMs : 6000;
+    let timer = null;
+    const reqP = Promise.resolve().then(() => fetchDirect(url, method, headers, body));
+    const toP = new Promise((_, rej) => {
+        timer = setTimeout(() => rej(new Error("fetch_timeout_" + tMs)), tMs);
+    });
+    return Promise.race([reqP, toP]).then(
+        (v) => { if (timer) clearTimeout(timer); return v; },
+        (e) => { if (timer) clearTimeout(timer); throw e; }
+    );
+}
+
+function sha1Bytes(messageBytes) {
+        const bytes = messageBytes instanceof Uint8Array ? messageBytes : new Uint8Array(messageBytes);
+        const bitLen = bytes.length * 8;
+        const padLen = ((56 - ((bytes.length + 1) % 64)) + 64) % 64;
+        const total = bytes.length + 1 + padLen + 8;
+        const buf = new Uint8Array(total);
+        buf.set(bytes, 0);
+        buf[bytes.length] = 0x80;
+        const hi = Math.floor(bitLen / 0x100000000);
+        const lo = bitLen >>> 0;
+        buf[total - 8] = (hi >>> 24) & 0xff; buf[total - 7] = (hi >>> 16) & 0xff;
+        buf[total - 6] = (hi >>> 8) & 0xff;  buf[total - 5] = hi & 0xff;
+        buf[total - 4] = (lo >>> 24) & 0xff; buf[total - 3] = (lo >>> 16) & 0xff;
+        buf[total - 2] = (lo >>> 8) & 0xff;  buf[total - 1] = lo & 0xff;
+        let h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
+        const w = new Int32Array(80);
+        const rol = (v, n) => (v << n) | (v >>> (32 - n));
+        for (let off = 0; off < total; off += 64) {
+            for (let i = 0; i < 16; i++) {
+                const p = off + i * 4;
+                w[i] = (buf[p] << 24) | (buf[p + 1] << 16) | (buf[p + 2] << 8) | buf[p + 3];
+            }
+            for (let i = 16; i < 80; i++) w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+            let a = h0, b = h1, c = h2, d = h3, e = h4;
+            for (let i = 0; i < 80; i++) {
+                let f, k;
+                if (i < 20) { f = (b & c) | ((~b) & d); k = 0x5a827999; }
+                else if (i < 40) { f = b ^ c ^ d; k = 0x6ed9eba1; }
+                else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8f1bbcdc; }
+                else { f = b ^ c ^ d; k = 0xca62c1d6; }
+                const t = (rol(a, 5) + f + e + k + w[i]) | 0;
+                e = d; d = c; c = rol(b, 30); b = a; a = t;
+            }
+            h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;
+        }
+        const out = new Uint8Array(20);
+        const hs = [h0, h1, h2, h3, h4];
+        for (let i = 0; i < 5; i++) {
+            out[i * 4] = (hs[i] >>> 24) & 0xff; out[i * 4 + 1] = (hs[i] >>> 16) & 0xff;
+            out[i * 4 + 2] = (hs[i] >>> 8) & 0xff; out[i * 4 + 3] = hs[i] & 0xff;
+        }
+        return out;
+    }
+
+function mgf1Sha1(seed, len) {
+        const out = new Uint8Array(len);
+        let off = 0, ctr = 0;
+        while (off < len) {
+            const inp = new Uint8Array(seed.length + 4);
+            inp.set(seed, 0);
+            inp[seed.length] = (ctr >>> 24) & 0xff;
+            inp[seed.length + 1] = (ctr >>> 16) & 0xff;
+            inp[seed.length + 2] = (ctr >>> 8) & 0xff;
+            inp[seed.length + 3] = ctr & 0xff;
+            const h = sha1Bytes(inp);
+            const take = Math.min(20, len - off);
+            out.set(h.subarray(0, take), off);
+            off += take;
+            ctr++;
+        }
+        return out;
+    }
+
+function hmacSha1Base64(keyStr, msgStr) {
+        let k = new Uint8Array(utf8ToBytes(keyStr));
+        const m = new Uint8Array(utf8ToBytes(msgStr));
+        if (k.length > 64) k = sha1Bytes(k);
+        const kp = new Uint8Array(64);
+        kp.set(k, 0);
+        const ipad = new Uint8Array(64 + m.length);
+        const opad = new Uint8Array(64 + 20);
+        for (let i = 0; i < 64; i++) { ipad[i] = kp[i] ^ 0x36; opad[i] = kp[i] ^ 0x5c; }
+        ipad.set(m, 64);
+        opad.set(sha1Bytes(ipad), 64);
+        return base64EncodeBytes(sha1Bytes(opad));
+    }
+
+function rsaOaepSha1Encrypt(plainBytes, pub) {
+        const hLen = 20;
+        const k = pub.kLen;
+        const dbLen = k - hLen - 1;
+        if (plainBytes.length > dbLen - hLen - 1) throw new Error("rsa_oaep_msg_too_long");
+        const db = new Uint8Array(dbLen);
+        db.set(sha1Bytes(new Uint8Array(0)), 0);
+        db[dbLen - plainBytes.length - 1] = 0x01;
+        db.set(plainBytes, dbLen - plainBytes.length);
+        const seed = randomBytes(hLen);
+        const dbMask = mgf1Sha1(seed, dbLen);
+        for (let i = 0; i < dbLen; i++) db[i] ^= dbMask[i];
+        const seedMask = mgf1Sha1(db, hLen);
+        for (let i = 0; i < hLen; i++) seed[i] ^= seedMask[i];
+        const em = new Uint8Array(k);
+        em[0] = 0x00;
+        em.set(seed, 1);
+        em.set(db, 1 + hLen);
+        const c = bigModPow(bytesToBigInt(em), pub.e, pub.n);
+        return bigIntToBytes(c, k);
+    }
+
+function aes128CtrCrypt(inputBytes, keyBytes, ivBytes) {
+        const rk = aes128ExpandKey(keyBytes);
+        const ctr = new Uint8Array(16);
+        ctr.set(ivBytes.subarray(0, 16), 0);
+        const out = new Uint8Array(inputBytes.length);
+        for (let off = 0; off < inputBytes.length; off += 16) {
+            const ks = aes128EncryptBlock(ctr, rk);
+            const end = Math.min(16, inputBytes.length - off);
+            for (let i = 0; i < end; i++) out[off + i] = inputBytes[off + i] ^ ks[i];
+            for (let i = 15; i >= 0; i--) {
+                ctr[i] = (ctr[i] + 1) & 0xff;
+                if (ctr[i] !== 0) break;
+            }
+        }
+        return out;
+    }
+
+function bytesToHexLower(bytes) {
+        let s = "";
+        for (let i = 0; i < bytes.length; i++) s += hex2(bytes[i]);
+        return s;
+    }
+function getOppoIdRsaPub() {
+    return parseDerRsaSpki(OPPO_ID_V1.rsaPubSpki);
+}
+
+function createOppoQrSessionCtx() {
+        const pub = getOppoIdRsaPub();
+        const aesKey = randomHex(16);
+        const aesIv = randomHex(16);
+        const encKey = base64EncodeBytes(rsaOaepSha1Encrypt(new Uint8Array(utf8ToBytes(aesKey)), pub));
+        const encIv = base64EncodeBytes(rsaOaepSha1Encrypt(new Uint8Array(utf8ToBytes(aesIv)), pub));
+        return {
+            deviceId: randomHex(32),
+            traceId: "LG_" + randomHex(32),
+            aesKey,
+            aesIv,
+            encKey,
+            encIv,
+            createdAt: Date.now(),
+        };
+    }
+
+async function oppoIdentityV1Post(ctx, pathStr, bodyObj, extraHeaders, timeoutMs) {
+        const oc = CHANNEL_COMMON.oppo;
+        const plain = JSON.stringify(bodyObj || {});
+        const reqTime = String(Date.now());
+        const rb = md5Hex(plain);
+        const sigStr = "requestBody=" + rb + "&requestTime=" + reqTime + "&signAlgorithm=HMAC1_SK" + OPPO_ID_V1.signKey;
+        const sign = hmacSha1Base64(OPPO_ID_V1.signSecret, sigStr);
+        const keyBytes = new Uint8Array(utf8ToBytes(ctx.aesKey));
+        const ivBytes = new Uint8Array(utf8ToBytes(ctx.aesIv));
+        const encData = base64EncodeBytes(aes128CtrCrypt(new Uint8Array(utf8ToBytes(plain)), keyBytes, ivBytes));
+        const payload = JSON.stringify(ctx.encKey + "." + ctx.encIv + "." + encData);
+        const headers = Object.assign({
+            "Content-Type": "application/json;charset=UTF-8",
+            Accept: "application/json",
+            "X-Envelope-Version": "V1",
+            "X-Sign-Key": OPPO_ID_V1.signKey,
+            "X-Sign": sign,
+            "X-RequestTime": reqTime,
+            "X-App-AcAppKey": OPPO_ID_V1.acAppKey,
+            "X-App-DeviceId": ctx.deviceId,
+            "X-App-FromHT": "true",
+            "X-App-OverseaClient": "false",
+            "X-App-TraceId": ctx.traceId,
+            "X-Biz-AppKey": oc.bizAppKey,
+            "X-Device-Brand": "OPPO",
+            "X-Device-ClientType": "WEB",
+            "X-Web-Client-Type": "pc",
+            "X-Timezone": "GMT+8",
+            "Accept-Language": "zh-CN",
+        }, extraHeaders || {});
+        const resp = await fetchWithHardTimeout(OPPO_ID_V1.baseUrl + pathStr, "POST", headers, payload, timeoutMs || 6000);
+        const raw = String(resp.body || "").trim();
+        if (!raw) throw new Error("OPPO 扫码接口空响应 HTTP " + resp.statusCode);
+        if (raw.charAt(0) === "{") {
+            return JSON.parse(raw);
+        }
+        const decBytes = aes128CtrCrypt(base64DecodeBytes(raw), keyBytes, ivBytes);
+        return JSON.parse(bytesToUtf8(decBytes));
+    }
+
+function getVivoQrRsaPub() {
+    return parseDerRsaSpki(VIVO_QR.rsaSpki);
+}
+
+function vivoEncodeParams(obj) {
+        const parts = [];
+        for (const k of Object.keys(obj || {})) {
+            const v = obj[k];
+            parts.push(k + "=" + encodeURIComponent(v === null || v === undefined ? "" : String(v)));
+        }
+        return parts.join("&");
+    }
+
+async function vivoPassportSafePost(pathStr, paramsObj, cookies, timeoutMs) {
+        const ts = Date.now();
+        const full = Object.assign({}, paramsObj || {}, {
+            countryCode: "CN",
+            deviceType: "pc",
+            timeStamp: ts,
+            nounce: md5Hex(String(ts) + Math.floor(1000 * Math.random())),
+            locale: "zh_CN",
+            authcookie: 1,
+            e: 3,
+            msminv: "26060500",
+        });
+        const aesKeyStr = randomHex(16);
+        const aesKey = new Uint8Array(utf8ToBytes(aesKeyStr));
+        const aesIv = new Uint8Array(utf8ToBytes(VIVO_QR.aesIvStr));
+        const encData = bytesToHexLower(aes128CbcEncrypt(new Uint8Array(utf8ToBytes(vivoEncodeParams(full))), aesKey, aesIv));
+        const encKey = base64EncodeBytes(rsaPkcs1v15Encrypt(aesKey, getVivoQrRsaPub()));
+        const body = vivoEncodeParams({ encData, encKey, encVer: "1_1_2" });
+        const headers = {
+            "Content-Type": "application/x-www-form-urlencoded",
+            Origin: VIVO_QR.baseUrl,
+            Referer: VIVO_QR.baseUrl + "/",
+            "X-Requested-With": "XMLHttpRequest",
+            "User-Agent": CHANNEL_COMMON.vivo.ua,
+        };
+        const ck = serializeCookies(cookies);
+        if (ck) headers.Cookie = ck;
+        const resp = await fetchWithHardTimeout(VIVO_QR.baseUrl + pathStr, "POST", headers, body, timeoutMs || 6000);
+        const newCookies = mergeSetCookies(cookies, resp.headers);
+        const raw = String(resp.body || "").trim();
+        let data = {};
+        if (raw.indexOf("enc:") === 0) {
+            const dec = aes128CbcDecrypt(qrHexToBytes(raw.slice(4)), aesKey, aesIv);
+            data = JSON.parse(bytesToUtf8(dec));
+        } else if (raw.charAt(0) === "{") {
+            data = JSON.parse(raw);
+        }
+        return { data, cookies: newCookies, statusCode: resp.statusCode };
+    }
+
+function oppoExtractErr(res, fallback) {
+        const m = res && res.error && res.error.message;
+        const c = res && res.code !== undefined ? String(res.code) : "";
+        return (m ? String(m) : fallback) + (c ? " (code=" + c + ")" : "");
+    }
+
+function qrCleanVivoPending(state, gid) {
+    const gs = getGameState(state, gid);
+    if (gs.pendingQr && gs.pendingQr.nearme_vivo) delete gs.pendingQr.nearme_vivo;
+    if (state.pendingVivoQr) state.pendingVivoQr = null;
+    saveState(state);
+}
+
+async function startOppoQr(state, gameId) {
+    const gid = resolveGameId(gameId);
+    const cfg = getChannelCfg(gid, "oppo");
+    const webFallback = PANEL_PATH + "/start/oppo?game=" + encodeURIComponent(gid);
+    if (!cfg) return { ok: false, error: "当前游戏未配置 OPPO 渠道" };
+    try {
+        const ctx = createOppoQrSessionCtx();
+        const res = await oppoIdentityV1Post(ctx, "/identity/v1/authn/scan-code/generate-qrcode", { appId: "usercenter-web" }, null, 6500);
+        const d = res && res.data;
+        if (!res || Number(res.code) !== 200 || !isPlainObject(d) || !d.qid || !d.qrcodeUrl) {
+            const msg = oppoExtractErr(res, "二维码接口返回异常");
+            return { ok: false, error: "OPPO 二维码获取失败：" + msg, webUrl: webFallback, webLabel: "网页登录" };
+        }
+        const gs = getGameState(state, gid);
+        gs.pendingQr.oppo = Object.assign({}, ctx, {
+            qid: String(d.qid),
+            qrImg: String(d.qrcodeUrl),
+            stage: "scan",
+            createdAt: Date.now(),
+            checkRetry: 0,
+            loginRetry: 0,
+        });
+        saveState(state);
+        return {
+            ok: true,
+            kind: "img",
+            qrImg: String(d.qrcodeUrl),
+            webUrl: webFallback,
+            webLabel: "网页登录",
+            tip: "请用手机“设置-账号”扫码登录",
+        };
+    } catch (e) {
+        return { ok: false, error: "OPPO 二维码获取失败：" + formatErr(e), webUrl: webFallback, webLabel: "网页登录" };
+    }
+}
+
+async function pollOppoQr(state, gameId) {
+    const gid = resolveGameId(gameId);
+    const gs = getGameState(state, gid);
+    const p = gs.pendingQr && gs.pendingQr.oppo;
+    if (p && p.stage === "done_ok") return { status: "ok", nick: p.resultNick || "OPPO" };
+    if (!p || !p.qid) return { status: "expired", msg: "请先生成二维码" };
+    if (Date.now() - (p.createdAt || 0) > 300000) {
+        delete gs.pendingQr.oppo;
+        saveState(state);
+        return { status: "expired", msg: "二维码已过期，正在刷新..." };
+    }
+    const oc = getChannelCfg(gid, "oppo") || (CHANNEL_COMMON.oppo || {});
+    const sdkHeaders = oc.sdkHeaders || {};
+
+    if (p.stage === "to_sdk" && gs.activeMode === "oppo") {
+        const curCred = getChannelCred(gs, "oppo");
+        if (curCred && curCred.openToken && curCred.loginResp && curCred.updatedAt >= (p.createdAt || 0) && (!p.lr || curCred.ssoid === p.lr.ssoid)) {
+            p.stage = "done_ok";
+            p.resultNick = curCred.nick || curCred.ssoid || "OPPO";
+            saveState(state);
+            return { status: "ok", nick: p.resultNick };
+        }
+    }
+
+    if (p.stage === "scan") {
+        let r;
+        try {
+            r = await oppoIdentityV1Post(p, "/identity/v1/authn/scan-code/check-qrcode", { qid: p.qid }, null, 5000);
+        } catch (e) {
+            return { status: "pending", code: "retry", msg: "网络波动，正在继续等待扫码…" };
+        }
+        const st = (r && r.data && r.data.qrCodeStatus) || "";
+        if (st === "INITIAL") return { status: "pending" };
+        if (st === "SCANNED") return { status: "scanned", msg: "已扫码，请在手机上确认..." };
+        if (st === "EXPIRED" || st === "INVALID") {
+            delete gs.pendingQr.oppo;
+            saveState(state);
+            return { status: "expired", msg: "二维码已失效" };
+        }
+        if (st === "CANCELED_LOGIN" || st === "CANCELED_AUTHORIZE") {
+            delete gs.pendingQr.oppo;
+            saveState(state);
+            return { status: "expired", msg: "已取消登录" };
+        }
+        if (st !== "CONFIRMED") {
+            p.unknownCnt = (p.unknownCnt || 0) + 1;
+            if (p.unknownCnt >= 8) {
+                delete gs.pendingQr.oppo;
+                saveState(state);
+                return { status: "error", msg: "扫码状态异常：" + (oppoExtractErr(r, st || "未知")) };
+            }
+            saveState(state);
+            return { status: "pending", code: "retry" };
+        }
+        p.cookies = r.cookies || {};
+        p.stage = "to_check";
+        p.stageAt = Date.now();
+        saveState(state);
+    }
+
+    if (p.stage === "to_check") {
+        try {
+            if (!p.ticket) {
+                let checkRes = await oppoIdentityV1Post(p, "/identity/v1/authn/check", {
+                    accountId: p.qid,
+                    sceneId: OPPO_ID_V1.sceneWeb,
+                    fromRegisterPage: false,
+                    deviceToken: "{}",
+                }, { "X-Validation-Method": "scan" }, 4000);
+                let pt = checkRes && checkRes.data && checkRes.data.processToken;
+                if (!pt) {
+                    checkRes = await oppoIdentityV1Post(p, "/identity/v1/authn/check", {
+                        accountId: p.qid,
+                        sceneId: OPPO_ID_V1.sceneAndroidSdk,
+                        fromRegisterPage: false,
+                        deviceToken: "{}",
+                    }, Object.assign({ "X-Validation-Method": "scan" }, sdkHeaders), 4000);
+                    pt = checkRes && checkRes.data && checkRes.data.processToken;
+                }
+                if (!pt) throw new Error("check 未返回 processToken（" + oppoExtractErr(checkRes, "") + "）");
+                p.processToken = pt;
+                const valRes = await oppoIdentityV1Post(p, "/identity/v1/authn/validate", {
+                    validateParam: {},
+                    processToken: pt,
+                }, sdkHeaders, 4000);
+                const tk = valRes && valRes.data && valRes.data.ticket;
+                if (!tk) throw new Error("validate 未返回 ticket（" + oppoExtractErr(valRes, "") + "）");
+                p.ticket = tk;
+                saveState(state);
+            }
+            const loginRes = await oppoIdentityV1Post(p, "/identity/v1/authn/login", {
+                packages: [oc.pkgHost],
+                processToken: p.processToken,
+                ticket: p.ticket,
+            }, sdkHeaders, 5000);
+            if (!loginRes || Number(loginRes.code) !== 200 || !isPlainObject(loginRes.data) || !loginRes.data.accountToken || !loginRes.data.accountToken.idToken) {
+                throw new Error("login 返回异常：" + oppoExtractErr(loginRes, "缺少 accountToken"));
+            }
+            p.lr = loginRes.data;
+            p.cookies = Object.assign({}, p.cookies || {}, loginRes.cookies || {});
+            p.stage = "to_sdk";
+            p.stageAt = Date.now();
+            p.loginRetry = 0;
+            saveState(state);
+        } catch (e) {
+            p.checkRetry = (p.checkRetry || 0) + 1;
+            const errMsg = formatErr(e).slice(0, 120);
+            if (p.checkRetry <= 2 && Date.now() - (p.stageAt || 0) < 25000) {
+                saveState(state);
+                return { status: "pending", code: "busy", msg: "正在换取 OPPO 登录凭证…" };
+            }
+            delete gs.pendingQr.oppo;
+            saveState(state);
+            return { status: "error", msg: "OPPO 扫码票据校验失败：" + errMsg };
+        }
+    }
+
+    if (p.stage === "to_sdk" && p.lr) {
+        try {
+            const done = await completeOppoWebLogin(state, gid, p.lr);
+            const credNow = getChannelCred(getGameState(state, gid), "oppo") || {};
+            const nick = (done && done.nick) || credNow.nick || p.lr.nick || p.lr.ssoid || "OPPO";
+            p.stage = "done_ok";
+            p.resultNick = nick;
+            delete p.lr;
+            saveState(state);
+            return { status: "ok", nick: nick };
+        } catch (e) {
+            p.loginRetry = (p.loginRetry || 0) + 1;
+            const errMsg = formatErr(e).slice(0, 130);
+            if (p.loginRetry <= 2 && Date.now() - (p.stageAt || 0) < 45000) {
+                saveState(state);
+                return { status: "pending", code: "busy", msg: "正在完成游戏登录（重试 " + p.loginRetry + "）…" };
+            }
+            delete gs.pendingQr.oppo;
+            saveState(state);
+            return { status: "error", msg: errMsg || "OPPO 游戏登录未完成（未切换模式）" };
+        }
+    }
+    return { status: "pending", code: "busy", msg: "正在处理扫码登录…" };
+}
+
+async function startVivoQr(state, gameId) {
+    const gid = resolveGameId(gameId);
+    const cfg = getChannelCfg(gid, "nearme_vivo");
+    const webFallback = PANEL_PATH + "/start/nearme_vivo?game=" + encodeURIComponent(gid) + "&web=1";
+    if (!cfg) return { ok: false, error: "当前游戏未配置 vivo 渠道" };
+    try {
+        const res = await vivoPassportSafePost("/pass/QRCode/login/generateQRCode", { QRCodeScene: "pcLogin" }, {}, 6500);
+        const d = res && res.data;
+        if (!d || Number(d.code) !== 0 || !d.data || !d.data.scanCodeNum) {
+            return { ok: false, error: "VIVO 二维码获取失败：" + String((d && (d.msg || d.message)) || "未知错误").slice(0, 80), webUrl: webFallback, webLabel: "网页登录" };
+        }
+        const scanCodeNum = String(d.data.scanCodeNum);
+        const jar = res.cookies || {};
+        const gs = getGameState(state, gid);
+        gs.pendingQr.nearme_vivo = {
+            scanCodeNum: scanCodeNum,
+            stage: "scan",
+            cookies: jar,
+            nickName: "",
+            openId: String(d.data.openId || d.data.openid || ""),
+            createdAt: Date.now(),
+            confirmAt: 0,
+            retryCount: 0,
+        };
+        state.pendingVivoQr = {
+            gameId: gid,
+            createdAt: Date.now(),
+            cookies: jar,
+            parameter: "client_id=67&redirect_uri=" + encodeURIComponent("https://joint.vivo.com.cn/game-subaccount-login?from=login"),
+        };
+        saveState(state);
+        return {
+            ok: true,
+            kind: "text",
+            qrText: scanCodeNum,
+            webUrl: webFallback,
+            webLabel: "网页登录",
+            tip: "请打开“设置”>“vivo账号”扫码登录",
+        };
+    } catch (e) {
+        return { ok: false, error: "VIVO 二维码获取失败：" + formatErr(e), webUrl: webFallback, webLabel: "网页登录" };
+    }
+}
+
+async function pollVivoDoComplete(state, gid, p) {
+    const t0 = Date.now();
+    const BUDGET = 11500;
+    let jar = Object.assign({}, (state.pendingVivoQr && state.pendingVivoQr.cookies) || {}, p.cookies || {});
+    const ua = CHANNEL_COMMON.vivo.ua;
+    const pickH = (h, name) => {
+        if (!h) return "";
+        const low = String(name).toLowerCase();
+        for (const k of Object.keys(h)) {
+            if (k.toLowerCase() === low) {
+                const v = h[k];
+                return Array.isArray(v) ? String(v[0] || "") : String(v || "");
+            }
+        }
+        return "";
+    };
+    const rawDomains = Array.isArray(p.multiDomain) ? p.multiDomain : [];
+    const seen = {};
+    const sorted = rawDomains.filter((d) => {
+        if (!d || typeof d !== "object" || !d.ticket) return false;
+        const rp = d.reqPath || d.domain || d.url || "";
+        if (!rp) return false;
+        const k = String(rp) + "|" + String(d.ticket);
+        if (seen[k]) return false;
+        seen[k] = true;
+        return true;
+    }).sort((a, b) => {
+        const ra = String(a.reqPath || a.domain || a.url || "");
+        const rb = String(b.reqPath || b.domain || b.url || "");
+        return (ra.indexOf("joint.vivo.com.cn") >= 0 ? 0 : 1) - (rb.indexOf("joint.vivo.com.cn") >= 0 ? 0 : 1);
+    });
+
+    const targets = sorted.slice(0, 4);
+    if (targets.length) {
+        const delivered = await Promise.all(targets.map(async (d) => {
+            try {
+                const reqUrl = vivoResolveUrl("https://passport.vivo.com.cn/", d.reqPath || d.domain || d.url);
+                if (!/^https:\/\//i.test(reqUrl)) return null;
+                const ts = Date.now();
+                const formObj = {};
+                for (const k of Object.keys(d)) {
+                    if (k === "reqPath" || k === "domain" || k === "url") continue;
+                    if (d[k] !== undefined && d[k] !== null && d[k] !== "") formObj[k] = String(d[k]);
+                }
+                formObj.ticket = String(d.ticket);
+                if (!formObj.timeStamp) formObj.timeStamp = String(ts);
+                if (!formObj.nounce) formObj.nounce = md5Hex(String(ts) + Math.floor(1000 * Math.random()));
+                if (!formObj.locale) formObj.locale = "zh_CN";
+                if (!formObj.authcookie) formObj.authcookie = "1";
+                if (!formObj.e) formObj.e = "3";
+                if (!formObj.msminv) formObj.msminv = "26060500";
+                const r = await vivoFetchHop(reqUrl, jar, "POST", {
+                    "Accept": "application/json, text/plain, */*",
+                    "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+                    "User-Agent": ua,
+                    "Origin": "https://passport.vivo.com.cn",
+                    "Referer": "https://passport.vivo.com.cn/",
+                }, encodeForm(formObj), 3300);
+                return r && r.jar ? r.jar : null;
+            } catch (_) { return null; }
+        }));
+        for (const dj of delivered) {
+            if (dj) for (const ck of Object.keys(dj)) jar[ck] = dj[ck];
+        }
+    }
+    state.pendingVivoQr = { gameId: gid, createdAt: (p.createdAt || Date.now()), cookies: jar };
+    p.cookies = jar;
+    saveState(state);
+
+    const openIdBody = String(p.openId || "").trim();
+    const fastBudget = Math.max(1800, Math.min(3800, 5900 - (Date.now() - t0)));
+    if (Date.now() - t0 < 6600) {
+        let out = null;
+        try {
+            out = await vivoFinalizeLogin(state, gid, openIdBody ? { openid: openIdBody } : {}, jar, fastBudget);
+        } catch (_) {}
+        if (out && out.cookies) jar = out.cookies;
+        if (out && out.ok) {
+            const c = getChannelCred(getGameState(state, gid), "nearme_vivo");
+            return { ok: true, nick: (c && c.nick) || p.nickName || "vivo" };
+        }
+    }
+
+    let param = String(p.parameter || "").trim();
+    if (!param || param.indexOf("client_id=") < 0) {
+        const idx = CHANNEL_COMMON.vivo.loginUrl.indexOf("?");
+        param = idx >= 0 ? CHANNEL_COMMON.vivo.loginUrl.slice(idx + 1) : "client_id=67&redirect_uri=https%3A%2F%2Fjoint.vivo.com.cn%2Fgame-subaccount-login%3Ffrom%3Dlogin";
+    }
+    param = param.split("&").filter((s) => s && s !== "cha=1").join("&");
+    let hopUrl = "https://passport.vivo.com.cn/v3/web/login/authorize?" + param;
+    let callbackUrl = "";
+    const visited = {};
+    const authDeadline = t0 + 8600;
+    for (let hop = 0; hop < 5 && hopUrl && Date.now() < authDeadline; hop++) {
+        if (visited[hopUrl]) break;
+        visited[hopUrl] = true;
+        try {
+            const r = await vivoFetchHop(hopUrl, jar, "GET", {
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "User-Agent": ua,
+            }, null, Math.max(1200, Math.min(2300, authDeadline - Date.now())));
+            if (r && r.jar) jar = r.jar;
+            const loc = pickH(r && r.headers, "location");
+            const txt = String((r && r.body) || "");
+            const cand = loc || ((r && r.url && String(r.url).indexOf("game-subaccount-login") >= 0) ? r.url : "")
+                || (txt.match(/https?:\/\/[^\s"'<>]*game-subaccount-login[^\s"'<>]*/) || [""])[0];
+            const resolved = cand ? vivoResolveUrl(hopUrl, cand) : "";
+            if (resolved && resolved.indexOf("game-subaccount-login") >= 0) {
+                callbackUrl = resolved;
+                break;
+            }
+            if (r && r.statusCode >= 300 && r.statusCode < 400 && loc) {
+                hopUrl = vivoResolveUrl(hopUrl, loc);
+            } else {
+                break;
+            }
+        } catch (_) { break; }
+    }
+
+    if (callbackUrl && Date.now() - t0 < 9600) {
+        try {
+            const cbR = await vivoFetchHop(callbackUrl, jar, "GET", {
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "User-Agent": ua,
+                "Referer": "https://passport.vivo.com.cn/",
+            }, null, Math.max(1000, Math.min(1800, 9800 - (Date.now() - t0))));
+            if (cbR && cbR.jar) jar = cbR.jar;
+        } catch (_) {}
+        try {
+            const parsedCb = parseQuery(callbackUrl.split("?")[1] || "");
+            if (!parsedCb.openid && p.openId) parsedCb.openid = p.openId;
+            if (parsedCb.ticket || parsedCb.openid || parsedCb.openId || parsedCb.token) {
+                const leftMs = Math.max(1200, 11400 - (Date.now() - t0));
+                if (Date.now() - t0 < 10300) {
+                    const slow = await vivoFinalizeLogin(state, gid, parsedCb, jar, leftMs);
+                    if (slow && slow.ok) {
+                        const c = getChannelCred(getGameState(state, gid), "nearme_vivo");
+                        return { ok: true, nick: (c && c.nick) || p.nickName || "vivo" };
+                    }
+                    if (slow && slow.cookies) jar = slow.cookies;
+                }
+            }
+        } catch (_) {}
+    }
+    p.cookies = jar;
+    state.pendingVivoQr = { gameId: gid, createdAt: (p.createdAt || Date.now()), cookies: jar };
+    saveState(state);
+    return { ok: false, detail: "渠道票据暂未就绪" };
+}
+
+async function pollVivoQr(state, gameId) {
+    const gid = resolveGameId(gameId);
+    const gs = getGameState(state, gid);
+    const p = gs.pendingQr && gs.pendingQr.nearme_vivo;
+    if (p && p.stage === "done_ok") return { status: "ok", nick: p.resultNick || "vivo" };
+    if (!p || !p.scanCodeNum) return { status: "expired", msg: "请先生成二维码" };
+    if (Date.now() - (p.createdAt || 0) > 300000) {
+        qrCleanVivoPending(state, gid);
+        return { status: "expired", msg: "二维码已过期" };
+    }
+
+    if (p.stage === "exchange" && gs.activeMode === "nearme_vivo") {
+        const c0 = getChannelCred(gs, "nearme_vivo");
+        if (c0 && c0.openToken && c0.updatedAt >= (p.confirmAt || p.createdAt || 0) - 2000) {
+            p.stage = "done_ok";
+            p.resultNick = c0.nick || p.nickName || "vivo";
+            saveState(state);
+            return { status: "ok", nick: p.resultNick };
+        }
+    }
+
+    if (p.stage === "scan") {
+        let res;
+        try {
+            res = await vivoPassportSafePost("/pass/QRCode/login/checkQRCodeState", { scanCodeNum: p.scanCodeNum }, p.cookies || {}, 4500);
+        } catch (e) {
+            return { status: "pending", code: "retry", msg: "网络波动，继续等待扫码…" };
+        }
+        p.cookies = res.cookies || p.cookies || {};
+        const d = res.data || {};
+        const code = Number(d.code);
+        if (code === 15015) {
+            saveState(state);
+            return { status: "pending" };
+        }
+        if (code === 15016 || code === 15022 || code === 15017) {
+            qrCleanVivoPending(state, gid);
+            return { status: "expired", msg: "二维码已失效，请刷新" };
+        }
+        if (code === 0) {
+            p.stage = "confirm";
+            p.confirmAt = Date.now();
+            if (d.data) {
+                p.nickName = d.data.nickName || p.nickName || "";
+                p.openId = d.data.openid || d.data.openId || p.openId || "";
+            }
+            saveState(state);
+            return { status: "scanned", msg: "已扫码，请在手机上确认..." };
+        }
+        p.otherCodeCnt = (p.otherCodeCnt || 0) + 1;
+        saveState(state);
+        if (p.otherCodeCnt >= 8) {
+            qrCleanVivoPending(state, gid);
+            return { status: "error", msg: "扫码状态异常：" + String(d.msg || d.message || code || "未知").slice(0, 60) };
+        }
+        return { status: "pending", code: "retry", msg: "等待扫码（" + (d.msg || code || "处理中") + "）" };
+    }
+
+    if (p.stage === "confirm") {
+        let cRes;
+        try {
+            cRes = await vivoPassportSafePost("/pass/QRCode/login/checkUserConfirm", {
+                scanCodeNum: p.scanCodeNum,
+                rememberMe: true,
+                clientId: "67",
+            }, p.cookies || {}, 4500);
+        } catch (e) {
+            return { status: "scanned", msg: "已扫码，正在同步手机端状态…" };
+        }
+        p.cookies = cRes.cookies || p.cookies || {};
+        const cd = (cRes.data && cRes.data.data) || {};
+        const cCode = Number(cRes.data && cRes.data.code);
+        if (cCode === 15021) {
+            saveState(state);
+            return { status: "scanned", msg: "已扫码，请在手机上点击确认登录..." };
+        }
+        if (cCode === 15016 || cCode === 15022 || cCode === 15017) {
+            qrCleanVivoPending(state, gid);
+            return { status: "expired", msg: "扫码已取消或已过期" };
+        }
+        if (cCode !== 0) {
+            p.confirmErrCnt = (p.confirmErrCnt || 0) + 1;
+            saveState(state);
+            if (p.confirmErrCnt >= 6) {
+                const msg = String((cRes.data && (cRes.data.msg || cRes.data.message)) || ("code=" + cCode)).slice(0, 60);
+                qrCleanVivoPending(state, gid);
+                return { status: "error", msg: "VIVO 确认失败：" + msg };
+            }
+            return { status: "scanned", msg: "已扫码，等待确认完成…" };
+        }
+        p.multiDomain = Array.isArray(cd.multiDomain) ? cd.multiDomain : (p.multiDomain || []);
+        p.openId = cd.openId || cd.openid || p.openId || "";
+        p.nickName = cd.nickName || p.nickName || "";
+        p.parameter = cd.parameter || p.parameter || ("client_id=67&redirect_uri=" + encodeURIComponent("https://joint.vivo.com.cn/game-subaccount-login?from=login"));
+        p.stage = "exchange";
+        p.exchangeAt = Date.now();
+        p.retryCount = 0;
+        saveState(state);
+    }
+
+    if (p.stage === "exchange") {
+        try {
+            const r = await pollVivoDoComplete(state, gid, p);
+            if (r && r.ok) {
+                p.stage = "done_ok";
+                p.resultNick = r.nick || p.nickName || "vivo";
+                saveState(state);
+                return { status: "ok", nick: p.resultNick };
+            }
+        } catch (e) {
+            p.lastExchangeErr = formatErr(e).slice(0, 100);
+        }
+        p.retryCount = (p.retryCount || 0) + 1;
+        const winStart = p.confirmAt || p.exchangeAt || Date.now();
+        if (p.retryCount <= 5 && Date.now() - winStart < 90000) {
+            saveState(state);
+            return { status: "scanned", msg: "已确认，正在拉取渠道服票据（重试 " + p.retryCount + "）…" };
+        }
+        qrCleanVivoPending(state, gid);
+        return { status: "error", msg: "VIVO 已确认但未拿到渠道票据（当前登录方式未切换，可重扫或点「网页登录」）" };
+    }
+
+    return { status: "scanned", msg: "正在处理扫码登录…" };
+}
+
 async function vivoHandleComplete(state, gid, body) {
     const t0 = Date.now();
     const cfg = getChannelCfg(gid, "nearme_vivo");
@@ -7197,7 +7986,7 @@ body{background:linear-gradient(155deg,#eef2ff 0%,#f5f3ff 38%,#ecfeff 100%) fixe
   <div id="list"><div class="card" style="text-align:center;color:var(--muted);font-size:13px">加载中...</div></div>
   <div class="fb-bar"><a class="fb-btn" href="https://wejot.pro/6404nazh" target="_blank" rel="noopener noreferrer">问题反馈</a><a class="fb-btn" href="https://qm.qq.com/q/Ndo1DG5w4M" target="_blank" rel="noopener noreferrer">QQ 交流群</a><a class="fb-btn" href="https://v.douyin.com/group/503373568153" target="_blank" rel="noopener noreferrer">抖音交流群</a></div>
   <div class="card remote-update-card" id="remoteUpdateCard" style="margin-top:10px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.68);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.85);box-shadow:0 4px 18px rgba(0,0,0,.04)"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><span style="font-size:13px;font-weight:600;color:#1f2937">远程更新与订阅</span><a href="https://luna.2609026.xyz/" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#1677ff;text-decoration:none">NAS 更新中心 ↗</a></div><div style="margin-top:6px"><div style="font-size:11px;color:#5b6472;margin-bottom:3px">重写引用订阅地址（.conf）</div><div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap"><input type="text" readonly="readonly" value="https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf" onclick="this.select()" style="flex:1 1 180px;min-width:0;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.8);color:#1f2937;box-sizing:border-box"><button type="button" data-url="https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf" onclick="var u=this.getAttribute('data-url');var self=this;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){self.textContent='已复制 ✓'},function(){prompt('请复制地址',u)})}else{prompt('请复制地址',u)}" style="flex:0 0 auto;padding:6px 12px;font-size:12px;border:none;border-radius:8px;background:#1677ff;color:#fff;cursor:pointer">复制</button></div></div><div style="margin-top:6px"><div style="font-size:11px;color:#5b6472;margin-bottom:3px">远程更新脚本地址（script-path）</div><div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap"><input type="text" readonly="readonly" value="https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js" onclick="this.select()" style="flex:1 1 180px;min-width:0;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.8);color:#1f2937;box-sizing:border-box"><button type="button" data-url="https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js" onclick="var u=this.getAttribute('data-url');var self=this;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){self.textContent='已复制 ✓'},function(){prompt('请复制地址',u)})}else{prompt('请复制地址',u)}" style="flex:0 0 auto;padding:6px 12px;font-size:12px;border:none;border-radius:8px;background:#1677ff;color:#fff;cursor:pointer">复制</button></div></div><div style="font-size:11px;color:#6b7280;margin-top:7px">由香港服务器 NAS 分发 · 远程更新已接入新域名 https://luna.2609026.xyz/</div><div style="margin-top:8px;padding-top:7px;border-top:1px dashed rgba(0,0,0,.08)"><div style="font-size:11px;color:#5b6472;margin-bottom:3px">GitHub 备用脚本下载直链（NAS 断线时备用）</div><div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap"><input type="text" readonly="readonly" value="https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/quantumultx/netease-ios-all-channels.js" onclick="this.select()" style="flex:1 1 180px;min-width:0;font-size:11px;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.8);color:#1f2937;box-sizing:border-box"><button type="button" data-url="https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/quantumultx/netease-ios-all-channels.js" onclick="var u=this.getAttribute('data-url');var self=this;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){self.textContent='已复制 ✓'},function(){prompt('请复制地址',u)})}else{prompt('请复制地址',u)}" style="flex:0 0 auto;padding:6px 12px;font-size:12px;border:none;border-radius:8px;background:#1677ff;color:#fff;cursor:pointer">复制</button></div><div style="font-size:10px;color:#6b7280;margin-top:5px;line-height:1.5">NAS 断线时可先用上方 .js 直链下载脚本备用；订阅更新仍以上方 NAS 地址为准，NAS 恢复后切回主线路即可。 <a href="https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/quantumultx/netease-ios-all-channels.js" target="_blank" rel="noopener noreferrer" style="color:#1677ff;text-decoration:none">打开备用直链 ↗</a></div></div></div>
-  <div class="foot">脚本版本 QX-1329（部分功能由 AI 生成存在版本不稳定因素） ｜ 切换模式或账号后，划掉游戏后台重开生效；第三方渠道服请点「渠道服秒登(扫码)」。<br>此版本为原作者修改版本 ｜ 原作者：<a href="https://github.com/Naptila/netease-android" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Naptila</a></div>
+  <div class="foot">脚本版本 QX-1330（部分功能由 AI 生成存在版本不稳定因素） ｜ 切换模式或账号后，划掉游戏后台重开生效；第三方渠道服请点「渠道服秒登(扫码)」。<br>此版本为原作者修改版本 ｜ 原作者：<a href="https://github.com/Naptila/netease-android" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Naptila</a></div>
 </div>
 <div class="modal" id="qrModal"><div class="mbox">
   <div class="title" id="qrTitle">扫码登录</div>
@@ -7397,7 +8186,9 @@ function renderAll(st){
       const addLabel=accts.length>0?'+ 添加账号':(selCh.id==="douyin"?'短信登录':(selCh.auth==="redirect"?'网页登录':(selCh.auth==="sms"?'短信登录':'扫码登录')));
       let addBtn="";
       if(selCh.id==="nearme_vivo"){
-        addBtn='<span style="display:inline-flex;gap:8px;align-items:center"><a class="btn sm" href="'+PANEL_PREFIX+'/start/nearme_vivo?game='+encodeURIComponent(curGame)+'&web=1">网页登录</a><a class="btn sm primary" href="'+PANEL_PREFIX+'/start/nearme_vivo?game='+encodeURIComponent(curGame)+'">扫码登录</a></span>';
+        addBtn='<span style="display:inline-flex;gap:8px;align-items:center"><a class="btn sm" href="'+PANEL_PREFIX+'/start/nearme_vivo?game='+encodeURIComponent(curGame)+'&web=1">网页登录</a><button type="button" class="sm primary" data-act="qr" data-id="nearme_vivo" data-name="VIVO">扫码登录</button></span>';
+      }else if(selCh.id==="oppo"){
+        addBtn='<span style="display:inline-flex;gap:8px;align-items:center"><a class="btn sm" href="'+PANEL_PREFIX+'/start/oppo?game='+encodeURIComponent(curGame)+'">网页登录</a><button type="button" class="sm primary" data-act="qr" data-id="oppo" data-name="OPPO">扫码登录</button></span>';
       }else if(selCh.id==="douyin"){
         addBtn='<button type="button" class="sm primary" data-act="sms" data-id="douyin" data-name="抖音">'+addLabel+'</button>';
       }else if(selCh.auth==="redirect"){
@@ -8095,6 +8886,8 @@ function buildOppoQrLoginHtml(dev, gameId) {
                 if (ch === "honor_sdk") return jsonReply(200, await startHonorQr(state, gid));
                 if (ch === "myapp") return jsonReply(200, await startMyAppQr(state, gid));
                 if (ch === "myapp_qq") return jsonReply(200, await startMyAppQqQr(state, gid));
+                if (ch === "nearme_vivo") return jsonReply(200, await startVivoQr(state, gid));
+                if (ch === "oppo") return jsonReply(200, await startOppoQr(state, gid));
                 return jsonReply(400, { ok: false, error: "unsupported_qr_channel" });
             } catch (err) {
                 return jsonReply(200, { ok: false, error: formatErr(err) });
@@ -8108,6 +8901,8 @@ function buildOppoQrLoginHtml(dev, gameId) {
                 if (ch === "honor_sdk") return jsonReply(200, await pollHonorQr(state, gid));
                 if (ch === "myapp") return jsonReply(200, await pollMyAppQr(state, gid));
                 if (ch === "myapp_qq") return jsonReply(200, await pollMyAppQqQr(state, gid));
+                if (ch === "nearme_vivo") return jsonReply(200, await pollVivoQr(state, gid));
+                if (ch === "oppo") return jsonReply(200, await pollOppoQr(state, gid));
                 return jsonReply(400, { status: "error", msg: "unsupported_qr_channel" });
             } catch (err) {
                 return jsonReply(200, { status: "error", msg: formatErr(err) });
