@@ -40,6 +40,16 @@ channel login implementations and per-game channel configuration information.
 Jiuyou (UC) SMS / refreshLogin / sub-account protocol ideas reference idv-login's
 ucLogin module. See `references/REFERENCE_PROJECTS.md` for exact links.
 
+OPPO / vivo scan-login reference source files
+---------------------------------------------
+Naptila's original script does not include OPPO / VIVO QR-code scan dialogs;
+the QR scan flows in this fork were implemented additionally, referencing OPPO
+OpenAccount parameters/signing and vivo login/sub-account parameters from
+KKeygen/idv-login (commit c3a72b9ae9c821cae53ab873ee543a8bd720f2ad, GPLv3).
+Unmodified verbatim copies of the relevant upstream OPPO / vivo Python source
+files (with their upstream LICENSE) and our extracted scan-login modules are
+archived under `references/oppo-vivo-qr/` for provenance transparency.
+
 Additional Terms & Statements
 -----------------------------
 Supplementary usage terms, disclaimers, privacy notices and third-party notices

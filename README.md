@@ -26,7 +26,7 @@
 | ├─ [`other-clients/shadowrocket/`](other-clients/shadowrocket/) | Shadowrocket 魔改脚本（`SR-1322`）与模块 `.sgmodule` |
 | └─ [`other-clients/loon/`](other-clients/loon/) | Loon 魔改脚本（`LN-1322`）与插件 `.plugin`（含抖音 `requires-body=true` 修复） |
 | [`terms/`](terms/) | **独立条款分区**：使用条款、免责声明、隐私说明、第三方声明、GPL-3.0 开源补充说明（不改变 GPL-3.0 软件许可条款） |
-| [`references/`](references/) | **参考与指南独立分区**：扫码登录参考项目/链接说明（`REFERENCE_PROJECTS.md`）与九游多渠道切换指南（`UC_MULTI_ACCOUNT_GUIDE.md`） |
+| [`references/`](references/) | **参考与指南独立分区**：扫码登录参考项目/链接说明（`REFERENCE_PROJECTS.md`）、OPPO 与 vivo 扫码项目源码及来源独立子目录（[`references/oppo-vivo-qr/`](references/oppo-vivo-qr/)）与九游多渠道切换指南（`UC_MULTI_ACCOUNT_GUIDE.md`） |
 | [`docs/`](docs/) | **文档独立分区**：四端远程更新/订阅链接汇总（`REMOTE_UPDATE_URLS.md`）与本地测试报告（`TEST_REPORT.md`） |
 | [`ai-prompts/`](ai-prompts/) | **AI 提示词独立分区**：AI 辅助开发说明与代表性提示词（`README.md`） |
 
@@ -39,6 +39,13 @@
 - **上游参考开源项目（原作者 README「致谢」明确标注）**：**KKeygen / idv-login** —— https://github.com/KKeygen/idv-login
   - 原作者 Naptila README 致谢原文：「感谢该项目开源的第三方安卓渠道服登录实现与各游戏渠道配置信息。」
   - 九游 SMS / `refreshLogin` / 子账号与 MPay 桥接等具体参考文件链接（全部已验证 200）见：[`references/REFERENCE_PROJECTS.md`](references/REFERENCE_PROJECTS.md)。
+
+### OPPO、vivo 扫码项目与来源（已放进本仓库独立目录）
+
+- **OPPO、vivo 扫码独立目录**：[`references/oppo-vivo-qr/`](references/oppo-vivo-qr/)
+  - **OPPO 扫码项目**：[`references/oppo-vivo-qr/oppo-qr/`](references/oppo-vivo-qr/oppo-qr/)（含扫码弹窗前端源码、签名/桥接/换票核心函数、上游 OPPO 参考源码及原始链接）
+  - **vivo 扫码项目**：[`references/oppo-vivo-qr/vivo-qr/`](references/oppo-vivo-qr/vivo-qr/)（含扫码弹窗前端源码、二维码三步接口/换票/拉小号核心函数、上游 vivo 参考源码及原始链接）
+- **如实来源说明**：作者 Naptila 原版不含 OPPO、vivo 扫码弹窗，这两个扫码为本修改版额外实现；其渠道参数、签名加密与小号逻辑参考了上游开源项目 [KKeygen/idv-login](https://github.com/KKeygen/idv-login)（详见目录内 `README.md` 和 `SOURCE_INFO.md`，所有链接均已实测返回 200）。本目录仅作源码与来源归档，**不影响**四端正式脚本与远程更新。
 
 ### 九游（`uc_platform`）多渠道切换
 

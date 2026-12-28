@@ -61,6 +61,14 @@
 | OPPO 渠道 | https://github.com/KKeygen/idv-login/blob/c3a72b9ae9c821cae53ab873ee543a8bd720f2ad/src/channelHandler/oppoChannelHandler.py |
 | vivo 渠道 | https://github.com/KKeygen/idv-login/blob/c3a72b9ae9c821cae53ab873ee543a8bd720f2ad/src/channelHandler/vivoChannelHandler.py |
 
+#### OPPO、vivo 扫码来源补充说明与独立项目目录（已收录本仓库）
+
+- 上表中的 OPPO、vivo 链接指向的是 `idv-login` 的**渠道登录处理**实现（主要是网页登录，其中 `vivoChannelHandler.py` 仅为 252 字节的平台转发壳文件，真实通用实现在 `vivoChannelHandler_legacy.py` 与 `vivoLogin/` 目录）。
+- **作者 Naptila 原版脚本本身不含 OPPO、vivo 二维码扫码弹窗**；本修改版的 OPPO 扫码（`muc.heytap.com/v3/user-center/scancode-login` 二维码 + 101001 滑块验证）与 vivo 扫码（`passport.vivo.com.cn` 的 `generateQRCode` / `checkQRCodeState` / `checkUserConfirm`）是在参考上述渠道参数与签名体系的基础上独立实现的。
+- 为方便单独查看，**OPPO 和 vivo 的扫码项目源码、上游原始参考 `.py` 文件（含 LICENSE）与全部来源链接**已整理到本仓库独立目录：[`oppo-vivo-qr/`](oppo-vivo-qr/)。
+  - OPPO 扫码项目直达：[`oppo-vivo-qr/oppo-qr/`](oppo-vivo-qr/oppo-qr/)（[说明文档](oppo-vivo-qr/oppo-qr/README.md)）
+  - vivo 扫码项目直达：[`oppo-vivo-qr/vivo-qr/`](oppo-vivo-qr/vivo-qr/)（[说明文档](oppo-vivo-qr/vivo-qr/README.md)）
+
 ### 九游（UC / `uc_platform`）专属协议参考文件（与九游多渠道切换直接相关）
 
 | 文件 | 对应本项目中的功能 | 固定版本源码链接 |
