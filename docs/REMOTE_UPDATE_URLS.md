@@ -12,7 +12,7 @@
 
 ## 各平台链接明细
 
-### 1. ProxyPin（当前脚本 `QQ-1325`）
+### 1. ProxyPin（当前脚本 `QQ-1326`）
 - 导入配置（订阅 JSON）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json`
 - 远程更新网址（`remoteUrl`）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`
 - 纯脚本下载（等价路径）：`https://luna.2609026.xyz/script.js`
