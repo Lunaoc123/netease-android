@@ -1,4 +1,4 @@
-// 脚本版本 QQ-1337
+// 脚本版本 QQ-1338
 /**
  * NetEase iOS Multi-Game & Multi-Channel Switcher + Universal MPay QR Login (ProxyPin)
  * SPDX-License-Identifier: GPL-3.0-only
@@ -39,7 +39,7 @@ var _NETEASE_ALL = (function () {
     const PANEL_PATH = "/netease-panel";
     const PANEL_BASE = "https://mgbsdk.matrix.netease.com" + PANEL_PATH;
     const DEFAULT_GAME_ID = "ma75";
-    const SCRIPT_VERSION = "1337";
+    const SCRIPT_VERSION = "1338";
     const PLATFORM_ID = "proxypin";
     const PLATFORM_LABEL = "ProxyPin";
     const VERSION_CHECK_ENDPOINTS = [
@@ -7911,7 +7911,7 @@ select,input{padding:9px 11px;border-radius:12px;border:1px solid var(--border);
   <div id="list"><div class="card" style="text-align:center;color:var(--muted);font-size:13px">正在加载面板…（网络较慢时会自动重试）</div></div>
   <div class="card" id="skipCard" style="margin-top:10px"><div class="sec-h" id="diagHead" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer"><span class="sec-t">游戏登录诊断</span><button type="button" id="diagToggleBtn" style="border:1px solid rgba(0,0,0,.12);background:rgba(255,255,255,.65);border-radius:10px;padding:4px 12px;font-size:12px;color:#333">展开</button></div><div id="skipText" style="font-size:13px;color:#444;line-height:1.6;display:none"></div></div>
   
-  <div class="foot"><div class="upd-bar"><button type="button" class="log-btn" id="openChangelogBtn">更新日志</button><button type="button" class="log-btn" id="checkUpdBtn">检查更新</button><button type="button" class="log-btn" id="clearWebCacheBtn">清除网页缓存</button><span class="upd-ver-tag" id="updCurVerTag"></span></div>脚本版本 ${SCRIPT_TAG} ｜ 切换模式或账号后，划掉游戏后台重开生效；第三方渠道服可点「扫码登录」或「网页登录」。<br>基于作者原版 v2.1.4 二改 · OPPO/vivo 完整原版二维码 · 魔改版 封面版</div>
+  <div class="foot"><div class="upd-bar"><button type="button" class="log-btn" id="openChangelogBtn">更新日志</button><button type="button" class="log-btn" id="checkUpdBtn">检查更新</button><button type="button" class="log-btn" id="clearWebCacheBtn">清除网页缓存</button><span class="upd-ver-tag" id="updCurVerTag"></span></div>脚本版本 ${SCRIPT_TAG} ｜ 切换模式或账号后，划掉游戏后台重开生效；第三方渠道服可点「扫码登录」或「网页登录」。<br><span class="author-gh-line" style="font-size:11px;color:var(--muted)">原作者 GitHub：<a href="https://github.com/Naptila/netease-android" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">github.com/Naptila/netease-android ↗</a></span></div>
 </div>
 <div class="modal" id="changelogModal"><div class="mbox" style="max-width:440px"><div class="title">更新日志</div><div id="clCurLine" style="font-size:12px;color:var(--muted);margin-top:4px"></div><div class="cl-body" id="changelogBody"></div><div class="btns" style="margin-top:14px"><button type="button" class="btn sm" id="closeChangelogBtn">关闭</button></div></div></div>
 <div class="modal" id="impUpdModal"><div class="mbox" style="max-width:440px"><div class="title" style="color:var(--danger)">重要更新通知</div><div class="cl-body" id="impUpdBody"></div><div class="btns" id="impUpdBtns" style="margin-top:14px;flex-wrap:wrap"></div></div></div>
@@ -9516,7 +9516,7 @@ const DEVICE_SPOOF_PROFILES = {
         0x18,0xf0,0x7d,0xec,0x3a,0xdc,0x4d,0x20,0x79,0xee,0x5f,0x3e,0xd7,0xcb,0x39,0x48,
     ];
     const OUR_PLATFORM_ID = "proxypin";
-    const SCRIPT_TAG = "QQ-1337";
+    const SCRIPT_TAG = "QQ-1338";
     const SCRIPT_PREFIX = "QQ";
     const RELEASE_CONFIG_REQUIRED = false;
     const NAS_REMOTE_UPDATE_URL = "https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js";
@@ -9526,6 +9526,16 @@ const DEVICE_SPOOF_PROFILES = {
     const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
     const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
     const SCRIPT_CHANGELOG = [
+  {
+    "version": "1338",
+    "date": "2026-12-29",
+    "configRequired": false,
+    "items": [
+      "面板底部说明精简：移除底部第二行「基于作者原版 v2.1.4 二改 · OPPO/vivo 完整原版二维码 · 魔改版 封面版」文字标注，第一行脚本版本号与操作提示完整保留。",
+      "面板底部以小字（11px）新增原作者 GitHub 仓库直达链接；右上角自有 GitHub 与抖音群按钮、顶部「魔改版 封面版」徽章均原样保留。",
+      "本次仅调整底部文字展示，OPPO/vivo 扫码协议、国密 SM3/SM4、设备伪装、液态玻璃面板外观等全部功能代码零改动；纯 JS 更新 configRequired=false、configVersion=1334，直接「同步脚本」即可生效，无需重新导入配置文件。"
+    ]
+  },
   {
     "version": "1337",
     "date": "2026-12-29",
