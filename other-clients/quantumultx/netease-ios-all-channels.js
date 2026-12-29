@@ -1,4 +1,4 @@
-// 脚本版本 QX-1338
+// 脚本版本 QX-1339
 /**
  * NetEase iOS Multi-Game & Multi-Channel Switcher + Universal MPay QR Login (Quantumult X)
  *
@@ -47,7 +47,7 @@
     const PANEL_PATH = "/netease-panel";
     const PANEL_BASE = "https://mgbsdk.matrix.netease.com" + PANEL_PATH;
     const DEFAULT_GAME_ID = "ma75";
-    const SCRIPT_VERSION = "1338";
+    const SCRIPT_VERSION = "1339";
     const PLATFORM_ID = "quantumultx";
     const PLATFORM_LABEL = "Quantumult X";
     const VERSION_CHECK_ENDPOINTS = [
@@ -7710,7 +7710,7 @@ body{background:linear-gradient(155deg,#eef2ff 0%,#f5f3ff 38%,#ecfeff 100%) fixe
   <div class="head">
     <h1>网易多渠道</h1>
     <div class="links">
-      <a class="bili" href="https://v.douyin.com/group/503373568153" target="_blank" rel="noopener noreferrer" style="color:#ff2e63">抖音群 ↗</a>
+      <a class="bili" href="https://space.bilibili.com/330170655" target="_blank" rel="noopener noreferrer" style="color:#ff2e63">哔哩哔哩 ↗</a>
       <a class="gh" href="https://github.com/Lunaoc123/netease-android" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     </div>
   </div>
@@ -8917,7 +8917,7 @@ const DEVICE_SPOOF_PROFILES = {
         0x18,0xf0,0x7d,0xec,0x3a,0xdc,0x4d,0x20,0x79,0xee,0x5f,0x3e,0xd7,0xcb,0x39,0x48,
     ];
     const OUR_PLATFORM_ID = "quantumultx";
-    const SCRIPT_TAG = "QX-1338";
+    const SCRIPT_TAG = "QX-1339";
     const SCRIPT_PREFIX = "QX";
     const RELEASE_CONFIG_REQUIRED = false;
     const NAS_REMOTE_UPDATE_URL = "https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js";
@@ -8927,6 +8927,16 @@ const DEVICE_SPOOF_PROFILES = {
     const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
     const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
     const SCRIPT_CHANGELOG = [
+  {
+    "version": "1339",
+    "date": "2026-12-29",
+    "configRequired": false,
+    "items": [
+      "右上角按钮调整：将顶部右侧紧跟在 GitHub 按钮右边的「抖音群 ↗」按钮改回作者的哔哩哔哩主页按钮「哔哩哔哩 ↗」（作者哔哩哔哩主页直达，样式保持原有粉色小按钮不变）。",
+      "其余入口与文字保持原样：右上角自有 GitHub 按钮、顶部「魔改版 封面版」徽章、底部第一行脚本版本号与操作提示、底部 11px 小字原作者 GitHub 链接均不变；下方「问题反馈与交流群」卡片里的「抖音交流群」按钮继续保留可用。",
+      "本次仅调整顶部这一颗按钮的跳转与文字，OPPO/vivo 扫码协议、国密 SM3/SM4、设备伪装、v2.1.5 检查更新并发保护、液态玻璃外观等全部功能代码零改动；纯 JS 更新 configRequired=false、configVersion=1334，直接「同步脚本」即可生效，无需重新导入配置文件。"
+    ]
+  },
   {
     "version": "1338",
     "date": "2026-12-29",
