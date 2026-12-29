@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "1337",
-  "notifyVersion": "1337",
+  "version": "1338",
+  "notifyVersion": "1338",
   "configVersion": "1334",
   "configRequired": false,
   "updatedAt": "2026-12-29",
-  "summary": "合入原版 v2.1.5：检查更新期间切游戏/渠道或忽略更新不再被旧状态回滚（保留液态玻璃与 OPPO/vivo 扫码修复）",
+  "summary": "底部说明文字精简并在小字中加回原作者 GitHub 链接（纯 JS 更新，功能与液态玻璃外观不变）",
   "versions": {
-    "proxypin": "QQ-1337",
-    "quantumultx": "QX-1337",
-    "shadowrocket": "SR-1337",
-    "loon": "LN-1337"
+    "proxypin": "QQ-1338",
+    "quantumultx": "QX-1338",
+    "shadowrocket": "SR-1338",
+    "loon": "LN-1338"
   },
   "urls": {
     "proxypin": {
@@ -31,6 +31,16 @@
     }
   },
   "changelog": [
+    {
+      "version": "1338",
+      "date": "2026-12-29",
+      "configRequired": false,
+      "items": [
+        "面板底部说明精简：移除底部第二行「基于作者原版 v2.1.4 二改 · OPPO/vivo 完整原版二维码 · 魔改版 封面版」文字标注，第一行脚本版本号与操作提示完整保留。",
+        "面板底部以小字（11px）新增原作者 GitHub 仓库直达链接；右上角自有 GitHub 与抖音群按钮、顶部「魔改版 封面版」徽章均原样保留。",
+        "本次仅调整底部文字展示，OPPO/vivo 扫码协议、国密 SM3/SM4、设备伪装、液态玻璃面板外观等全部功能代码零改动；纯 JS 更新 configRequired=false、configVersion=1334，直接「同步脚本」即可生效，无需重新导入配置文件。"
+      ]
+    },
     {
       "version": "1337",
       "date": "2026-12-29",
