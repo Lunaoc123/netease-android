@@ -1,4 +1,4 @@
-// 脚本版本 SR-1336
+// 脚本版本 SR-1337
 /**
  * NetEase iOS Multi-Game & Multi-Channel Switcher + Universal MPay QR Login (Shadowrocket)
  * SPDX-License-Identifier: GPL-3.0-only
@@ -48,7 +48,7 @@
     const PANEL_PATH = "/netease-panel";
     const PANEL_BASE = "https://mgbsdk.matrix.netease.com" + PANEL_PATH;
     const DEFAULT_GAME_ID = "ma75";
-    const SCRIPT_VERSION = "1336";
+    const SCRIPT_VERSION = "1337";
     const PLATFORM_ID = "shadowrocket";
     const PLATFORM_LABEL = "Shadowrocket";
     const VERSION_CHECK_ENDPOINTS = [
@@ -6626,14 +6626,9 @@
         return 0;
     }
 
-    async function checkScriptUpdate(state, force) {
+    async function checkScriptUpdate(state, force, context) {
         const now = Date.now();
         let dirty = false;
-        if (!state.lastSeenVersion) {
-            state.lastSeenVersion = SCRIPT_VERSION;
-            dirty = true;
-        }
-        const prevSeen = String(state.lastSeenVersion || SCRIPT_VERSION);
         let data = null;
         if (
             !force &&
@@ -6644,6 +6639,7 @@
         ) {
             data = state.updateCache.data;
         } else {
+            let fetchedCache = null;
             for (const ep of VERSION_CHECK_ENDPOINTS) {
                 try {
                     const resp = await fetchWithTimeout(ep.url, "GET", ep.headers, 5000);
@@ -6653,15 +6649,33 @@
                             parsed = JSON.parse(base64DecodeUtf8(parsed.content.replace(/\s+/g, "")));
                         }
                         if (isPlainObject(parsed) && parsed.version) {
-                            data = parsed;
-                            state.updateCache = { checkedAt: now, data: parsed, source: ep.label };
-                            dirty = true;
+                            fetchedCache = { checkedAt: now, data: parsed, source: ep.label };
                             break;
                         }
                     }
                 } catch (_) {}
             }
+            // 1337 (from upstream v2.1.5): reload latest state after network wait so concurrent panel changes are not reverted
+            const previousCheck = state.updateCache && state.updateCache.checkedAt;
+            if (PLATFORM_ID === "proxypin") {
+                state = await loadState(context);
+            } else {
+                state = await loadState();
+            }
+            const cache = state.updateCache;
+            if (cache && cache.checkedAt !== previousCheck && cache.checkedAt >= now && isPlainObject(cache.data)) {
+                data = cache.data;
+            } else if (fetchedCache) {
+                state.updateCache = fetchedCache;
+                data = fetchedCache.data;
+                dirty = true;
+            }
         }
+        if (!state.lastSeenVersion) {
+            state.lastSeenVersion = SCRIPT_VERSION;
+            dirty = true;
+        }
+        const prevSeen = String(state.lastSeenVersion || SCRIPT_VERSION);
         if (dirty) saveState(state);
         if (!isPlainObject(data)) {
             return {
@@ -9181,7 +9195,7 @@ const DEVICE_SPOOF_PROFILES = {
         0x18,0xf0,0x7d,0xec,0x3a,0xdc,0x4d,0x20,0x79,0xee,0x5f,0x3e,0xd7,0xcb,0x39,0x48,
     ];
     const OUR_PLATFORM_ID = "shadowrocket";
-    const SCRIPT_TAG = "SR-1336";
+    const SCRIPT_TAG = "SR-1337";
     const SCRIPT_PREFIX = "SR";
     const RELEASE_CONFIG_REQUIRED = false;
     const NAS_REMOTE_UPDATE_URL = "https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js";
@@ -9191,6 +9205,18 @@ const DEVICE_SPOOF_PROFILES = {
     const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
     const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
     const SCRIPT_CHANGELOG = [
+  {
+    "version": "1337",
+    "date": "2026-12-29",
+    "configRequired": false,
+    "items": [
+      "合入作者原版 v2.1.5 检查更新修复：后台或手动「检查更新」联网等待期间同时切换游戏、切换渠道或点「忽略更新」，请求返回后不再用旧状态覆盖回滚面板操作，也不会把已忽略的更新重复弹出。",
+      "检查更新改为先暂存远端结果、返回后重新读取最新面板状态再合并写入，并对比缓存时间戳，较慢的旧检查请求不会覆盖更新的检查缓存；忽略更新判断与 lastSeenVersion 均以最新落盘状态计算。",
+      "完整保留 QQ-1333 液态玻璃面板外观与全部二改功能（国密 SM3/SM4 QQ UA、小米15/18 设备伪装、抖音渠道服、清除网页缓存保账号、验活圆钮、反馈群卡、诊断卡、右上抖音群与自有 GitHub 链接），远程更新源仍为本版自有 NAS 与 GitHub。",
+      "完整保留 1336 全部 OPPO、vivo 扫码修复（出码与加密协议仍为作者 v2.1.4 原版未改，原子锁防旧快照抹会话、换票与确认断点落盘续传、网络波动重试、切回面板自动续上轮询）。",
+      "本次为纯 JS 更新（抓包拦截正则与三端模块匹配规则不变），configRequired=false、configVersion=1334，旧版面板直接「同步脚本」即可升级，无需重新导入配置文件，已保存账号不受影响。"
+    ]
+  },
   {
     "version": "1336",
     "date": "2026-12-29",

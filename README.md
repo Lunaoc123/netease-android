@@ -1,6 +1,6 @@
 # netease-android（Lunaoc123 修改开源版 · ProxyPin 魔改版）
 
-> 本项目是基于原作者 **Naptila** 开源项目的二次修改版本（衍生作品），当前发布版本脚本标识为 **`QQ-1336`**。
+> 本项目是基于原作者 **Naptila** 开源项目的二次修改版本（衍生作品），当前发布版本脚本标识为 **`QQ-1337`**。
 > 协议：**GPL-3.0-only**（GNU General Public License v3.0，协议全文见 [`LICENSE`](LICENSE)，与原版保持一致）。
 > 补充条款与声明（使用条款、免责声明、隐私说明、第三方声明、开源补充说明）见 [`terms/`](terms/) 文件夹（不改变 GPL-3.0 软件许可条款）。
 
@@ -20,11 +20,11 @@
 
 | 分区 / 文件夹 | 内容说明 |
 | --- | --- |
-| [`proxypin/`](proxypin/) | **ProxyPin 独立专区**：魔改脚本（`QQ-1336`）与导入 JSON（`remoteUrl` 已指向 NAS 新域名并内联最新脚本） |
+| [`proxypin/`](proxypin/) | **ProxyPin 独立专区**：魔改脚本（`QQ-1337`）与导入 JSON（`remoteUrl` 已指向 NAS 新域名并内联最新脚本） |
 | [`other-clients/`](other-clients/) | **Quantumult X / Shadowrocket / Loon 合集专区**（三端统一放在这个独立文件夹下，内部再按平台分子文件夹，互不混杂） |
-| ├─ [`other-clients/quantumultx/`](other-clients/quantumultx/) | Quantumult X 魔改脚本（`QX-1336`）与重写配置 `.conf` |
-| ├─ [`other-clients/shadowrocket/`](other-clients/shadowrocket/) | Shadowrocket 魔改脚本（`SR-1336`）与模块 `.sgmodule` |
-| └─ [`other-clients/loon/`](other-clients/loon/) | Loon 魔改脚本（`LN-1336`）与插件 `.plugin`（含抖音 `requires-body=true` 修复） |
+| ├─ [`other-clients/quantumultx/`](other-clients/quantumultx/) | Quantumult X 魔改脚本（`QX-1337`）与重写配置 `.conf` |
+| ├─ [`other-clients/shadowrocket/`](other-clients/shadowrocket/) | Shadowrocket 魔改脚本（`SR-1337`）与模块 `.sgmodule` |
+| └─ [`other-clients/loon/`](other-clients/loon/) | Loon 魔改脚本（`LN-1337`）与插件 `.plugin`（含抖音 `requires-body=true` 修复） |
 | [`terms/`](terms/) | **独立条款分区**：使用条款、免责声明、隐私说明、第三方声明、GPL-3.0 开源补充说明（不改变 GPL-3.0 软件许可条款） |
 | [`references/`](references/) | **参考与指南独立分区**：扫码登录参考项目/链接说明（`REFERENCE_PROJECTS.md`）、OPPO 与 vivo 扫码项目源码及来源独立子目录（[`references/oppo-vivo-qr/`](references/oppo-vivo-qr/)）与九游多渠道切换指南（`UC_MULTI_ACCOUNT_GUIDE.md`） |
 | [`docs/`](docs/) | **文档独立分区**：四端远程更新/订阅链接汇总（`REMOTE_UPDATE_URLS.md`）与本地测试报告（`TEST_REPORT.md`） |
@@ -55,12 +55,13 @@
 - **九游多账号/多子账号切换**：支持保存多个九游手机号一键切换（`/api/account/select`）；同一手机号下有多个子账号（上游返回 `code=214`）时，面板列出「主号/小号」候选供选择后按 `accountId` 独立保存；`sid` 过期自动走 `refreshLogin` 续期且不会产生重复账号条目。
 - 详细原理与操作步骤见：[`references/UC_MULTI_ACCOUNT_GUIDE.md`](references/UC_MULTI_ACCOUNT_GUIDE.md)。
 
-### 三端脚本大小与 SHA-256 核对值（对应线上 NAS（PP QQ-1336 / 三端 1336））
+### 三端脚本大小与 SHA-256 核对值（对应线上 NAS（PP QQ-1337 / 三端 1337））
 
-  - ProxyPin `QQ-1336`：561,708 字节；SHA-256 `b7592bff250ad4f4156f046880bfefdea5fc42f0c763b9a8a51e0462e056436c`
-  - Quantumult X `QX-1336`：528,463 字节；SHA-256 `316826a62ef11e2b2f3f02ebb44937f63e3aaddfda32c663605a7d960cb965a9`
-  - Shadowrocket `SR-1336`：539,248 字节；SHA-256 `c5edaef7a19b1718254828191a3514ff62f142e8a65933180ed195704a953cbf`
-  - Loon `LN-1336`：538,361 字节；SHA-256 `dba842e2a4cebc27c39ece73330f8927eb714985915c16c0e2fd1dd61090682a`
+  - ProxyPin `QQ-1337`：563,886 字节；SHA-256 `7033da88af7b525e8668a2badb841540dab20499fb6ac12bf3e441c6e93061cc`
+  - Quantumult X `QX-1337`：530,632 字节；SHA-256 `7ee2e57f33a40699a088ef443eaea2a998d33d4c9cfbea7061b42858b703a032`
+  - Shadowrocket `SR-1337`：541,417 字节；SHA-256 `ebd56b60b2e83a6de0cd064d75cc6a9ec62063b086fbf3f9a1f076ae23491214`
+  - Loon `LN-1337`：540,530 字节；SHA-256 `46509c438c456830c3bcd0591ea8ea218658b87d4330d3076fb1d73bc6750c1b`
+
 
 
 
@@ -69,18 +70,18 @@
 
 - ProxyPin 修改后纯源码脚本：[`proxypin/netease-ios-all-channels.js`](proxypin/netease-ios-all-channels.js)
   - 直链（可用于 ProxyPin 远程更新）：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/proxypin/netease-ios-all-channels.js`
-  - 文件大小：561,708 字节；SHA-256：`b7592bff250ad4f4156f046880bfefdea5fc42f0c763b9a8a51e0462e056436c`
+  - 文件大小：563,886 字节；SHA-256：`7033da88af7b525e8668a2badb841540dab20499fb6ac12bf3e441c6e93061cc`
 - ProxyPin 导入配置 JSON：[`proxypin/netease-ios-all-channels.json`](proxypin/netease-ios-all-channels.json)
-  - 仓库内该 JSON 的 `remoteUrl` 已指向香港服务器 NAS 远程更新地址 `https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`（由香港服务器分发）；内联 `script` 也已同步为最新 `QQ-1336` 源码，即使离线或 GitHub 源拉取较慢也可直接导入。
-- Quantumult X 魔改源码与配置（`QX-1336`）：[`other-clients/quantumultx/netease-ios-all-channels.js`](other-clients/quantumultx/netease-ios-all-channels.js) / [`netease-ios-all-channels.conf`](other-clients/quantumultx/netease-ios-all-channels.conf)
+  - 仓库内该 JSON 的 `remoteUrl` 已指向香港服务器 NAS 远程更新地址 `https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`（由香港服务器分发）；内联 `script` 也已同步为最新 `QQ-1337` 源码，即使离线或 GitHub 源拉取较慢也可直接导入。
+- Quantumult X 魔改源码与配置（`QX-1337`）：[`other-clients/quantumultx/netease-ios-all-channels.js`](other-clients/quantumultx/netease-ios-all-channels.js) / [`netease-ios-all-channels.conf`](other-clients/quantumultx/netease-ios-all-channels.conf)
   - GitHub 纯源码直链：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/quantumultx/netease-ios-all-channels.js`
-  - 配置内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1336`
-- Shadowrocket 魔改源码与模块（`SR-1336`）：[`other-clients/shadowrocket/netease-ios-all-channels.js`](other-clients/shadowrocket/netease-ios-all-channels.js) / [`netease-ios-all-channels.sgmodule`](other-clients/shadowrocket/netease-ios-all-channels.sgmodule)
+  - 配置内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1337`
+- Shadowrocket 魔改源码与模块（`SR-1337`）：[`other-clients/shadowrocket/netease-ios-all-channels.js`](other-clients/shadowrocket/netease-ios-all-channels.js) / [`netease-ios-all-channels.sgmodule`](other-clients/shadowrocket/netease-ios-all-channels.sgmodule)
   - GitHub 纯源码直链：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/shadowrocket/netease-ios-all-channels.js`
-  - 模块内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1336`
-- Loon 魔改源码与插件（`LN-1336`）：[`other-clients/loon/netease-ios-all-channels.js`](other-clients/loon/netease-ios-all-channels.js) / [`netease-ios-all-channels.plugin`](other-clients/loon/netease-ios-all-channels.plugin)
+  - 模块内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1337`
+- Loon 魔改源码与插件（`LN-1337`）：[`other-clients/loon/netease-ios-all-channels.js`](other-clients/loon/netease-ios-all-channels.js) / [`netease-ios-all-channels.plugin`](other-clients/loon/netease-ios-all-channels.plugin)
   - GitHub 纯源码直链：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/loon/netease-ios-all-channels.js`
-  - 插件内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1336`
+  - 插件内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1337`
   - Loon 插件对 `/netease-panel/api/(?:uc|m233|douyin)/` 接口组统一开启 `requires-body=true`（九游、233乐园、抖音短信 body 均完整传递），普通面板请求不强制读 body。
 - 修改声明与版权说明：[`NOTICE`](NOTICE)
 - AI 辅助说明与提示词：[`ai-prompts/README.md`](ai-prompts/README.md)
@@ -95,27 +96,25 @@
   - 远程更新网址（`remoteUrl`）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`
 - **Quantumult X（重写引用）**
   - 订阅网址（`.conf`）：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf`
-  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1336`
+  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1337`
 - **Shadowrocket（模块）**
   - 订阅网址（`.sgmodule`）：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule`
-  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1336`
+  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1337`
 - **Loon（插件）**
   - 订阅网址（`.plugin`）：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin`
-  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1336`
+  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1337`
 
 > 提示：从上述新域名配置/JSON 导入后，App 内记录的远程更新地址与脚本地址都会使用 `https://luna.2609026.xyz`。若此前导入过旧 IP 地址的订阅，建议改用上述新域名地址重新导入一次。
 
 
-### 当前版本 1336 更新说明
+### 当前版本 1337 更新说明
 
-- **修复 OPPO / vivo 扫码卡顿、掉会话与换票中断**：
-  - **原子锁与状态合并保护**：基于持久化状态的原子互斥锁（`lockOwner`/`exchangingAt`）与 `__atomicQrMutate` 会话 ID 校验，防止多请求并发或 ProxyPin 旧 `session` 快照覆盖把刚生成的 `pendingQr` 抹掉、把 `activeMode` 回滚；同一二维码并发轮询只执行一次换票/确认副作用。
-  - **OPPO 容错与断点续传**：查码阶段网络异常/非 200 返回 `retry` 不再删会话；换票路径（`processToken` → `validate`/`ticket` → `login`）逐级落盘断点，连续失败自愈重取凭证；拿到 `loginRes` 后即使授权接口抖动或二维码过期也凭断点恢复 `completeOppoWebLogin` 完成登录；授权完成前加锁保证并发只授权一次。
-  - **vivo 阶段机容错**：`scan` → `confirm` → `exchange` 分阶段落盘；`checkUserConfirm` 成功后先落盘 `exchange` 阶段避免确认接口响应丢失导致重复确认；拉小号与换 `openToken` 失败保留会话断点自动重试，**绝不保存空 `openToken` 假成功账号**。
-  - **前端轮询恢复与网络原语加固**：前端遇网络异常/超时自动退避重试，切回面板（`visibilitychange`/`pageshow`/`focus`）自动续上轮询且单飞去重；过期最多自动换新一次（取消扫码不换新、非 retry 错误保留真实原因不乱刷新）；`extractFetchHeaders` 兼容原生 `Headers` 迭代器与多 `Set-Cookie`，`fetchDirect` 硬超时防慢请求拖垮脚本预算。
-- **基于用户二改版完整保留液态玻璃与功能**：保留 QQ-1333 液态玻璃面板外观（PP 紫粉渐变+反馈群卡/诊断卡/封面版；QX/SR/LN 渐变毛玻璃+远程更新订阅卡），保留国密 SM3/SM4 QQ UA、设备伪装（小米 15/18）、抖音渠道服、清除网页缓存保账号、验活圆钮、右上抖音群与自有 GitHub 链接。OPPO/vivo 官方出码、加密与协议函数保持作者 v2.1.4 原版逐字节未改。
-- **重要更新弹窗与下载体验保持 1335 改进**：`version.json` 与面板「更新日志」同步写入 1336 更新内容（保留 1335 历史条目），红色按钮「直接下载 JS 脚本 ↓」继续直达 NAS `/netease/dl/<平台>.js` 强制附件下载路由。
-- **本次 `configRequired: false`（纯 JS 更新）**：`.json` 拦截规则与三端 `.conf` / `.sgmodule` / `.plugin` 规则与 1334/1335 完全一致，`configVersion` 保持 `1334`，旧版面板直接点击「同步脚本」即可升级到 1336，无需重新导入配置文件；已保存账号不受影响。发布前已在本地连续跑满 10 轮（后端状态机/竞态/国密/设备伪装/抖音/清缓存 + 真实 Chromium 浏览器断网恢复与切回续轮 E2E）全部通过，线上产物 SHA-256 与测试字节一致。
+- **合入作者原版 v2.1.5 检查更新并发保护**：
+  - **联网期间状态不被回滚**：`checkScriptUpdate` 拉取清单时先存入局部变量，网络请求结束后重新 `loadState` 读取最新持久化状态再合并 `updateCache`，不再拿联网前的旧快照直接 `saveState` 覆盖。
+  - **并发操作完整保留**：后台或手动「检查更新」请求在途期间同时切换游戏、切换渠道（`activeMode`）或点「忽略更新」（`dismissedNotifyVersion`），返回后均不回滚；后台自动静默检查（`force=false`）不会再把用户已忽略的更新重复弹窗提示；并发多次检查更新时较慢的旧响应不会覆盖较新已落盘的缓存。
+  - **作用域严格最小**：除 `checkScriptUpdate` 与 PP 路由传入 `context` 外，四端其余全部函数与 1336 逐字节一致（PP 327 个、QX 316 个、SR 332 个、LN 330 个函数级比对通过）。
+- **保留全部既有二改与 1336 扫码修复**：完整保留 QQ-1333 液态玻璃面板（紫粉渐变、反馈群卡、诊断卡、封面版、三端远程更新订阅卡）、国密 SM3/SM4 QQ UA、设备伪装（小米 15/18）、抖音渠道服、清除网页缓存保账号、验活圆钮、右上抖音群与自有 GitHub 链接；完整保留 1336 OPPO/vivo 原子锁、换票断点落盘、确认成功先落盘与切回面板单飞续轮修复。
+- **同步日志与纯 JS 更新**：面板「更新日志」与 `version.json` 首条同步写入 1337 更新内容（完整保留 1336、1335 等历史条目）；`configRequired: false`、`configVersion: "1334"`，旧版面板直接点「同步脚本」即可升级，无需重新导入配置文件，红色按钮「直接下载 JS 脚本 ↓」继续直达 NAS 强制附件下载。发布前已本地连续跑满 10 轮全量测试（后端状态机/并发保护/国密/设备伪装/抖音/清缓存 + 真实 Chromium 浏览器 E2E）全部通过，线上产物 SHA-256 与测试字节一致。
 
 ## 本修改版主要改动摘要
 
