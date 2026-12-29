@@ -57,10 +57,11 @@
 
 ### 三端脚本大小与 SHA-256 核对值（对应线上 NAS（PP QQ-1337 / 三端 1337））
 
-  - ProxyPin `QQ-1337`：563,886 字节；SHA-256 `7033da88af7b525e8668a2badb841540dab20499fb6ac12bf3e441c6e93061cc`
-  - Quantumult X `QX-1337`：530,632 字节；SHA-256 `7ee2e57f33a40699a088ef443eaea2a998d33d4c9cfbea7061b42858b703a032`
-  - Shadowrocket `SR-1337`：541,417 字节；SHA-256 `ebd56b60b2e83a6de0cd064d75cc6a9ec62063b086fbf3f9a1f076ae23491214`
-  - Loon `LN-1337`：540,530 字节；SHA-256 `46509c438c456830c3bcd0591ea8ea218658b87d4330d3076fb1d73bc6750c1b`
+  - ProxyPin `QQ-1337`：563,861 字节；SHA-256 `c61cba23880998e93fdf818e56c982c6e2e36a44bcdc8ca33c746f2d6eff9d3c`
+  - Quantumult X `QX-1337`：530,607 字节；SHA-256 `ef4b741cd31af3571f43478312e7fe90bb66cce09330072f13faa9ebf215a39c`
+  - Shadowrocket `SR-1337`：541,392 字节；SHA-256 `58d255f9afbadae1d5c655fa8601af8b181192438ebeb607557a66fa9a24eddd`
+  - Loon `LN-1337`：540,505 字节；SHA-256 `d62116e46bc04b43bb0bedcf279120abf39cc54587f0ad4c7267f3c1ea2da4d5`
+
 
 
 
@@ -70,7 +71,7 @@
 
 - ProxyPin 修改后纯源码脚本：[`proxypin/netease-ios-all-channels.js`](proxypin/netease-ios-all-channels.js)
   - 直链（可用于 ProxyPin 远程更新）：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/proxypin/netease-ios-all-channels.js`
-  - 文件大小：563,886 字节；SHA-256：`7033da88af7b525e8668a2badb841540dab20499fb6ac12bf3e441c6e93061cc`
+  - 文件大小：563,861 字节；SHA-256：`c61cba23880998e93fdf818e56c982c6e2e36a44bcdc8ca33c746f2d6eff9d3c`
 - ProxyPin 导入配置 JSON：[`proxypin/netease-ios-all-channels.json`](proxypin/netease-ios-all-channels.json)
   - 仓库内该 JSON 的 `remoteUrl` 已指向香港服务器 NAS 远程更新地址 `https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`（由香港服务器分发）；内联 `script` 也已同步为最新 `QQ-1337` 源码，即使离线或 GitHub 源拉取较慢也可直接导入。
 - Quantumult X 魔改源码与配置（`QX-1337`）：[`other-clients/quantumultx/netease-ios-all-channels.js`](other-clients/quantumultx/netease-ios-all-channels.js) / [`netease-ios-all-channels.conf`](other-clients/quantumultx/netease-ios-all-channels.conf)
