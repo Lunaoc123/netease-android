@@ -12,22 +12,22 @@
 
 ## 各平台链接明细
 
-### 1. ProxyPin（当前脚本 `QQ-1337`）
+### 1. ProxyPin（当前脚本 `QQ-1338`）
 - 导入配置（订阅 JSON）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json`
 - 远程更新网址（`remoteUrl`）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`
 - 纯脚本下载（等价路径）：`https://luna.2609026.xyz/script.js`
 
-### 2. Quantumult X（当前脚本 `QX-1337`）
+### 2. Quantumult X（当前脚本 `QX-1338`）
 - 重写订阅（`.conf`）：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1337`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1338`
 
-### 3. Shadowrocket（当前脚本 `SR-1337`）
+### 3. Shadowrocket（当前脚本 `SR-1338`）
 - 模块订阅（`.sgmodule`）：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1337`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1338`
 
-### 4. Loon（当前脚本 `LN-1337`）
+### 4. Loon（当前脚本 `LN-1338`）
 - 插件订阅（`.plugin`）：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1337`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1338`
 - Loon 插件已包含抖音接口 `/netease-panel/api/(?:uc|m233|douyin)/` 的 `requires-body=true` 规则，确保九游、233乐园与抖音短信登录参数正确传递。
 
 ## 仓库内直连脚本（GitHub Raw 备用）
@@ -48,8 +48,8 @@
 
 远端版本与通知清单（GitHub Raw，面板自动读取，无需手动访问）：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json
 
-## 当前版本说明（`1337`）
+## 当前版本说明（`1338`）
 
-- 合入作者原版 v2.1.5 的「检查更新保留面板并发操作」修复：联网拉取更新清单期间并发切换游戏/渠道或忽略更新，响应返回后不再用旧状态覆盖回滚，也不会把已忽略版本重复弹出。
-- 完整保留 QQ-1333 液态玻璃面板外观与全部二改功能（国密 SM3/SM4 QQ UA、小米 15/18 设备伪装、抖音渠道、清除网页缓存保账号、验活圆钮、反馈群卡、诊断卡），完整保留 1336 的 OPPO/vivo 扫码原子锁、断点续传与轮询容错修复。
-- 本次为纯 JS 更新（拦截规则与三端配置规则与 1334/1335/1336 一致），`configRequired: false`（`configVersion: "1334"`），旧版面板直接「同步脚本」即可升级，不会弹出重新导入配置提示。
+- 面板底部文字精简：第一行脚本版本号与操作提示保留；删除原第二行「基于作者原版 v2.1.4 二改 · OPPO/vivo 完整原版二维码 · 魔改版 封面版」。
+- 底部以小字（11px）加回原作者 GitHub 仓库链接（可点击直达）；右上角自有 GitHub、抖音群入口与顶部「魔改版 封面版」徽章保持原样（仅针对面板页面模板文字，不改变 OPPO/vivo 登录功能与脚本逻辑）。
+- 本次为纯 JS 更新（拦截规则与三端配置规则不变），`configRequired: false`（`configVersion: "1334"`），旧版面板直接「同步脚本」即可升级，无需重新导入配置。
