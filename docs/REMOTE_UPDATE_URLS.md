@@ -12,22 +12,22 @@
 
 ## 各平台链接明细
 
-### 1. ProxyPin（当前脚本 `QQ-1344`）
+### 1. ProxyPin（当前脚本 `QQ-1345`）
 - 导入配置（订阅 JSON）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json`
 - 远程更新网址（`remoteUrl`）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`
 - 纯脚本下载（等价路径）：`https://luna.2609026.xyz/script.js`
 
-### 2. Quantumult X（当前脚本 `QX-1344`）
+### 2. Quantumult X（当前脚本 `QX-1345`）
 - 重写订阅（`.conf`）：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1344`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1345`
 
-### 3. Shadowrocket（当前脚本 `SR-1344`）
+### 3. Shadowrocket（当前脚本 `SR-1345`）
 - 模块订阅（`.sgmodule`）：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1344`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1345`
 
-### 4. Loon（当前脚本 `LN-1344`）
+### 4. Loon（当前脚本 `LN-1345`）
 - 插件订阅（`.plugin`）：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1344`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1345`
 - Loon 插件已包含抖音接口 `/netease-panel/api/(?:uc|m233|douyin)/` 的 `requires-body=true` 规则，确保九游、233乐园与抖音短信登录参数正确传递。
 
 ## 仓库内直连脚本（GitHub Raw 备用）
@@ -48,10 +48,10 @@
 
 远端版本与通知清单（GitHub Raw，面板自动读取，无需手动访问）：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json
 
-## 当前版本说明（`1344`）
+## 当前版本说明（`1345`）
 
-- 修复 OPPO 扫码显示成功、进游戏却进官服的问题
-- 扫码登录改为直接申请当前游戏的渠道凭证，贴合官方方式
-- 没拿到有效游戏角色前不再假报成功，失败会明确提示重扫
-- 渠道登录失效时不再自动退回官服，会提醒回面板重新登录
-- 扫码弹窗和原来的扫码验证流程不变，直接同步脚本即可
+- 合入作者最新修复，华为和荣耀扫码不再容易超时中断
+- 扫码成功后切到后台再回来，不会再把登录状态弄丢
+- 补齐已扫码和二维码过期提示，荣耀授权按钮会保留
+- OPPO 扫码修复和简约弹窗保持原样，其他渠道没改动
+- 本次直接点同步脚本即可升级，不用重新导入配置文件
