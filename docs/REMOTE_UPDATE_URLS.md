@@ -12,22 +12,22 @@
 
 ## 各平台链接明细
 
-### 1. ProxyPin（当前脚本 `QQ-1339`）
+### 1. ProxyPin（当前脚本 `QQ-1340`）
 - 导入配置（订阅 JSON）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json`
 - 远程更新网址（`remoteUrl`）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`
 - 纯脚本下载（等价路径）：`https://luna.2609026.xyz/script.js`
 
-### 2. Quantumult X（当前脚本 `QX-1339`）
+### 2. Quantumult X（当前脚本 `QX-1340`）
 - 重写订阅（`.conf`）：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1339`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1340`
 
-### 3. Shadowrocket（当前脚本 `SR-1339`）
+### 3. Shadowrocket（当前脚本 `SR-1340`）
 - 模块订阅（`.sgmodule`）：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1339`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1340`
 
-### 4. Loon（当前脚本 `LN-1339`）
+### 4. Loon（当前脚本 `LN-1340`）
 - 插件订阅（`.plugin`）：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1339`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1340`
 - Loon 插件已包含抖音接口 `/netease-panel/api/(?:uc|m233|douyin)/` 的 `requires-body=true` 规则，确保九游、233乐园与抖音短信登录参数正确传递。
 
 ## 仓库内直连脚本（GitHub Raw 备用）
@@ -48,8 +48,9 @@
 
 远端版本与通知清单（GitHub Raw，面板自动读取，无需手动访问）：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json
 
-## 当前版本说明（`1339`）
+## 当前版本说明（`1340`）
 
-- 右上角按钮调整：面板顶部 GitHub 按钮右边的「抖音群 ↗」按钮改回作者的哔哩哔哩主页按钮「哔哩哔哩 ↗」（直达作者哔哩哔哩主页）。
-- 其余入口保持不变：右上角自有 GitHub 按钮、顶部「魔改版 封面版」徽章、底部脚本版本号第一行、底部 11px 小字原作者 GitHub 链接均不动；下方「问题反馈与交流群」卡片里的「抖音交流群」按钮继续保留可用。
+- 合入原作者 v2.1.6 华为/荣耀扫码后端修复：区分「已扫码待确认」（103000202）与「二维码已过期」（103000201）；登录成功结果保留 60 秒防止被紧随的轮询覆盖；荣耀未授权提示（1301）保留 5 分钟避免一闪而过，点「确认授权」正常走 confirmGrant 确认通道。
+- 适配切回页面不打断华为/荣耀长查询：仅当华为/荣耀上一轮查询在飞且不足 12 秒时，切回标签页/窗口聚焦不强行打断重发；其他渠道恢复轮询逻辑完全不变。
+- 面板外观与既有二改零改动：`renderPanelHtml` 与 1339 逐字节一致，液态玻璃外观、顶部按钮与徽章、底部文字与 11px 小字原作者 GitHub 链接全部保留。
 - 本次为纯 JS 更新（拦截规则与三端配置规则不变），`configRequired: false`（`configVersion: "1334"`），旧版面板直接「同步脚本」即可升级，无需重新导入配置。
