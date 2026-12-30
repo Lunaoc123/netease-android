@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "1341",
-  "notifyVersion": "1341",
+  "version": "1342",
+  "notifyVersion": "1342",
   "configVersion": "1334",
   "configRequired": false,
   "updatedAt": "2026-12-30",
-  "summary": "修复 OPPO 扫码确认卡死：接入官方顶象滑块验证与二次安全核验窗口、redirect-judge 流程推进与 secondaryTokenMap 凭据直存、报错透明不再无限重试（纯 JS 更新）",
+  "summary": "OPPO 扫码去内嵌网页：扫码后二维码消失并原位显示滑块人机验证/短信验证码/人脸核验二维码卡片，二次安全核验改纯后端接口推进，主滑块通过后连贯登录不再闪回二维码（纯 JS 更新）",
   "versions": {
-    "proxypin": "QQ-1341",
-    "quantumultx": "QX-1341",
-    "shadowrocket": "SR-1341",
-    "loon": "LN-1341"
+    "proxypin": "QQ-1342",
+    "quantumultx": "QX-1342",
+    "shadowrocket": "SR-1342",
+    "loon": "LN-1342"
   },
   "urls": {
     "proxypin": {
@@ -31,6 +31,35 @@
     }
   },
   "changelog": [
+    {
+      "version": "1342",
+      "date": "2026-12-30",
+      "configRequired": false,
+      "items": [
+        "1. 按用户实测反馈重构 OPPO 扫码登录弹窗：彻底去掉「网页内嵌网页」，移除 1341 版本中的 identify-engine-web 内嵌窗口（iframe 弹窗、MessageChannel 握手监听与相关弹窗 HTML 模板）以及内嵌网页地址拼接逻辑，扫码登录弹窗内不再嵌入任何 OPPO 网页。",
+        "2. 扫码后二维码立即消失并在原位显示验证：手机扫码成功（check-qrcode 返回 SCANNED）后，原二维码图片立即隐藏，在原二维码位置显示「已扫码 ✓」确认卡片（如上游返回账号名一并展示），提示在手机上点击确认登录；回到待扫码初始态时自动恢复显示二维码图片。",
+        "3. 人机验证滑块移至原二维码位置显示：扫码确认后若 OPPO 要求顶象滑块/点选人机验证（101001），原二维码不再保留在上方，而是在原二维码的正中间位置直接渲染官方顶象验证组件（280px 宽度自适应居中，白底圆角卡片与面板液态玻璃弹窗风格一致）。",
+        "4. 滑块人机验证通过后不再闪回二维码：滑块成功返回 captchaCode 后，后端在同一原子锁内立即连续执行 authn/check 换取 processToken、authn/validate 获取登录凭证（或进入二次核验）及后续登录流程，前端显示「人机验证已通过，正在继续 OPPO 登录」进度占位卡片，不再把二维码重新翻出来。",
+        "5. 修复 1341 主 check 请求缺少 captchaAppId 以及兜底分支漏判滑块的问题：authn/check 请求体对齐 OPPO 官方登录页参数（携带 captchaAppId、X-Validation-Method: scan）；sceneAndroidSdk 兜底重试若同样返回 101001 滑块拦截，现在也会正确弹滑块而不是误判为普通失败进入「自动重试中（第N次）」空转。",
+        "6. 滑块错误识别增强：同时检查响应顶层 code、error.code 是否为 101001，并兼容错误信息中的滑块/顶象/captcha 关键词，避免把滑块风控误判为普通异常；滑块过程中标签页切换（visibilitychange、focus、pageshow 触发的恢复轮询）不会重绘正在拖动的滑块。",
+        "7. 二次安全核验改为纯后端接口推进（无网页）：当 authn/validate 返回 verificationUrl 要求额外身份确认时，后端通过 OPPO 信封加密通道直接调用官方 identify-engine 底层接口（/api/verification/check、/api/verification/list、/api/verification/gather-user-data、/api/verification/validate-data），不再跳转或内嵌 identify-engine-web 网页。",
+        "8. 二次核验支持免验证直接放行（PASS）：当 /api/verification/list 返回 pass=true 时，后端自动按官方流程以 verMethod=PASS 调用 validate-data 获取 ticket，无需用户额外操作即可继续完成登录。",
+        "9. 二次核验支持原生短信验证码卡片：当验证方式包含 SMS 时，在弹窗原二维码位置渲染液态玻璃风格的原生验证卡片，展示官方返回的脱敏接收号码，提供「获取验证码」按钮（成功后自动 60 秒倒计时防重复点击）与验证码输入框、确认验证按钮。",
+        "10. 短信验证码交互细节：输入框支持系统短信验证码自动填充（autocomplete=one-time-code）与回车直接提交；用户切到短信 App 查看验证码再切回面板时，验证卡片不刷新、已输入的数字不丢失、倒计时继续走；发送失败或验证码错误仅在卡片内红字提示原因，不清空弹窗。",
+        "11. 二次核验支持原生密码验证卡片：当验证方式包含 PASSWORD 或用户在多验证方式间切换选择密码验证时，在原二维码位置显示密码输入框与确认按钮，密码仅在用户主动点击确认时经 OPPO 加密信封通道提交核验，绝不写入本地持久化状态或明文落盘。",
+        "12. 二次核验支持手机扫码人脸核验（H5_GA_FACE，纯二维码图片非网页）：当验证方式包含人脸核验时，后端调用 /api/verification/scan/generate-qrcode 获取官方人脸核验二维码图片地址，在原二维码位置用图片展示（与原登录二维码同样式尺寸），每 3 秒调用 scan/check-qrcode 查询人脸结果。",
+        "13. 人脸核验状态与 ticket 自动接续：人脸二维码已扫码（2310502）、核验中（2310515）在原位更新进度文案；刷脸成功返回 ticketNo 时自动将其作为登录 ticket 继续后续登录；二维码过期/超时/失败（2310503、2310516、2310517）时提示并提供「刷新人脸二维码」按钮，不无限空转。",
+        "14. 二次核验期间滑块联动处理：初始化核验环境、拉取核验列表、发送短信验证码或提交核验时若上游返回滑块人机验证（101001），会在原位置弹出滑块，完成后携带凭证自动重试对应步骤；提交密码/验证码环节如需滑块，输入值暂存在浏览器内存变量中并在提交后清空，不写入持久化存储。",
+        "15. 多种核验方式一键切换与清晰兜底：当 OPPO 返回多种可选核验方式（短信、人脸扫码、密码）时，验证卡片下方提供切换按钮（调 /api/uc/oppo_verify 的 select_method 切换）；若上游只提供密保问题等弹窗内无法原生支持的冷门核验类型，明确提示原因并保留底部「本机网页登录」官方网页入口供完成登录，绝不退回内嵌网页。",
+        "16. 内部接口复用 /api/uc/ 前缀保障四端 POST body 兼容：新增 /api/uc/oppo_verify 统一处理发送短信、提交验证码或密码、二次核验滑块回调、切换验证方式与刷新人脸二维码；保留原有 /api/uc/oppo_captcha（主滑块）与 /api/uc/oppo_ticket 兼容路由。因路径属于 /api/uc/ 前缀，Loon 的 requires-body=true 规则及 QX/SR/PP 规则原生覆盖。",
+        "17. 登录流程推进与游戏凭据换票完整保留：拿到二次核验 ticket 后设置 fromIdentify 标记并在 login 前先调 /completion/v1/redirect-judge 推进状态机；login 返回 100007 且未做过 redirect-judge 时自动补调一次并重试 login；保留 1341 的 secondaryTokenMap 直连游戏 SDK 登录、拉取最近角色与 saveChannelCred 凭据落库以及原 idToken 分支（completeOppoWebLogin）。",
+        "18. 并发锁与状态持久化同步：把二次核验产生的 identifyPt、identifyMethods、identifyMethod、identifyInited、smsSent、faceQid、faceQrUrl、idCaptchaStage 等字段纳入原子锁同步白名单，避免切后台或其他并发轮询把已推进的二次核验会话覆盖回旧状态；保留原 __atomicQrMutate 与 exchangingAt 互斥锁。",
+        "19. 重试与报错保护防止无限空转：扫码后流程处于进度、滑块或二次核验卡片时，普通 pending 不会把已消失的二维码重新显示出来；连续 recoverable 重试最多 8 次即暂停并给出「立即重试」按钮；validate 累计失败 6 次、二次核验列表加载失败 4 次后明确报错停止空转。",
+        "20. 改动范围严格限定为 OPPO 扫码：仅修改 pollOppoQr、handlePanel（新增 /api/uc/oppo_verify 内部路由分支）与 __patchFrontHtml1336（替换末尾注入的前端交互脚本）。经 AST 严格比对，pollVivoQr、startVivoQr、startOppoQr、completeOppoWebLogin、renderPanelHtml 原函数体、国密 SM3/SM4、设备伪装与所有其他渠道函数与 1341 逐字节一致。",
+        "21. 界面与外链保持不变：液态玻璃封面、紫「魔改版 封面版」徽章、右上角哔哩哔哩直达按钮、下方抖音群反馈卡（JS 内唯一抖音群链接）、页脚自有 GitHub 按钮与底部第一行原作者 GitHub 链接（仅保留该处原有链接）全部原样保留，脚本内无多余无关字样。",
+        "22. 本次为纯 JS 更新：四端 url 拦截规则与三端配置文件规则结构均无变化，configRequired=false、configVersion=1334。四端打开面板点击「同步脚本」即可升级到 1342（QQ-1342 / QX-1342 / SR-1342 / LN-1342），无需重新导入配置文件。"
+      ]
+    },
     {
       "version": "1341",
       "date": "2026-12-30",

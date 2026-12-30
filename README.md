@@ -1,6 +1,6 @@
 # netease-android（Lunaoc123 修改开源版 · ProxyPin 魔改版）
 
-> 本项目是基于原作者 **Naptila** 开源项目的二次修改版本（衍生作品），当前发布版本脚本标识为 **`QQ-1341`**。
+> 本项目是基于原作者 **Naptila** 开源项目的二次修改版本（衍生作品），当前发布版本脚本标识为 **`QQ-1342`**。
 > 协议：**GPL-3.0-only**（GNU General Public License v3.0，协议全文见 [`LICENSE`](LICENSE)，与原版保持一致）。
 > 补充条款与声明（使用条款、免责声明、隐私说明、第三方声明、开源补充说明）见 [`terms/`](terms/) 文件夹（不改变 GPL-3.0 软件许可条款）。
 
@@ -20,11 +20,11 @@
 
 | 分区 / 文件夹 | 内容说明 |
 | --- | --- |
-| [`proxypin/`](proxypin/) | **ProxyPin 独立专区**：魔改脚本（`QQ-1341`）与导入 JSON（`remoteUrl` 已指向 NAS 新域名并内联最新脚本） |
+| [`proxypin/`](proxypin/) | **ProxyPin 独立专区**：魔改脚本（`QQ-1342`）与导入 JSON（`remoteUrl` 已指向 NAS 新域名并内联最新脚本） |
 | [`other-clients/`](other-clients/) | **Quantumult X / Shadowrocket / Loon 合集专区**（三端统一放在这个独立文件夹下，内部再按平台分子文件夹，互不混杂） |
-| ├─ [`other-clients/quantumultx/`](other-clients/quantumultx/) | Quantumult X 魔改脚本（`QX-1341`）与重写配置 `.conf` |
-| ├─ [`other-clients/shadowrocket/`](other-clients/shadowrocket/) | Shadowrocket 魔改脚本（`SR-1341`）与模块 `.sgmodule` |
-| └─ [`other-clients/loon/`](other-clients/loon/) | Loon 魔改脚本（`LN-1341`）与插件 `.plugin`（含抖音 `requires-body=true` 修复） |
+| ├─ [`other-clients/quantumultx/`](other-clients/quantumultx/) | Quantumult X 魔改脚本（`QX-1342`）与重写配置 `.conf` |
+| ├─ [`other-clients/shadowrocket/`](other-clients/shadowrocket/) | Shadowrocket 魔改脚本（`SR-1342`）与模块 `.sgmodule` |
+| └─ [`other-clients/loon/`](other-clients/loon/) | Loon 魔改脚本（`LN-1342`）与插件 `.plugin`（含抖音 `requires-body=true` 修复） |
 | [`terms/`](terms/) | **独立条款分区**：使用条款、免责声明、隐私说明、第三方声明、GPL-3.0 开源补充说明（不改变 GPL-3.0 软件许可条款） |
 | [`references/`](references/) | **参考与指南独立分区**：扫码登录参考项目/链接说明（`REFERENCE_PROJECTS.md`）、OPPO 与 vivo 扫码项目源码及来源独立子目录（[`references/oppo-vivo-qr/`](references/oppo-vivo-qr/)）与九游多渠道切换指南（`UC_MULTI_ACCOUNT_GUIDE.md`） |
 | [`docs/`](docs/) | **文档独立分区**：四端远程更新/订阅链接汇总（`REMOTE_UPDATE_URLS.md`）与本地测试报告（`TEST_REPORT.md`） |
@@ -55,12 +55,13 @@
 - **九游多账号/多子账号切换**：支持保存多个九游手机号一键切换（`/api/account/select`）；同一手机号下有多个子账号（上游返回 `code=214`）时，面板列出「主号/小号」候选供选择后按 `accountId` 独立保存；`sid` 过期自动走 `refreshLogin` 续期且不会产生重复账号条目。
 - 详细原理与操作步骤见：[`references/UC_MULTI_ACCOUNT_GUIDE.md`](references/UC_MULTI_ACCOUNT_GUIDE.md)。
 
-### 三端脚本大小与 SHA-256 核对值（对应线上 NAS（PP QQ-1341 / QX-1341 / SR-1341 / LN-1341））
+### 三端脚本大小与 SHA-256 核对值（对应线上 NAS（PP QQ-1342 / QX-1342 / SR-1342 / LN-1342））
 
-  - ProxyPin `QQ-1341`：608,592 字节；SHA-256 `ddde164617a64209651ee0cd1f734295eaf68f3dce88e2a5325eb3baa5923085`
-  - Quantumult X `QX-1341`：575,316 字节；SHA-256 `1fc6400e73ab96c7866ff1b80dd38b92a30ed5b35e8c00eb5b6993f41f8cedc8`
-  - Shadowrocket `SR-1341`：586,101 字节；SHA-256 `9b7ad7837c3885f6a1436fc727100bd5c9ac2d5a16c4129c7630d8742006ef89`
-  - Loon `LN-1341`：585,214 字节；SHA-256 `d13b381ba99a68e87a2420d5014ac757e070cc0c59a6902121c884711ff0f507`
+  - ProxyPin `QQ-1342`：666,822 字节；SHA-256 `ae874d8027eafbdda2194b1585c692cd77d9e43a4963bca02b1e1ffe7cc9f93e`
+  - Quantumult X `QX-1342`：633,562 字节；SHA-256 `2907dc1477efec22f231561f46e2c2f020d28abe0cd24534d076173e70c221c3`
+  - Shadowrocket `SR-1342`：644,347 字节；SHA-256 `635c20cdd95d46ed95baf6963c3f61a9e9dda951012df84e2cc58fea33fcfd21`
+  - Loon `LN-1342`：643,460 字节；SHA-256 `d5e8ec5ac00812f27c6dcaff2616cd52a46f6e56e45833dd6ea7458abcd0206f`
+
 
 
 
@@ -75,18 +76,18 @@
 
 - ProxyPin 修改后纯源码脚本：[`proxypin/netease-ios-all-channels.js`](proxypin/netease-ios-all-channels.js)
   - 直链（可用于 ProxyPin 远程更新）：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/proxypin/netease-ios-all-channels.js`
-  - 文件大小：608,592 字节；SHA-256：`ddde164617a64209651ee0cd1f734295eaf68f3dce88e2a5325eb3baa5923085`
+  - 文件大小：666,822 字节；SHA-256：`ae874d8027eafbdda2194b1585c692cd77d9e43a4963bca02b1e1ffe7cc9f93e`
 - ProxyPin 导入配置 JSON：[`proxypin/netease-ios-all-channels.json`](proxypin/netease-ios-all-channels.json)
-  - 仓库内该 JSON 的 `remoteUrl` 已指向香港服务器 NAS 远程更新地址 `https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`（由香港服务器分发）；内联 `script` 也已同步为最新 `QQ-1341` 源码，即使离线或 GitHub 源拉取较慢也可直接导入。
-- Quantumult X 魔改源码与配置（`QX-1341`）：[`other-clients/quantumultx/netease-ios-all-channels.js`](other-clients/quantumultx/netease-ios-all-channels.js) / [`netease-ios-all-channels.conf`](other-clients/quantumultx/netease-ios-all-channels.conf)
+  - 仓库内该 JSON 的 `remoteUrl` 已指向香港服务器 NAS 远程更新地址 `https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`（由香港服务器分发）；内联 `script` 也已同步为最新 `QQ-1342` 源码，即使离线或 GitHub 源拉取较慢也可直接导入。
+- Quantumult X 魔改源码与配置（`QX-1342`）：[`other-clients/quantumultx/netease-ios-all-channels.js`](other-clients/quantumultx/netease-ios-all-channels.js) / [`netease-ios-all-channels.conf`](other-clients/quantumultx/netease-ios-all-channels.conf)
   - GitHub 纯源码直链：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/quantumultx/netease-ios-all-channels.js`
-  - 配置内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1341`
-- Shadowrocket 魔改源码与模块（`SR-1341`）：[`other-clients/shadowrocket/netease-ios-all-channels.js`](other-clients/shadowrocket/netease-ios-all-channels.js) / [`netease-ios-all-channels.sgmodule`](other-clients/shadowrocket/netease-ios-all-channels.sgmodule)
+  - 配置内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1342`
+- Shadowrocket 魔改源码与模块（`SR-1342`）：[`other-clients/shadowrocket/netease-ios-all-channels.js`](other-clients/shadowrocket/netease-ios-all-channels.js) / [`netease-ios-all-channels.sgmodule`](other-clients/shadowrocket/netease-ios-all-channels.sgmodule)
   - GitHub 纯源码直链：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/shadowrocket/netease-ios-all-channels.js`
-  - 模块内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1341`
-- Loon 魔改源码与插件（`LN-1341`）：[`other-clients/loon/netease-ios-all-channels.js`](other-clients/loon/netease-ios-all-channels.js) / [`netease-ios-all-channels.plugin`](other-clients/loon/netease-ios-all-channels.plugin)
+  - 模块内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1342`
+- Loon 魔改源码与插件（`LN-1342`）：[`other-clients/loon/netease-ios-all-channels.js`](other-clients/loon/netease-ios-all-channels.js) / [`netease-ios-all-channels.plugin`](other-clients/loon/netease-ios-all-channels.plugin)
   - GitHub 纯源码直链：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/loon/netease-ios-all-channels.js`
-  - 插件内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1341`
+  - 插件内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1342`
   - Loon 插件对 `/netease-panel/api/(?:uc|m233|douyin)/` 接口组统一开启 `requires-body=true`（九游、233乐园、抖音短信 body 均完整传递），普通面板请求不强制读 body。
 - 修改声明与版权说明：[`NOTICE`](NOTICE)
 - AI 辅助说明与提示词：[`ai-prompts/README.md`](ai-prompts/README.md)
@@ -101,28 +102,29 @@
   - 远程更新网址（`remoteUrl`）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`
 - **Quantumult X（重写引用）**
   - 订阅网址（`.conf`）：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf`
-  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1341`
+  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1342`
 - **Shadowrocket（模块）**
   - 订阅网址（`.sgmodule`）：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule`
-  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1341`
+  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1342`
 - **Loon（插件）**
   - 订阅网址（`.plugin`）：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin`
-  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1341`
+  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1342`
 
 > 提示：从上述新域名配置/JSON 导入后，App 内记录的远程更新地址与脚本地址都会使用 `https://luna.2609026.xyz`。若此前导入过旧 IP 地址的订阅，建议改用上述新域名地址重新导入一次。
 
 
-### 当前版本 1341 更新说明
+### 当前版本 1342 更新说明
 
-- **修复 OPPO 扫码卡「正在确认扫码授权，自动重试中」**：
-  - 根因：OPPO 扫码确认后换 `processToken` 默认要求顶象滑块人机验证（`101001`），旧逻辑无滑块直接重试导致无限空转，且兜底 `sceneAndroidSdk` 返回参数错误（`100001`）。
-  - 弹窗内嵌官方顶象验证：收到 `101001` 立即停止空转，在二维码弹窗内加载官方 `dx-captcha` 组件（appId `4060aaa7cc8011b8664cb83cf655c3c0`），用户手动滑块/点选后通过内部接口 `/api/uc/oppo_captcha` 仅提交一次带 `captchaCode` 的 `check` 换取 `processToken`；滑块被拒自动重建全新实例供立即重滑，已通过的 `captchaCode` 绝不向上游重放。
-- **支持二次安全核验与无 idToken 直连登录**：
-  - `validate` 返回 `verificationUrl` 时，弹窗内嵌官方 `identify-engine-web` 核验窗口，经 MessageChannel 安全握手（严格校验 `origin` 与 `source`）接收 `validate_success` ticket；通过 `/api/uc/oppo_ticket` 仅落盘 ticket 后由原 `qr/poll` 推进，不重复调用 `validate` 消费 `processToken`。
-  - 携带二次核验 ticket 登录前先调 `redirect-judge` 再调 `login`；若 `login` 返回 `100007` 且尚未执行 `redirect-judge` 则自动补调一次后重试一次 `login`。
-  - 登录响应兼容 `accountToken.idToken`（原 `completeOppoWebLogin` 不变）与 `secondaryTokenMap` 两种形态：无 `idToken` 时直接取 `secondaryToken` 调游戏 SDK 登录与角色列表接口，保存渠道凭据并自动关闭弹窗。
-- **报错透明与边界保护**：非滑块 `check` 失败保留 1 次网络异常兜底后，业务失败最多重试 4 次即展示真实错误码与原因；`2310503` 等过期码立即清理会话提示重新扫码；切后台/聚焦触发的 `resumeQrPoll` 在滑块或核验界面激活时不打断组件。新增内部接口复用 `/api/uc/` 前缀，兼容 Loon `requires-body=true` 规则无需修改配置文件。
-- **作用域严格最小与同步日志**：仅修改 `pollOppoQr`、`handlePanel` 与 `__patchFrontHtml1336`（内部新增局部辅助函数）；`pollVivoQr`、`startVivoQr`、`startOppoQr`、`completeOppoWebLogin`、`renderPanelHtml` 与 1340 逐字节一致，国密 SM3/SM4 与设备伪装未改动。面板「更新日志」与 `version.json` 首条同步写入 1341 完整更新内容（保留 1340、1339、1338、1337、1336、1335 等历史条目，且单条避开原生接口 300 字截断）；`configRequired: false`、`configVersion: "1334"`，直接「同步脚本」即可升级。发布前已本地连续跑满 5 轮全量测试（后端状态机/并发/国密/伪装/方案 A 五场景 + Chromium 浏览器滑块与二次核验 E2E + 真实外网官方顶象 SDK 加载渲染）全部通过，线上产物 SHA-256 与测试字节一致。
+- **OPPO 扫码弹窗彻底去除网页内嵌网页（去 iframe）**：不再使用 identify-engine-web 内嵌网页承载二次核验；扫码成功后二维码立即消失，在原二维码位置原生显示滑块/点选、短信验证码、密码或人脸核验卡片。
+- **主滑块连贯直通**：主登录遇顶象滑块（101001）时在弹窗原位嵌入官方 dx-captcha 组件（embed 模式、关闭额外 iframe 引导），滑块通过后同一请求内连贯执行 check -> validate ->（必要时原生二次核验）-> redirect-judge -> login -> 保存凭据，不再闪回二维码空转。
+- **纯接口原生二次核验**：脚本后端通过既有信封加密（AES-128-CTR）直接请求 OPPO 官方 verification 系列接口：
+  - `/api/verification/check` + `list`：拉取可用核验方式与脱敏账号、过程令牌，若 `pass: true` 自动走 PASS validate-data 直接放行登录；
+  - `/api/verification/gather-user-data`：原生发送短信验证码（遇滑块时自动挂载发送滑块、通过后自动补发并启动 60 秒倒计时），前端错码提示保留输入内容；
+  - `/api/verification/validate-data`：原生提交短信验证码、密码（支持提交时滑块自动重提）或 PASS 换取 ticket；密码与验证码仅存在于单次请求与临时内存变量中，绝不写入持久化状态；
+  - `/api/verification/scan/generate-qrcode` 与 `scan/check-qrcode`：原生生成并轮询人脸核验二维码，支持过期手动刷新与 ticketNo 自动登录。
+- **方式切换与外部兜底**：多核验方式列表原生支持一键切换短信/密码/人脸；极冷门核验类型明确提示并保留原有「本机网页登录」按钮跳转官方外部页面（不是内嵌 iframe）。
+- **内部路由与容错增强**：新增 `/api/uc/oppo_verify`（复用 `/api/uc/` 拦截规则，Loon 现有 `requires-body=true` 正则已覆盖新路由，无需改配置）；普通轮询在二次核验阶段不再重复调用 `validate` 消费 processToken；修复兜底 `sceneAndroidSdk` 返回 101001 漏判滑块的问题；手机端主动「取消扫码」时不再自动弹出新二维码；交互期间迟到轮询或切后台 focus 不打断当前验证卡片。
+- **作用域严格最小与同步日志**：仅修改 `pollOppoQr`、`handlePanel` 与 `__patchFrontHtml1336`（内部包装 1342 前端脚本）；`pollVivoQr`、`startVivoQr`、`startOppoQr`、`completeOppoWebLogin`、`oppoIdentityV1Post` 与 `renderPanelHtml` 均与 1341 逐字节一致，国密 SM3/SM4 与设备伪装未改动。面板「更新日志」与 `version.json` 首条同步写入 1342 完整更新内容（保留 1341、1340、1339、1338、1337、1336、1335 历史条目，单条控制长度避免面板原生截断）；`configRequired: false`、`configVersion: "1334"`，直接「同步脚本」即可升级。发布前已本地连续跑满 5 轮全量测试（后端状态机/并发/国密/伪装/原生核验六场景 + Chromium 真实点击零 iframe E2E + 真实外网顶象 SDK 加载渲染）全部通过，线上产物 SHA-256 与测试字节一致。
 
 
 ## 本修改版主要改动摘要
