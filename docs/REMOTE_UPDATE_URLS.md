@@ -12,22 +12,22 @@
 
 ## 各平台链接明细
 
-### 1. ProxyPin（当前脚本 `QQ-1343`）
+### 1. ProxyPin（当前脚本 `QQ-1344`）
 - 导入配置（订阅 JSON）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json`
 - 远程更新网址（`remoteUrl`）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`
 - 纯脚本下载（等价路径）：`https://luna.2609026.xyz/script.js`
 
-### 2. Quantumult X（当前脚本 `QX-1343`）
+### 2. Quantumult X（当前脚本 `QX-1344`）
 - 重写订阅（`.conf`）：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1343`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1344`
 
-### 3. Shadowrocket（当前脚本 `SR-1343`）
+### 3. Shadowrocket（当前脚本 `SR-1344`）
 - 模块订阅（`.sgmodule`）：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1343`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1344`
 
-### 4. Loon（当前脚本 `LN-1343`）
+### 4. Loon（当前脚本 `LN-1344`）
 - 插件订阅（`.plugin`）：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1343`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1344`
 - Loon 插件已包含抖音接口 `/netease-panel/api/(?:uc|m233|douyin)/` 的 `requires-body=true` 规则，确保九游、233乐园与抖音短信登录参数正确传递。
 
 ## 仓库内直连脚本（GitHub Raw 备用）
@@ -48,11 +48,10 @@
 
 远端版本与通知清单（GitHub Raw，面板自动读取，无需手动访问）：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json
 
-## 当前版本说明（`1343`）
+## 当前版本说明（`1344`）
 
-- 修复 OPPO 扫码登录提示 code=200052 报错、登不上的问题
-- 登录方式恢复为稳定好用的 1341 版本，需要滑块时直接滑动验证
-- OPPO 扫码弹窗改成简约清爽的样式，只改这个弹窗，主面板外观不变
-- 扫完二维码后二维码立即消失，收短信验证码再切回来也不会被打断
-- 脚本体积更小，加载和同步更快
-- 本次直接点「同步脚本」即可升级，不用重新导入配置文件
+- 修复 OPPO 扫码显示成功、进游戏却进官服的问题
+- 扫码登录改为直接申请当前游戏的渠道凭证，贴合官方方式
+- 没拿到有效游戏角色前不再假报成功，失败会明确提示重扫
+- 渠道登录失效时不再自动退回官服，会提醒回面板重新登录
+- 扫码弹窗和原来的扫码验证流程不变，直接同步脚本即可
