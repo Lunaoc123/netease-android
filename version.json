@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "1339",
-  "notifyVersion": "1339",
+  "version": "1340",
+  "notifyVersion": "1340",
   "configVersion": "1334",
   "configRequired": false,
-  "updatedAt": "2026-12-29",
-  "summary": "右上角 GitHub 右边的抖音群按钮改为作者哔哩哔哩主页按钮（其余入口、小字链接与全部功能不变，纯 JS 更新）",
+  "updatedAt": "2026-12-30",
+  "summary": "合入原作者 v2.1.6 华为/荣耀扫码后端修复（区分已扫码与过期、60秒完成态保护、荣耀未授权提示保留5分钟）并适配切回页面不打断长轮询（纯 JS 更新）",
   "versions": {
-    "proxypin": "QQ-1339",
-    "quantumultx": "QX-1339",
-    "shadowrocket": "SR-1339",
-    "loon": "LN-1339"
+    "proxypin": "QQ-1340",
+    "quantumultx": "QX-1340",
+    "shadowrocket": "SR-1340",
+    "loon": "LN-1340"
   },
   "urls": {
     "proxypin": {
@@ -31,6 +31,18 @@
     }
   },
   "changelog": [
+    {
+      "version": "1340",
+      "date": "2026-12-30",
+      "configRequired": false,
+      "items": [
+        "合入原作者 v2.1.6 华为扫码后端修复：准确区分「已扫码待确认」（状态码 103000202）与「二维码已过期」（状态码 103000201），过期时立即清理旧二维码临时状态；登录成功后将完成结果保留 60 秒，避免刚登录成功又被紧随的轮询覆盖或重复处理。",
+        "合入原作者 v2.1.6 荣耀扫码后端修复：同样加入登录成功后 60 秒完成结果保护，并准确区分已扫码与二维码过期状态；遇到账号尚未授权此游戏（返回 1301 需授权）时，5 分钟内持续保留「该账号尚未授权此游戏」提示及「请确认未登错账号或选错渠道（如华为服）」提醒，避免提示一闪而过；点击「确认授权」仍正常走 confirmGrant 授权确认通道不受该缓存拦截，超过 5 分钟未确认的授权自动失效并提示重新扫码。",
+        "适配切回页面不打断华为/荣耀长查询：在面板现有自定义轮询逻辑（__patchFrontHtml1336）中记录每轮查询发起时间 st.pollStart，当当前渠道为华为（huawei）或荣耀（honor_sdk）且上一轮查询仍在进行中、距发起时间不足 12 秒时，切回标签页、窗口聚焦或页面恢复（visibilitychange / pageshow / focus 触发的 resumeQrPoll）不再强行清定时器、递增序号并打断重发，避免同一二维码并发两条长轮询导致通道排队超时或状态互相覆盖；超过 12 秒或查询已空闲时仍按原逻辑恢复轮询，其他渠道的恢复轮询行为完全不变。",
+        "作用域与既有二改保护：除版本标识（脚本版本号、SCRIPT_VERSION、SCRIPT_TAG）、SCRIPT_CHANGELOG 更新日志数组以及上述 pollHuaweiQr、pollHonorQr、__patchFrontHtml1336 三个函数外，其余所有函数（含 renderPanelHtml 面板外观模板、前端主 pollLoop 重试与二维码自动换新逻辑、OPPO/vivo 扫码协议、国密 SM3/SM4、设备伪装、远程更新并发保护等）均与 1339 逐字节一致；面板液态玻璃外观、右上角自有 GitHub 与作者哔哩哔哩按钮、「魔改版 封面版」徽章、下方抖音交流群反馈卡、底部版本号行与 11px 小字原作者 GitHub 链接全部保留。",
+        "本次为纯 JS 更新：四端 url 拦截规则与配置结构无变化，configRequired=false、configVersion=1334；用户打开面板「同步脚本」即可升级到 1340，无需重新导入配置文件。"
+      ]
+    },
     {
       "version": "1339",
       "date": "2026-12-29",
