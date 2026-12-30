@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "1344",
-  "notifyVersion": "1344",
+  "version": "1345",
+  "notifyVersion": "1345",
   "configVersion": "1334",
   "configRequired": false,
   "updatedAt": "2026-12-30",
-  "summary": "修复 OPPO 扫码后进官服的问题，扫码弹窗和验证方式不变（直接同步脚本即可）",
+  "summary": "合入作者 v2.1.6 华为/荣耀扫码超时与状态保留修复，保留 OPPO 扫码修复和简约弹窗（直接同步脚本即可）",
   "versions": {
-    "proxypin": "QQ-1344",
-    "quantumultx": "QX-1344",
-    "shadowrocket": "SR-1344",
-    "loon": "LN-1344"
+    "proxypin": "QQ-1345",
+    "quantumultx": "QX-1345",
+    "shadowrocket": "SR-1345",
+    "loon": "LN-1345"
   },
   "urls": {
     "proxypin": {
@@ -31,6 +31,18 @@
     }
   },
   "changelog": [
+    {
+      "version": "1345",
+      "date": "2026-12-30",
+      "configRequired": false,
+      "items": [
+        "合入作者最新修复，华为和荣耀扫码不再容易超时中断",
+        "扫码成功后切到后台再回来，不会再把登录状态弄丢",
+        "补齐已扫码和二维码过期提示，荣耀授权按钮会保留",
+        "OPPO 扫码修复和简约弹窗保持原样，其他渠道没改动",
+        "本次直接点同步脚本即可升级，不用重新导入配置文件"
+      ]
+    },
     {
       "version": "1344",
       "date": "2026-12-30",
