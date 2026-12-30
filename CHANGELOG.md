@@ -1,6 +1,26 @@
 # 更新日志
 本文件与脚本面板「更新日志」内嵌数据及 `version.json` 同步维护，每次发版更新。
 
+## 1341 · 2026-12-30
+- 1. 修复 OPPO 扫码确认后卡在「正在确认扫码授权，自动重试中（第N次）…」无限空转的问题。根因已实证：手机扫码本身确认成功，但换 processToken 的 authn/check 被 OPPO 风控拦截返回 101001「需校验滑动验证码」，原脚本未处理滑块，一直把该失败当 pending 反复重试。
+- 2. 修复无效的 sceneAndroidSdk 空转兜底：原脚本遇到 check 失败后拿安卓 SDK sceneId 套网页参数重试，必返回 100001 参数错误。1341 检测到 101001 或滑块提示时立即停止盲目重试与无效兜底，直接在扫码弹窗内嵌 OPPO 官方顶象人机验证组件。
+- 3. 内嵌顶象滑块体验细节：滑块拼图或文字点选均由用户本人手动完成，兼容四端面板内置浏览器，非 heytap 域名源也可正常加载官方 cap-sec-gl.heytapmobi.com 脚本；滑块加载期间轮询自动暂停，不会销毁或重绘正在拖动的滑块实例。
+- 4. 滑块结果提交与重滑保护：滑块通过后立即按官方格式序列化一次性 captchaCode 提交后端调 authn/check 换取 processToken；若滑块凭证被拒返回 101001，前端自动重建全新滑块实例让用户立即重滑；网络超时或点选取消保留明确提示与「重载滑块」按钮，绝不无限空转。
+- 5. 新增 OPPO 扫码二次安全核验支持：当 authn/validate 返回 200 且带 verificationUrl（要求额外账号身份确认）时，持久化保存 processToken 断点并暂停自动轮询、返回 need_identify 状态；后续普通轮询直接返回核验提示，绝不重复调用 validate，避免二次消费 processToken 导致 200006 校验失败并错误清除凭证死循环。
+- 6. 内嵌官方二次安全核验窗口：使用 sceneWeb、官方 bizAppKey 与持久化的 processToken 拼接 https://id.heytap.com/identify-engine-web 作为内嵌窗口地址，严格按官方协议校验来源（origin 白名单与 source 匹配）、发送 INIT_MSG 与 MessageChannel 握手，通过 port1 接收官方 validate_success 回传的 ticket。
+- 7. 核验窗口防打断与备用入口：提供「重新加载验证窗口」和「在新窗口打开验证页」备用入口；用户切到其他应用收短信验证码再切回面板、触发 focus 或 visibilitychange 恢复轮询时，均不会重载正在输入的安全核验窗口，重复调用 resumeQrPoll 也不会打断在飞的核验流程。
+- 8. 修正 redirect-judge → login 流程推进：拿到 ticket 后严格按官方流程先调 /completion/v1/redirect-judge（带 reRegister:false、processToken、ticket 与 X-Validation-Method:scan）推进登录状态机，再调 /identity/v1/authn/login 换取游戏凭据，根治漏调 redirect-judge 直接 login 报 100007「执行流程错误」。
+- 9. 100007 自动兜底：原 validate 直接返回 ticket 的路径若偶发在 login 返回 100007 且未做过 redirect-judge，脚本也会自动补调一次 redirect-judge 并紧接着重试一次 login，成功后正常落库。
+- 10. 扫码凭据识别不再死磕 accountToken.idToken：真机实测扫码链路的 login 成功返回（code=200）里 accountToken 为 null、没有 idToken，而是返回 ssoid + secondaryTokenMap（含 com.heytap.htms）+ refreshTicket + deviceId。1341 在保留原 idToken 分支的同时新增该有效凭据判定分支。
+- 11. 新增 secondaryToken 直连游戏登录与角色拉取（函数内局部封装）：不依赖 idToken 和 api/authorize，使用 oppoPickSecondaryToken 选出包名对应 secondaryToken，调用原 oppoCallGameSdkLogin 与 oppoCallGameSdkLatestRole 登录游戏并拉取最近角色列表，格式化生成 subAccounts、chosenAccountId（取最近登录角色）与 nick。
+- 12. 保存凭据与面板会话联动：拿到角色后通过原 saveChannelCred 保存为 OPPO 渠道凭据、将当前游戏 activeMode 切换为 oppo、设置 panelGame 并清理临时网页登录状态，复用原会话清理与 uni_sauth 改写机制（app_channel=oppo / login_channel=oppo / sessionid 换票均已验证可用）。
+- 13. 报错透明化与二维码状态处理：二维码过期/失效（2310503 或 EXPIRED）与手机取消登录（CANCELED_LOGIN）分开提示；过期由前端自动换新 1 次后停止并提示手动刷新，取消不盲目自动换新。check 非滑块业务失败累计 4 次、login 明确业务拒绝累计 3 次后停止重试，展示上游真实错误码与原因并提示点击「刷新二维码」。
+- 14. 保留全部原保护机制：redirect-judge 网络失败或 login 网络超时时保留断点自动重试（最多 6 次，超限明确报错）；redirect-judge 若返回 completionUrl 或 loginInterceptGuide 补全资料引导，明确提示先用网页登录/官方页完成补全。原 __atomicQrMutate 原子锁、exchangingAt 互斥锁、processToken/ticket/loginRes 断点续传与并发防重全部保留，一次性 captchaCode 与 ticket 均只消费一次、绝不持久化重放。
+- 15. 改动范围严格限定为 OPPO 扫码：后端仅改 pollOppoQr（新增可选第三参数与内部局部辅助函数）和 handlePanel（新增 /api/uc/oppo_captcha 与 /api/uc/oppo_ticket 两个 OPPO 专属 POST 分支）。路径复用面板已有的 /api/uc/ 前缀，是因为 Loon 插件仅对 api/uc|m233|douyin 前缀开启 requires-body=true；复用该前缀后四端无需修改任何配置规则即可接收 POST body。
+- 16. 接口采用「快速落盘 + 原轮询推进」防超时架构：两个新接口只做凭证校验与一次性落盘（滑块接口仅调一次 check 拿 processToken，ticket 接口仅写入内存并持久化）后立刻返回，把 redirect-judge、login、游戏 SDK 登录与拉角色等耗时操作交给原 /api/qr/poll（前端 48 秒超时）断点推进，避开 Shadowrocket 与 Loon 的 20 秒脚本执行超时限制。
+- 17. 前端与 vivo 零改动保证：仅由 __patchFrontHtml1336 在最终 HTML 末尾追加 OPPO 弹窗包装脚本，非 OPPO 渠道的 pollLoop、closeQr、resumeQrPoll 全部原样透传调用 1340 原函数。经 AST 比对验证：pollVivoQr、startVivoQr、startOppoQr、renderPanelHtml、completeOppoWebLogin、国密 SM3/SM4、设备伪装及全部其他函数与 1340 逐字节一致；液态玻璃外观、B 站按钮、自有 GitHub、抖音群反馈卡与底部原作者链接全部保留。
+- 18. 本次为纯 JS 更新：四端 url 拦截规则与配置结构均无变化，configRequired=false、configVersion=1334。四端打开面板点击「同步脚本」即可升级到 1341（QQ-1341 / QX-1341 / SR-1341 / LN-1341），无需重新导入配置文件。
+
 ## 1340 · 2026-12-30
 - 合入原作者 v2.1.6 华为扫码后端修复：准确区分「已扫码待确认」（状态码 103000202）与「二维码已过期」（状态码 103000201），过期时立即清理旧二维码临时状态；登录成功后将完成结果保留 60 秒，避免刚登录成功又被紧随的轮询覆盖或重复处理。
 - 合入原作者 v2.1.6 荣耀扫码后端修复：同样加入登录成功后 60 秒完成结果保护，并准确区分已扫码与二维码过期状态；遇到账号尚未授权此游戏（返回 1301 需授权）时，5 分钟内持续保留「该账号尚未授权此游戏」提示及「请确认未登错账号或选错渠道（如华为服）」提醒，避免提示一闪而过；点击「确认授权」仍正常走 confirmGrant 授权确认通道不受该缓存拦截，超过 5 分钟未确认的授权自动失效并提示重新扫码。
