@@ -1,4 +1,4 @@
-// 脚本版本 QQ-1341
+// 脚本版本 QQ-1342
 /**
  * NetEase iOS Multi-Game & Multi-Channel Switcher + Universal MPay QR Login (ProxyPin)
  * SPDX-License-Identifier: GPL-3.0-only
@@ -39,7 +39,7 @@ var _NETEASE_ALL = (function () {
     const PANEL_PATH = "/netease-panel";
     const PANEL_BASE = "https://mgbsdk.matrix.netease.com" + PANEL_PATH;
     const DEFAULT_GAME_ID = "ma75";
-    const SCRIPT_VERSION = "1341";
+    const SCRIPT_VERSION = "1342";
     const PLATFORM_ID = "proxypin";
     const PLATFORM_LABEL = "ProxyPin";
     const VERSION_CHECK_ENDPOINTS = [
@@ -3755,7 +3755,7 @@ var _NETEASE_ALL = (function () {
         };
 
         let stRes = null;
-        if (!p.loginRes) {
+        if (!p.loginRes && !p.identifyRequired) {
             try {
                 stRes = await oppoIdentityV1Post(p, "/identity/v1/authn/scan-code/check-qrcode", { qid: p.qid });
             } catch (errQ) {
@@ -3765,18 +3765,22 @@ var _NETEASE_ALL = (function () {
                 return { status: "pending", code: "retry", msg: "扫码状态查询重试中：" + oppoExtractErr(stRes, "网络异常") };
             }
         }
-        const st = stRes && stRes.data ? String(stRes.data.qrCodeStatus || "") : (p.loginRes ? "CONFIRMED" : "");
+        const st = stRes && stRes.data ? String(stRes.data.qrCodeStatus || "") : ((p.loginRes || p.identifyRequired) ? "CONFIRMED" : "");
 
-        if (!p.loginRes) {
+        if (!p.loginRes && !p.identifyRequired) {
             if (st === "INITIAL") {
-                if (p.processToken || p.ticket) {
+                if (p.processToken || p.ticket || p.captchaRequired) {
                     delete p.processToken;
                     delete p.ticket;
+                    delete p.captchaRequired;
                     await saveNow(false);
                 }
                 return { status: "pending" };
             }
-            if (st === "SCANNED") return { status: "scanned", msg: "已扫码，请在手机上确认登录..." };
+            if (st === "SCANNED") {
+                const an = stRes.data.accountName ? String(stRes.data.accountName) : "";
+                return { status: "scanned", accountName: an, msg: an ? ("已扫码：" + an + "，请在手机上确认登录…") : "已扫码，请在手机上确认登录..." };
+            }
             if (st === "EXPIRED" || st === "INVALID" || st === "CANCELED_LOGIN" || st === "CANCELED_AUTHORIZE") {
                 const canceled = st.indexOf("CANCELED") === 0;
                 return await dropSession(canceled ? "已取消扫码登录" : "二维码已过期，请重新生成", canceled ? "canceled" : "expired");
@@ -3794,7 +3798,7 @@ var _NETEASE_ALL = (function () {
                 lockBusy = true;
                 return false;
             }
-            for (const k of ["processToken", "ticket", "loginRes", "captchaRequired", "identifyRequired", "fromIdentify", "rjDone"]) {
+            for (const k of ["processToken", "ticket", "loginRes", "captchaRequired", "identifyRequired", "fromIdentify", "rjDone", "identifyPt", "identifyMethods", "identifyMethod", "identifyInited", "smsSent", "faceQid", "faceQrUrl", "idCaptchaStage"]) {
                 if (curP[k] !== undefined) snapLocalP[k] = curP[k];
             }
             for (const k of Object.keys(curP)) {
@@ -3803,7 +3807,7 @@ var _NETEASE_ALL = (function () {
             Object.assign(curP, snapLocalP);
             curP.exchangingAt = Date.now();
             curP.lockOwner = lockToken;
-            for (const k of ["processToken", "ticket", "loginRes", "captchaRequired", "identifyRequired", "fromIdentify", "rjDone", "exchangingAt", "lockOwner"]) {
+            for (const k of ["processToken", "ticket", "loginRes", "captchaRequired", "identifyRequired", "fromIdentify", "rjDone", "identifyPt", "identifyMethods", "identifyMethod", "identifyInited", "smsSent", "faceQid", "faceQrUrl", "idCaptchaStage", "exchangingAt", "lockOwner"]) {
                 if (curP[k] !== undefined) p[k] = curP[k];
             }
             return { ok: true };
@@ -3830,14 +3834,13 @@ var _NETEASE_ALL = (function () {
         };
 
         const DX_CAPTCHA_APP_ID = "4060aaa7cc8011b8664cb83cf655c3c0";
-        const buildIdentifyUrl = (pt) => "https://id.heytap.com/identify-engine-web?sceneId=" + encodeURIComponent(OPPO_ID_V1.sceneWeb) + "&bizAppKey=" + encodeURIComponent("TZeSXfQXxrCyjhvARaVrmw") + "&region=CN&processToken=" + encodeURIComponent(String(pt || ""));
-        const needCaptchaResp = (msg) => ({ status: "need_captcha", code: "need_captcha", captchaAppId: DX_CAPTCHA_APP_ID, msg: msg || "OPPO 需要完成滑块/点选人机验证，请在下方完成验证" });
-        const needIdentifyResp = (pt) => ({ status: "need_identify", code: "need_identify", identifyUrl: buildIdentifyUrl(pt), processToken: String(pt || ""), msg: "OPPO 需要完成一次账号安全确认，请在下方官方窗口按提示操作（完成后自动登录）" });
+        const needCaptchaResp = (msg, purpose) => ({ status: "need_captcha", code: "need_captcha", captchaAppId: DX_CAPTCHA_APP_ID, captchaPurpose: purpose || "login", msg: msg || "OPPO 需要完成滑块/点选人机验证，请在下方完成验证" });
         const isNeedCaptchaErr = (res) => {
             if (!res || Number(res.code) === 200) return false;
-            const c = res.code !== undefined ? Number(res.code) : NaN;
+            const c1 = res.code !== undefined ? Number(res.code) : NaN;
+            const c2 = res.error && res.error.code !== undefined ? Number(res.error.code) : NaN;
             const m = String((res.error && res.error.message) || res.message || res.msg || "");
-            return c === 101001 || /滑动验证码|滑块|人机验证|滑块验证/.test(m);
+            return c1 === 101001 || c2 === 101001 || /滑动验证码|滑块|captcha|顶象/i.test(m);
         };
         const doRedirectJudge = async () => {
             let rj = null;
@@ -3885,6 +3888,276 @@ var _NETEASE_ALL = (function () {
             return { ok: true, nick: displayNick };
         };
 
+        // ===== 1342：纯后端接口二次核验（不使用任何 iframe 网页） =====
+        const idPt = () => String(p.identifyPt || p.processToken || "");
+        const updateIdPt = (d) => {
+            if (d && typeof d === "object" && d.processToken) {
+                const np = String(d.processToken);
+                if (np) p.identifyPt = np;
+            }
+        };
+        const publicMethods = () => {
+            if (!Array.isArray(p.identifyMethods)) return [];
+            return p.identifyMethods.map((m) => ({ verMethod: String(m.verMethod || ""), accountName: String(m.accountName || ""), order: Number(m.order) || 0 })).filter((m) => m.verMethod);
+        };
+        const curAccountName = () => {
+            if (Array.isArray(p.identifyMethods)) {
+                for (const m of p.identifyMethods) {
+                    if (m && m.verMethod === p.identifyMethod && m.accountName) return String(m.accountName);
+                }
+            }
+            return "";
+        };
+        const pickDefaultMethod = (methods) => {
+            const types = methods.map((m) => String(m.verMethod || ""));
+            for (const pref of ["SMS", "H5_GA_FACE", "PASSWORD", "EMAIL"]) {
+                if (types.indexOf(pref) >= 0) return pref;
+            }
+            return types[0] || "SMS";
+        };
+        const normalizeMethods = (rawList) => {
+            const out = [];
+            for (const m of rawList) {
+                if (!m || typeof m !== "object") continue;
+                const vm = String(m.verMethod || m.type || "");
+                if (!vm) continue;
+                out.push({
+                    verMethod: vm,
+                    accountName: String((m.showInfo && m.showInfo.accountName) || m.accountName || ""),
+                    order: Number(m.order) || 0,
+                });
+            }
+            out.sort((a, b) => a.order - b.order);
+            return out;
+        };
+        const clearIdentifyState = () => {
+            delete p.identifyRequired;
+            delete p.identifyMethods;
+            delete p.identifyMethod;
+            delete p.identifyInited;
+            delete p.idCaptchaStage;
+            delete p.smsSent;
+            delete p.faceQid;
+            delete p.faceQrUrl;
+        };
+        const buildFaceView = (faceStatus, faceExpired, msg) => ({
+            status: "need_face_qr",
+            code: "need_face_qr",
+            method: "H5_GA_FACE",
+            faceQrUrl: String(p.faceQrUrl || ""),
+            faceStatus: faceStatus || "ready",
+            faceExpired: Boolean(faceExpired),
+            methods: publicMethods(),
+            accountName: curAccountName(),
+            msg: msg || "请用手机扫描人脸核验二维码完成刷脸",
+        });
+
+        // 推进二次核验：返回响应对象（前端展示对应卡片），返回 null 表示已拿到 p.ticket 继续走 login
+        const advanceIdentify = async () => {
+            if (p.ticket) return null;
+            // 1. 二次核验滑块未完成的普通轮询，只维持滑块视图
+            if (p.idCaptchaStage) {
+                return needCaptchaResp("请完成当前人机验证后继续 OPPO 安全核验", String(p.idCaptchaStage));
+            }
+            // 2. 初始化二次核验环境（官方 identify-engine-web 的 check 接口）
+            if (!p.identifyInited) {
+                let envRes = null;
+                try {
+                    envRes = await oppoIdentityV1Post(p, "/api/verification/check", {
+                        envInfo: JSON.stringify({ sceneId: OPPO_ID_V1.sceneWeb }),
+                        processToken: idPt(),
+                        captchaCode: "",
+                        deviceToken: "{}",
+                    }, { "X-Validation-Method": "scan" });
+                } catch (_) { envRes = null; }
+                if (isNeedCaptchaErr(envRes)) {
+                    p.idCaptchaStage = "id_check";
+                    await saveNow(true);
+                    return needCaptchaResp("OPPO 安全核验环境检测需要人机验证，请拖动下方滑块", "id_check");
+                }
+                if (envRes && Number(envRes.code) === 200 && isPlainObject(envRes.data)) {
+                    updateIdPt(envRes.data);
+                    p.identifyInited = true;
+                    if (!p.identifyMethods && Array.isArray(envRes.data.verMethodList) && envRes.data.verMethodList.length > 0) {
+                        const ms0 = normalizeMethods(envRes.data.verMethodList);
+                        if (ms0.length) p.identifyMethods = ms0;
+                    }
+                    await saveNow(false);
+                } else {
+                    p.idInitFails = (Number(p.idInitFails) || 0) + 1;
+                    // 尝试直接用主 processToken 拉取验证列表（部分场景无需单独 check）
+                    if (p.idInitFails >= 3) {
+                        await saveNow(true);
+                        return { status: "error", code: "identify_init_failed", msg: "OPPO 安全核验初始化未通过：" + oppoExtractErr(envRes, "验证会话建立失败") + "，可点击下方「本机网页登录」完成验证，或刷新二维码重试" };
+                    }
+                    p.identifyInited = true;
+                    await saveNow(false);
+                }
+            }
+
+            // 3. 拉取可选验证方式列表
+            if (!Array.isArray(p.identifyMethods) || !p.identifyMethods.length || oOpts.oppoVerifyAction === "refresh_list") {
+                let listRes = null;
+                try {
+                    listRes = await oppoIdentityV1Post(p, "/api/verification/list", { processToken: idPt() });
+                } catch (_) { listRes = null; }
+                if (isNeedCaptchaErr(listRes)) {
+                    p.idCaptchaStage = "id_check";
+                    await saveNow(true);
+                    return needCaptchaResp("加载 OPPO 安全核验方式需要人机验证，请完成下方滑块", "id_check");
+                }
+                if (listRes && Number(listRes.code) === 200 && isPlainObject(listRes.data)) {
+                    updateIdPt(listRes.data);
+                    const ld = listRes.data;
+                    if (ld.tokenExpired) {
+                        delete p.identifyInited;
+                        await saveNow(true);
+                        return { status: "error", code: "identify_expired", recoverable: true, msg: "安全核验会话已过期，正在重新初始化…" };
+                    }
+                    if (ld.pass === true) {
+                        let passRes = null;
+                        try {
+                            passRes = await oppoIdentityV1Post(p, "/api/verification/validate-data", { verMethod: "PASS", validateData: "", processToken: idPt() });
+                        } catch (_) { passRes = null; }
+                        if (passRes && Number(passRes.code) === 200 && passRes.data && (passRes.data.ticket || passRes.data.ticketNo)) {
+                            updateIdPt(passRes.data);
+                            p.ticket = String(passRes.data.ticket || passRes.data.ticketNo);
+                            p.fromIdentify = true;
+                            clearIdentifyState();
+                            p.valFails = 0;
+                            p.loginFails = 0;
+                            await saveNow(false);
+                            return null;
+                        }
+                        await saveNow(true);
+                        return { status: "error", code: "identify_pass_err", recoverable: true, msg: "OPPO 免验证放行换票重试中：" + oppoExtractErr(passRes, "请稍候") };
+                    }
+                    const ms = normalizeMethods(Array.isArray(ld.verMethodList) ? ld.verMethodList : []);
+                    if (ms.length > 0) {
+                        p.identifyMethods = ms;
+                        p.idListFails = 0;
+                        const curTypes = ms.map((m) => m.verMethod);
+                        if (!p.identifyMethod || curTypes.indexOf(String(p.identifyMethod)) < 0) {
+                            p.identifyMethod = pickDefaultMethod(ms);
+                        }
+                        await saveNow(false);
+                    } else {
+                        p.idListFails = (Number(p.idListFails) || 0) + 1;
+                        await saveNow(true);
+                        if (p.idListFails >= 3) {
+                            return { status: "verify_unsupported", code: "verify_list_empty", msg: "OPPO 当前未提供弹窗内可直接完成的验证方式，请点击下方「本机网页登录」通过官方网页完成登录" };
+                        }
+                        return { status: "error", code: "identify_list_empty", recoverable: true, msg: "正在获取 OPPO 安全核验方式（第" + p.idListFails + "次）…" };
+                    }
+                } else {
+                    p.idListFails = (Number(p.idListFails) || 0) + 1;
+                    await saveNow(true);
+                    if (p.idListFails >= 4) {
+                        return { status: "error", code: "identify_list_failed", msg: "OPPO 安全核验列表加载失败：" + oppoExtractErr(listRes, "网络异常") + "。请点击「刷新二维码」重试，或点「本机网页登录」完成登录" };
+                    }
+                    return { status: "error", code: "identify_list_retry", recoverable: true, msg: "正在加载 OPPO 安全核验方式（网络重试 " + p.idListFails + "/4）…" };
+                }
+            }
+
+            // 4. 根据选定的验证方式返回对应视图
+            const typesNow = p.identifyMethods.map((m) => m.verMethod);
+            if (typesNow.indexOf(String(p.identifyMethod || "")) < 0) p.identifyMethod = pickDefaultMethod(p.identifyMethods);
+            const curM = String(p.identifyMethod || "");
+            const supportedSet = ["SMS", "H5_GA_FACE", "PASSWORD", "EMAIL"];
+
+            if (curM === "H5_GA_FACE") {
+                const needGenFace = !p.faceQid || !p.faceQrUrl || oOpts.oppoVerifyAction === "refresh_face";
+                if (needGenFace) {
+                    let gFace = null;
+                    try {
+                        gFace = await oppoIdentityV1Post(p, "/api/verification/scan/generate-qrcode", {
+                            deviceId: String(p.deviceId || ""),
+                            processToken: idPt(),
+                            param: "sceneId=" + OPPO_ID_V1.sceneWeb + "&processToken=" + idPt() + "&region=CN",
+                        });
+                    } catch (_) { gFace = null; }
+                    if (isNeedCaptchaErr(gFace)) {
+                        p.idCaptchaStage = "id_check";
+                        await saveNow(true);
+                        return needCaptchaResp("生成人脸核验二维码需要滑块人机验证", "id_check");
+                    }
+                    if (gFace && Number(gFace.code) === 200 && isPlainObject(gFace.data) && gFace.data.qrcodeUrl) {
+                        updateIdPt(gFace.data);
+                        p.faceQid = String(gFace.data.qid || ("F" + Date.now()));
+                        p.faceQrUrl = String(gFace.data.qrcodeUrl);
+                        await saveNow(false);
+                        return buildFaceView("ready", false, "请用手机扫描上方二维码，在手机页面中完成 OPPO 刷脸验证");
+                    }
+                    p.faceGenFails = (Number(p.faceGenFails) || 0) + 1;
+                    await saveNow(true);
+                    if (p.faceGenFails >= 3) {
+                        p.faceGenFails = 0;
+                        if (typesNow.indexOf("SMS") >= 0) p.identifyMethod = "SMS";
+                        else if (typesNow.indexOf("PASSWORD") >= 0) p.identifyMethod = "PASSWORD";
+                        await saveNow(true);
+                        return { status: "error", code: "face_gen_failed", recoverable: true, msg: "人脸二维码暂时生成失败：" + oppoExtractErr(gFace, "请稍后重试") + "，已尝试为您切换验证方式" };
+                    }
+                    return { status: "error", code: "face_gen_retry", recoverable: true, msg: "正在生成 OPPO 人脸核验二维码（第" + p.faceGenFails + "次）…" };
+                }
+                // 已有 faceQid：轮询人脸二维码状态
+                let chkFace = null;
+                try {
+                    chkFace = await oppoIdentityV1Post(p, "/api/verification/scan/check-qrcode", {
+                        deviceId: String(p.deviceId || ""),
+                        qid: String(p.faceQid),
+                        processToken: idPt(),
+                    });
+                } catch (_) { chkFace = null; }
+                if (chkFace && Number(chkFace.code) === 200 && isPlainObject(chkFace.data) && (chkFace.data.ticketNo || chkFace.data.ticket)) {
+                    updateIdPt(chkFace.data);
+                    p.ticket = String(chkFace.data.ticketNo || chkFace.data.ticket);
+                    p.fromIdentify = true;
+                    clearIdentifyState();
+                    p.valFails = 0;
+                    p.loginFails = 0;
+                    await saveNow(false);
+                    return null;
+                }
+                const fc = String((chkFace && chkFace.code) || "");
+                if (fc === "2310502") return buildFaceView("scanned", false, "人脸二维码已扫码，请在手机页面上完成刷脸验证…");
+                if (fc === "2310515") return buildFaceView("validating", false, "OPPO 正在核验人脸结果，请稍候…");
+                if (fc === "2310503" || fc === "2310516" || fc === "2310517") {
+                    return buildFaceView("expired", true, "人脸二维码已失效或核验超时，请点击下方「刷新人脸二维码」重新获取");
+                }
+                return buildFaceView("ready", false, "等待手机扫码刷脸（若二维码长时间未扫，可点「刷新人脸二维码」）…");
+            }
+
+            if (curM === "SMS" || curM === "EMAIL") {
+                return {
+                    status: "need_verify_code",
+                    code: "need_verify_code",
+                    method: "SMS",
+                    accountName: curAccountName(),
+                    smsSent: !!p.smsSent,
+                    methods: publicMethods(),
+                    msg: "OPPO 需要短信验证码确认身份，点击「获取验证码」后输入短信验证码",
+                };
+            }
+
+            if (curM === "PASSWORD") {
+                return {
+                    status: "need_password",
+                    code: "need_password",
+                    method: "PASSWORD",
+                    accountName: curAccountName(),
+                    methods: publicMethods(),
+                    msg: "OPPO 需要输入账号密码确认身份",
+                };
+            }
+
+            if (supportedSet.some((m) => typesNow.indexOf(m) >= 0)) {
+                p.identifyMethod = pickDefaultMethod(p.identifyMethods.filter((m) => supportedSet.indexOf(m.verMethod) >= 0));
+                await saveNow(true);
+                return advanceIdentify();
+            }
+            return { status: "verify_unsupported", code: "verify_method_unsupported", msg: "当前 OPPO 账号提供的是密保问题等特殊核验方式，请点击下方「本机网页登录」通过官方网页完成登录" };
+        };
+
         try {
             const optTicket = String(oOpts.identifyTicket || "").trim();
             if (optTicket) {
@@ -3895,17 +4168,141 @@ var _NETEASE_ALL = (function () {
                 if (!p.ticket && !p.loginRes) {
                     p.ticket = optTicket;
                     p.fromIdentify = true;
-                    delete p.identifyRequired;
+                    clearIdentifyState();
                     p.valFails = 0;
                     p.loginFails = 0;
                 }
-                await saveNow(true);
-                return { status: "pending", code: "resume", msg: "安全验证已完成，正在换取游戏登录凭据…" };
+                await saveNow(false);
             }
 
+            const verifyAct = String(oOpts.oppoVerifyAction || "");
+
+            // 二次核验滑块回调（除 login 主滑块之外的场景）
+            if (verifyAct === "captcha") {
+                if (!p.processToken) {
+                    await saveNow(true);
+                    return { status: "expired", code: "expired", msg: "登录会话已失效，请点击「刷新二维码」重新扫码" };
+                }
+                const capCodeV = String(oOpts.captchaCode || "").trim();
+                if (capCodeV) {
+                    let envCap = null;
+                    try {
+                        envCap = await oppoIdentityV1Post(p, "/api/verification/check", {
+                            envInfo: JSON.stringify({ sceneId: OPPO_ID_V1.sceneWeb }),
+                            processToken: idPt(),
+                            captchaCode: capCodeV,
+                            deviceToken: "{}",
+                        }, { "X-Validation-Method": "scan" });
+                    } catch (_) { envCap = null; }
+                    if (envCap && Number(envCap.code) === 200 && isPlainObject(envCap.data)) {
+                        updateIdPt(envCap.data);
+                        delete p.idCaptchaStage;
+                        p.identifyInited = true;
+                        await saveNow(false);
+                    } else {
+                        await saveNow(true);
+                        return needCaptchaResp("滑块验证未通过（" + oppoExtractErr(envCap, "验证超时或被拒") + "），请重新完成滑块", "id_check");
+                    }
+                }
+            }
+
+            if (verifyAct === "select_method") {
+                if (!p.processToken) {
+                    await saveNow(true);
+                    return { status: "expired", code: "expired", msg: "登录会话已失效，请点击「刷新二维码」重新扫码" };
+                }
+                const selM = String(oOpts.method || "").trim();
+                if (selM && ["SMS", "H5_GA_FACE", "PASSWORD", "EMAIL"].indexOf(selM) >= 0) {
+                    p.identifyMethod = selM;
+                    delete p.faceQid;
+                    delete p.faceQrUrl;
+                    delete p.idCaptchaStage;
+                    await saveNow(false);
+                }
+            }
+
+            if (verifyAct === "send_sms") {
+                if (!p.processToken) {
+                    await saveNow(true);
+                    return { status: "expired", code: "expired", msg: "登录会话已失效，请点击「刷新二维码」重新扫码" };
+                }
+                const smsCap = String(oOpts.captchaCode || "").trim();
+                const smsBody = { captchaType: "SMS", verMethod: "SMS", contactId: "", metaInfo: "", processToken: idPt() };
+                if (smsCap) smsBody.captchaCode = smsCap;
+                let smsRes = null;
+                try {
+                    smsRes = await oppoIdentityV1Post(p, "/api/verification/gather-user-data", smsBody);
+                } catch (_) { smsRes = null; }
+                if (isNeedCaptchaErr(smsRes)) {
+                    p.idCaptchaStage = "sms";
+                    await saveNow(true);
+                    return needCaptchaResp("发送短信前请先完成滑块人机验证，完成后自动发送验证码", "sms");
+                }
+                if (smsRes && Number(smsRes.code) === 200) {
+                    updateIdPt(smsRes.data);
+                    p.smsSent = true;
+                    if (p.idCaptchaStage === "sms") delete p.idCaptchaStage;
+                    if (!Array.isArray(p.identifyMethods) || !p.identifyMethods.length) {
+                        try {
+                            const lr2 = await oppoIdentityV1Post(p, "/api/verification/list", { processToken: idPt() });
+                            if (lr2 && Number(lr2.code) === 200 && isPlainObject(lr2.data)) {
+                                updateIdPt(lr2.data);
+                                const ms2 = normalizeMethods(Array.isArray(lr2.data.verMethodList) ? lr2.data.verMethodList : []);
+                                if (ms2.length) p.identifyMethods = ms2;
+                            }
+                        } catch (_) {}
+                    }
+                    await saveNow(true);
+                    return { status: "sms_sent", code: "sms_sent", method: "SMS", accountName: curAccountName(), methods: publicMethods(), msg: "短信验证码已发送，请注意查收手机短信" };
+                }
+                if (p.idCaptchaStage === "sms") delete p.idCaptchaStage;
+                await saveNow(true);
+                return { status: "sms_error", code: "sms_send_failed", method: "SMS", accountName: curAccountName(), methods: publicMethods(), msg: "验证码发送失败：" + oppoExtractErr(smsRes, "操作太频繁或网络异常，请稍后再试") };
+            }
+
+            if (verifyAct === "submit") {
+                if (!p.processToken) {
+                    await saveNow(true);
+                    return { status: "expired", code: "expired", msg: "登录会话已失效，请点击「刷新二维码」重新扫码" };
+                }
+                const subM = String(oOpts.method || "SMS").trim();
+                const subVal = String(oOpts.value == null ? "" : oOpts.value);
+                if (["SMS", "PASSWORD", "EMAIL"].indexOf(subM) < 0 || !subVal || subVal.length > 128) {
+                    return { status: subM === "PASSWORD" ? "verify_error" : "verify_error", code: "bad_input", method: subM, msg: "输入内容格式不正确，请检查后重新输入" };
+                }
+                const subBody = { verMethod: subM, validateData: subVal, processToken: idPt() };
+                const subCap = String(oOpts.captchaCode || "").trim();
+                if (subCap) subBody.captchaCode = subCap;
+                let vDataRes = null;
+                try {
+                    vDataRes = await oppoIdentityV1Post(p, "/api/verification/validate-data", subBody);
+                } catch (_) { vDataRes = null; }
+                if (isNeedCaptchaErr(vDataRes)) {
+                    await saveNow(true);
+                    return needCaptchaResp("提交核验前请完成滑块人机验证，完成后自动提交", "submit");
+                }
+                if (vDataRes && Number(vDataRes.code) === 200 && vDataRes.data && (vDataRes.data.ticket || vDataRes.data.ticketNo)) {
+                    updateIdPt(vDataRes.data);
+                    p.ticket = String(vDataRes.data.ticket || vDataRes.data.ticketNo);
+                    p.fromIdentify = true;
+                    clearIdentifyState();
+                    p.valFails = 0;
+                    p.loginFails = 0;
+                    await saveNow(false);
+                    // 不 return，直接在同一原子锁内继续 redirect-judge + login + 游戏凭据保存
+                } else {
+                    if (vDataRes && (Number(vDataRes.code) === 200006 || Number(vDataRes.code) === 100003 || (vDataRes.data && vDataRes.data.tokenExpired))) {
+                        delete p.identifyInited;
+                    }
+                    await saveNow(true);
+                    return { status: "verify_error", code: "verify_rejected", method: subM, accountName: curAccountName(), methods: publicMethods(), msg: oppoExtractErr(vDataRes, subM === "PASSWORD" ? "密码不正确，请重新输入" : "验证码错误或已过期，请重新输入") };
+                }
+            }
+
+            // 主 check 滑块提交（仅在尚未拿到 processToken 时使用）
             const optCaptcha = String(oOpts.captchaCode || "").trim();
-            if (optCaptcha) {
-                if (!p.loginRes && !p.processToken) {
+            if (optCaptcha && !p.ticket && !p.loginRes) {
+                if (!p.processToken) {
                     let capRes = null;
                     try {
                         capRes = await oppoIdentityV1Post(p, "/identity/v1/authn/check", {
@@ -3923,31 +4320,25 @@ var _NETEASE_ALL = (function () {
                         p.valFails = 0;
                         p.loginFails = 0;
                         delete p.captchaRequired;
-                        await saveNow(true);
-                        return { status: "pending", code: "resume", msg: "人机验证已通过，正在确认登录授权…" };
-                    }
-                    if (capRes && String(capRes.code) === "2310503") {
+                        await saveNow(false);
+                        // 滑块通过后立即在同一锁内继续 validate -> login，避免二维码闪回
+                    } else if (capRes && String(capRes.code) === "2310503") {
                         await saveNow(true);
                         return await dropSession("二维码已过期，请重新扫码", "expired");
+                    } else {
+                        p.captchaRequired = true;
+                        await saveNow(true);
+                        return needCaptchaResp("滑块验证未通过（" + oppoExtractErr(capRes, "网络波动或验证失效") + "），请重新完成下方滑块/点选", "login");
                     }
-                    p.captchaRequired = true;
-                    await saveNow(true);
-                    return needCaptchaResp("滑块验证未通过（" + oppoExtractErr(capRes, "网络波动或验证失效") + "），请重新完成下方滑块/点选");
                 }
-                await saveNow(true);
-                return { status: "pending", code: "resume", msg: "正在继续确认登录授权…" };
             }
 
             if (!p.loginRes && !p.processToken && p.captchaRequired) {
                 await saveNow(true);
-                return needCaptchaResp("OPPO 需要完成滑块/点选人机验证，请在下方完成验证（无需重新扫码）");
-            }
-            if (!p.loginRes && p.identifyRequired && p.processToken && !p.ticket) {
-                await saveNow(true);
-                return needIdentifyResp(p.processToken);
+                return needCaptchaResp("OPPO 需要完成滑块/点选人机验证，请在下方完成验证（无需重新扫码）", "login");
             }
 
-            if (!p.loginRes && !p.processToken) {
+            if (!p.loginRes && !p.processToken && !p.ticket) {
                 let checkRes = null;
                 try {
                     checkRes = await oppoIdentityV1Post(p, "/identity/v1/authn/check", {
@@ -3955,13 +4346,14 @@ var _NETEASE_ALL = (function () {
                         sceneId: OPPO_ID_V1.sceneWeb,
                         fromRegisterPage: false,
                         deviceToken: "{}",
+                        captchaAppId: DX_CAPTCHA_APP_ID,
                     }, { "X-Validation-Method": "scan" });
                 } catch (_) { checkRes = null; }
                 if (isNeedCaptchaErr(checkRes)) {
                     p.captchaRequired = true;
                     p.checkFails = 0;
                     await saveNow(true);
-                    return needCaptchaResp("OPPO 触发了人机验证：请在下方拖动滑块（或按提示点选）完成验证，无需重新扫码");
+                    return needCaptchaResp("OPPO 触发了人机验证：请拖动下方滑块完成验证，无需重新扫码", "login");
                 }
                 if (!checkRes || Number(checkRes.code) !== 200 || !checkRes.data || !checkRes.data.processToken) {
                     try {
@@ -3970,11 +4362,15 @@ var _NETEASE_ALL = (function () {
                             sceneId: OPPO_ID_V1.sceneAndroidSdk,
                             fromRegisterPage: false,
                             deviceToken: "{}",
+                            captchaAppId: DX_CAPTCHA_APP_ID,
                         }, Object.assign({ "X-Validation-Method": "scan" }, sdkHeaders));
                         if (retryRes && Number(retryRes.code) === 200 && retryRes.data && retryRes.data.processToken) {
                             checkRes = retryRes;
                         } else if (isNeedCaptchaErr(retryRes)) {
-                            checkRes = retryRes;
+                            p.captchaRequired = true;
+                            p.checkFails = 0;
+                            await saveNow(true);
+                            return needCaptchaResp("OPPO 需要滑块人机验证：请拖动下方滑块完成验证，无需重新扫码", "login");
                         }
                     } catch (_) {}
                 }
@@ -3994,7 +4390,7 @@ var _NETEASE_ALL = (function () {
                 }
             }
 
-            if (!p.loginRes && !p.ticket) {
+            if (!p.loginRes && !p.ticket && !p.identifyRequired) {
                 let valRes = null;
                 try {
                     valRes = await oppoIdentityV1Post(p, "/identity/v1/authn/validate", {
@@ -4008,12 +4404,18 @@ var _NETEASE_ALL = (function () {
                     p.loginFails = 0;
                     await saveNow(false);
                 } else if (valRes && Number(valRes.code) === 200 && isPlainObject(valRes.data) && valRes.data.verificationUrl) {
+                    // 1342：不再返回 iframe 网页地址，直接进入原生二次核验接口流程
                     p.identifyRequired = true;
+                    p.fromIdentify = true;
                     p.valFails = 0;
-                    await saveNow(true);
-                    return needIdentifyResp(p.processToken);
+                    await saveNow(false);
                 } else {
                     p.valFails = (Number(p.valFails) || 0) + 1;
+                    p.valTotalFails = (Number(p.valTotalFails) || 0) + 1;
+                    if (p.valTotalFails >= 6) {
+                        await saveNow(true);
+                        return { status: "error", code: "validate_failed_final", msg: "OPPO 授权校验多次未通过：" + oppoExtractErr(valRes, "验证状态异常") + "，请点击「刷新二维码」重新扫码，或使用「本机网页登录」" };
+                    }
                     if (p.valFails >= 2) {
                         delete p.processToken;
                         delete p.ticket;
@@ -4024,8 +4426,20 @@ var _NETEASE_ALL = (function () {
                 }
             }
 
+            if (!p.loginRes && !p.ticket && p.identifyRequired) {
+                const idResp = await advanceIdentify();
+                if (idResp) {
+                    await saveNow(true);
+                    return idResp;
+                }
+            }
+
             if (!p.loginRes) {
-                if (p.fromIdentify && !p.rjDone && p.ticket && p.processToken) {
+                if (!p.processToken || !p.ticket) {
+                    await saveNow(true);
+                    return { status: "pending", code: "retry", msg: "正在准备登录参数…" };
+                }
+                if ((p.fromIdentify || p.identifyRequired) && !p.rjDone && p.ticket && p.processToken) {
                     const rj = await doRedirectJudge();
                     if (!rj) {
                         await saveNow(true);
@@ -9446,6 +9860,27 @@ refresh();
                 return setJsonResponse(response, 200, { ok: false, error: formatErr(err) });
             }
         }
+        if (pathStr === "/api/uc/oppo_verify") {
+            try {
+                const body = JSON.parse(reqBody || "{}");
+                const actV = String(body.action || "").slice(0, 20);
+                const cc = String(body.captchaCode || "").slice(0, 8192);
+                const mth = String(body.method || "SMS").slice(0, 20);
+                const valV = body.value === undefined || body.value === null ? "" : String(body.value).slice(0, 128);
+                const pur = String(body.purpose || "id_check").slice(0, 20);
+                let optsV = null;
+                if (actV === "send_sms") optsV = { oppoVerifyAction: "send_sms", captchaCode: cc };
+                else if (actV === "submit") optsV = { oppoVerifyAction: "submit", method: mth, value: valV, captchaCode: cc };
+                else if (actV === "captcha") optsV = pur === "sms" ? { oppoVerifyAction: "send_sms", captchaCode: cc } : { oppoVerifyAction: "captcha", captchaCode: cc };
+                else if (actV === "select_method") optsV = { oppoVerifyAction: "select_method", method: mth };
+                else if (actV === "refresh_face") optsV = { oppoVerifyAction: "refresh_face" };
+                else if (actV === "refresh_list") optsV = { oppoVerifyAction: "refresh_list" };
+                if (!optsV) return setJsonResponse(response, 200, { status: "error", code: "bad_action", msg: "不支持的验证操作" });
+                return setJsonResponse(response, 200, await pollOppoQr(state, gid, optsV));
+            } catch (err) {
+                return setJsonResponse(response, 200, { status: "error", msg: formatErr(err) });
+            }
+        }
         if (pathStr === "/api/uc/oppo_captcha" || pathStr === "/api/uc/oppo_ticket") {
             try {
                 const body = JSON.parse(reqBody || "{}");
@@ -9730,7 +10165,7 @@ const DEVICE_SPOOF_PROFILES = {
         0x18,0xf0,0x7d,0xec,0x3a,0xdc,0x4d,0x20,0x79,0xee,0x5f,0x3e,0xd7,0xcb,0x39,0x48,
     ];
     const OUR_PLATFORM_ID = "proxypin";
-    const SCRIPT_TAG = "QQ-1341";
+    const SCRIPT_TAG = "QQ-1342";
     const SCRIPT_PREFIX = "QQ";
     const RELEASE_CONFIG_REQUIRED = false;
     const NAS_REMOTE_UPDATE_URL = "https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js";
@@ -9740,6 +10175,35 @@ const DEVICE_SPOOF_PROFILES = {
     const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
     const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
     const SCRIPT_CHANGELOG = [
+  {
+    "version": "1342",
+    "date": "2026-12-30",
+    "configRequired": false,
+    "items": [
+      "1. 按用户实测反馈重构 OPPO 扫码登录弹窗：彻底去掉「网页内嵌网页」，移除 1341 版本中的 identify-engine-web 内嵌窗口（iframe 弹窗、MessageChannel 握手监听与相关弹窗 HTML 模板）以及内嵌网页地址拼接逻辑，扫码登录弹窗内不再嵌入任何 OPPO 网页。",
+      "2. 扫码后二维码立即消失并在原位显示验证：手机扫码成功（check-qrcode 返回 SCANNED）后，原二维码图片立即隐藏，在原二维码位置显示「已扫码 ✓」确认卡片（如上游返回账号名一并展示），提示在手机上点击确认登录；回到待扫码初始态时自动恢复显示二维码图片。",
+      "3. 人机验证滑块移至原二维码位置显示：扫码确认后若 OPPO 要求顶象滑块/点选人机验证（101001），原二维码不再保留在上方，而是在原二维码的正中间位置直接渲染官方顶象验证组件（280px 宽度自适应居中，白底圆角卡片与面板液态玻璃弹窗风格一致）。",
+      "4. 滑块人机验证通过后不再闪回二维码：滑块成功返回 captchaCode 后，后端在同一原子锁内立即连续执行 authn/check 换取 processToken、authn/validate 获取登录凭证（或进入二次核验）及后续登录流程，前端显示「人机验证已通过，正在继续 OPPO 登录」进度占位卡片，不再把二维码重新翻出来。",
+      "5. 修复 1341 主 check 请求缺少 captchaAppId 以及兜底分支漏判滑块的问题：authn/check 请求体对齐 OPPO 官方登录页参数（携带 captchaAppId、X-Validation-Method: scan）；sceneAndroidSdk 兜底重试若同样返回 101001 滑块拦截，现在也会正确弹滑块而不是误判为普通失败进入「自动重试中（第N次）」空转。",
+      "6. 滑块错误识别增强：同时检查响应顶层 code、error.code 是否为 101001，并兼容错误信息中的滑块/顶象/captcha 关键词，避免把滑块风控误判为普通异常；滑块过程中标签页切换（visibilitychange、focus、pageshow 触发的恢复轮询）不会重绘正在拖动的滑块。",
+      "7. 二次安全核验改为纯后端接口推进（无网页）：当 authn/validate 返回 verificationUrl 要求额外身份确认时，后端通过 OPPO 信封加密通道直接调用官方 identify-engine 底层接口（/api/verification/check、/api/verification/list、/api/verification/gather-user-data、/api/verification/validate-data），不再跳转或内嵌 identify-engine-web 网页。",
+      "8. 二次核验支持免验证直接放行（PASS）：当 /api/verification/list 返回 pass=true 时，后端自动按官方流程以 verMethod=PASS 调用 validate-data 获取 ticket，无需用户额外操作即可继续完成登录。",
+      "9. 二次核验支持原生短信验证码卡片：当验证方式包含 SMS 时，在弹窗原二维码位置渲染液态玻璃风格的原生验证卡片，展示官方返回的脱敏接收号码，提供「获取验证码」按钮（成功后自动 60 秒倒计时防重复点击）与验证码输入框、确认验证按钮。",
+      "10. 短信验证码交互细节：输入框支持系统短信验证码自动填充（autocomplete=one-time-code）与回车直接提交；用户切到短信 App 查看验证码再切回面板时，验证卡片不刷新、已输入的数字不丢失、倒计时继续走；发送失败或验证码错误仅在卡片内红字提示原因，不清空弹窗。",
+      "11. 二次核验支持原生密码验证卡片：当验证方式包含 PASSWORD 或用户在多验证方式间切换选择密码验证时，在原二维码位置显示密码输入框与确认按钮，密码仅在用户主动点击确认时经 OPPO 加密信封通道提交核验，绝不写入本地持久化状态或明文落盘。",
+      "12. 二次核验支持手机扫码人脸核验（H5_GA_FACE，纯二维码图片非网页）：当验证方式包含人脸核验时，后端调用 /api/verification/scan/generate-qrcode 获取官方人脸核验二维码图片地址，在原二维码位置用图片展示（与原登录二维码同样式尺寸），每 3 秒调用 scan/check-qrcode 查询人脸结果。",
+      "13. 人脸核验状态与 ticket 自动接续：人脸二维码已扫码（2310502）、核验中（2310515）在原位更新进度文案；刷脸成功返回 ticketNo 时自动将其作为登录 ticket 继续后续登录；二维码过期/超时/失败（2310503、2310516、2310517）时提示并提供「刷新人脸二维码」按钮，不无限空转。",
+      "14. 二次核验期间滑块联动处理：初始化核验环境、拉取核验列表、发送短信验证码或提交核验时若上游返回滑块人机验证（101001），会在原位置弹出滑块，完成后携带凭证自动重试对应步骤；提交密码/验证码环节如需滑块，输入值暂存在浏览器内存变量中并在提交后清空，不写入持久化存储。",
+      "15. 多种核验方式一键切换与清晰兜底：当 OPPO 返回多种可选核验方式（短信、人脸扫码、密码）时，验证卡片下方提供切换按钮（调 /api/uc/oppo_verify 的 select_method 切换）；若上游只提供密保问题等弹窗内无法原生支持的冷门核验类型，明确提示原因并保留底部「本机网页登录」官方网页入口供完成登录，绝不退回内嵌网页。",
+      "16. 内部接口复用 /api/uc/ 前缀保障四端 POST body 兼容：新增 /api/uc/oppo_verify 统一处理发送短信、提交验证码或密码、二次核验滑块回调、切换验证方式与刷新人脸二维码；保留原有 /api/uc/oppo_captcha（主滑块）与 /api/uc/oppo_ticket 兼容路由。因路径属于 /api/uc/ 前缀，Loon 的 requires-body=true 规则及 QX/SR/PP 规则原生覆盖。",
+      "17. 登录流程推进与游戏凭据换票完整保留：拿到二次核验 ticket 后设置 fromIdentify 标记并在 login 前先调 /completion/v1/redirect-judge 推进状态机；login 返回 100007 且未做过 redirect-judge 时自动补调一次并重试 login；保留 1341 的 secondaryTokenMap 直连游戏 SDK 登录、拉取最近角色与 saveChannelCred 凭据落库以及原 idToken 分支（completeOppoWebLogin）。",
+      "18. 并发锁与状态持久化同步：把二次核验产生的 identifyPt、identifyMethods、identifyMethod、identifyInited、smsSent、faceQid、faceQrUrl、idCaptchaStage 等字段纳入原子锁同步白名单，避免切后台或其他并发轮询把已推进的二次核验会话覆盖回旧状态；保留原 __atomicQrMutate 与 exchangingAt 互斥锁。",
+      "19. 重试与报错保护防止无限空转：扫码后流程处于进度、滑块或二次核验卡片时，普通 pending 不会把已消失的二维码重新显示出来；连续 recoverable 重试最多 8 次即暂停并给出「立即重试」按钮；validate 累计失败 6 次、二次核验列表加载失败 4 次后明确报错停止空转。",
+      "20. 改动范围严格限定为 OPPO 扫码：仅修改 pollOppoQr、handlePanel（新增 /api/uc/oppo_verify 内部路由分支）与 __patchFrontHtml1336（替换末尾注入的前端交互脚本）。经 AST 严格比对，pollVivoQr、startVivoQr、startOppoQr、completeOppoWebLogin、renderPanelHtml 原函数体、国密 SM3/SM4、设备伪装与所有其他渠道函数与 1341 逐字节一致。",
+      "21. 界面与外链保持不变：液态玻璃封面、紫「魔改版 封面版」徽章、右上角哔哩哔哩直达按钮、下方抖音群反馈卡（JS 内唯一抖音群链接）、页脚自有 GitHub 按钮与底部第一行原作者 GitHub 链接（仅保留该处原有链接）全部原样保留，脚本内无多余无关字样。",
+      "22. 本次为纯 JS 更新：四端 url 拦截规则与三端配置文件规则结构均无变化，configRequired=false、configVersion=1334。四端打开面板点击「同步脚本」即可升级到 1342（QQ-1342 / QX-1342 / SR-1342 / LN-1342），无需重新导入配置文件。"
+    ]
+  },
   {
     "version": "1341",
     "date": "2026-12-30",
@@ -11190,15 +11654,15 @@ const DEVICE_SPOOF_PROFILES = {
         var ucNew = '  else if(s.dataset.act==="oppo_sub")selectOppoSub(s.value);\n  else if(s.dataset.act==="uc_sub"){if(typeof selectUcSub==="function")selectUcSub(s.value);}\n});';
         if (__qrAnchorCount1336(h, ucOld) !== 1) throw new Error("1336 uc_sub change anchor not found uniquely");
         h = h.replace(ucOld, ucNew);
-        function __patchOppoQrFront1341(src) {
-            var code = "(function () {\n  if (typeof window === \"undefined\" || window.__oppoQr1341Installed) return;\n  window.__oppoQr1341Installed = true;\n\n  var DX_APP_ID_DEFAULT = \"4060aaa7cc8011b8664cb83cf655c3c0\";\n  var DX_SDK_URL = \"https://cap-sec-gl.heytapmobi.com/dx-captcha/index.js\";\n  var DX_DOMAIN = \"https://cap-sec-gl.heytapmobi.com\";\n  var SAFE_ORIGINS = [\"https://id.heytap.com\", \"https://id.oppo.com\"];\n  var INIT_MSG = \"[MessageChannelDelegator-name]: identify$$channel_loaded$$\";\n  var PASS_MSG = \"[MessageChannelDelegator-name]: identify$$message_channel_port_passed$$\";\n\n  var ui = {\n    gen: -1,\n    mode: \"\",\n    submitting: false,\n    capAppId: \"\",\n    capMounted: false,\n    capInst: null,\n    capLoadingPromise: null,\n    idUrl: \"\",\n    idMountedGen: -1,\n    mcPort: null,\n    pendRetryCnt: 0\n  };\n\n  function st() { return qrS1336(); }\n  function el(id) { return document.getElementById(id); }\n  function setStatus(t) { var s = el(\"qrStatus\"); if (s) s.textContent = String(t || \"\"); }\n  function setTip(t) { var s = el(\"qrTip\"); if (s) s.textContent = String(t || \"\"); }\n\n  function stopPollTimer() {\n    var s = st();\n    if (s.timer) { clearTimeout(s.timer); s.timer = null; }\n    if (typeof pollTimer !== \"undefined\" && pollTimer) { clearTimeout(pollTimer); pollTimer = null; }\n  }\n\n  function ensureBox() {\n    var box = el(\"oppoExtraBox1341\");\n    if (!box) {\n      var tip = el(\"qrTip\");\n      if (!tip || !tip.parentNode) return null;\n      box = document.createElement(\"div\");\n      box.id = \"oppoExtraBox1341\";\n      box.style.display = \"none\";\n      tip.parentNode.insertBefore(box, tip.nextSibling);\n    }\n    return box;\n  }\n\n  function closeMcPort() {\n    if (ui.mcPort) {\n      try { if (ui.mcPort.close) ui.mcPort.close(); } catch (e) {}\n      ui.mcPort = null;\n    }\n  }\n\n  function cleanupExtra() {\n    closeMcPort();\n    ui.mode = \"\";\n    ui.submitting = false;\n    ui.capMounted = false;\n    ui.capInst = null;\n    ui.idMountedGen = -1;\n    ui.idUrl = \"\";\n    ui.pendRetryCnt = 0;\n    var box = el(\"oppoExtraBox1341\");\n    if (box) { box.style.display = \"none\"; box.innerHTML = \"\"; }\n    var qb = el(\"qrBox\");\n    if (qb && activeQrCh === \"oppo\") qb.style.display = \"\";\n  }\n\n  function loadDxSdk() {\n    if (window._dx && typeof window._dx.Captcha === \"function\") return Promise.resolve(true);\n    if (ui.capLoadingPromise) return ui.capLoadingPromise;\n    ui.capLoadingPromise = new Promise(function (resolve, reject) {\n      var s = document.createElement(\"script\");\n      s.src = DX_SDK_URL;\n      s.async = true;\n      var timer = setTimeout(function () {\n        ui.capLoadingPromise = null;\n        reject(new Error(\"加载人机验证组件超时\"));\n      }, 20000);\n      s.onload = function () {\n        clearTimeout(timer);\n        ui.capLoadingPromise = null;\n        if (window._dx && typeof window._dx.Captcha === \"function\") resolve(true);\n        else reject(new Error(\"人机验证组件未就绪\"));\n      };\n      s.onerror = function () {\n        clearTimeout(timer);\n        ui.capLoadingPromise = null;\n        reject(new Error(\"人机验证脚本加载失败\"));\n      };\n      (document.head || document.body || document.documentElement).appendChild(s);\n    });\n    return ui.capLoadingPromise;\n  }\n\n  function mountCaptcha(gen, force) {\n    var box = ensureBox();\n    if (!box) return;\n    box.style.display = \"block\";\n    if (!force && ui.capMounted && ui.gen === gen && el(\"oppoCapTarget1341\")) return;\n    ui.capMounted = true;\n    ui.capInst = null;\n    box.innerHTML =\n      '<div style=\"margin:10px auto 4px auto;padding:12px 10px;border-radius:14px;background:rgba(255,255,255,0.88);border:1px solid rgba(99,102,241,0.28);max-width:320px;text-align:center\">'\n      + '<div style=\"font-size:13px;font-weight:600;color:#3730a3;margin-bottom:8px\">OPPO 人机验证（拖动滑块 / 按提示点选）<\/div>'\n      + '<div id=\"oppoCapTarget1341\" style=\"width:280px;margin:0 auto;min-height:40px\"><\/div>'\n      + '<div id=\"oppoCapHint1341\" style=\"font-size:12px;color:#64748b;margin-top:8px\">验证通过后自动继续登录，无需点击其他按钮<\/div>'\n      + '<div style=\"margin-top:8px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap\">'\n      + '<button type=\"button\" id=\"oppoCapReload1341\" style=\"font-size:12px;padding:4px 10px;border-radius:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#4338ca;cursor:pointer\">重载滑块<\/button>'\n      + '<\/div><\/div>';\n    var rb = el(\"oppoCapReload1341\");\n    if (rb) rb.onclick = function () { if (activeQrCh === \"oppo\") mountCaptcha(gen, true); };\n\n    loadDxSdk().then(function () {\n      if (activeQrCh !== \"oppo\" || st().gen !== gen || ui.mode !== \"captcha\") return;\n      var target = el(\"oppoCapTarget1341\");\n      if (!target) return;\n      target.innerHTML = \"\";\n      try {\n        ui.capInst = window._dx.Captcha(target, {\n          appId: ui.capAppId || DX_APP_ID_DEFAULT,\n          language: \"zh_CN\",\n          width: 280,\n          isSaaS: false,\n          apiServer: DX_DOMAIN,\n          constIDServer: DX_DOMAIN + \"/udid/c1\",\n          constID_js: DX_DOMAIN + \"/dx-captcha/libs/const-id.js\",\n          ua_js: DX_DOMAIN + \"/dx-captcha/libs/greenseer.js\",\n          publicPath: DX_DOMAIN + \"/dx-captcha/\",\n          style: \"embed\",\n          constID_options: { iframeUrl: false },\n          de: null,\n          voiceLanguage: \"cn\",\n          showVoice: false,\n          success: function (g) { onCaptchaSuccess(g, gen); },\n          fail: function () {\n            var h = el(\"oppoCapHint1341\");\n            if (h) h.textContent = \"未通过验证，请按提示再试一次（拖动拼图对准缺口后松开）\";\n          }\n        });\n      } catch (err) {\n        var h0 = el(\"oppoCapHint1341\");\n        if (h0) h0.textContent = \"滑块初始化失败，请点击「重载滑块」重试\";\n      }\n    }).catch(function (e) {\n      if (activeQrCh !== \"oppo\" || st().gen !== gen) return;\n      var h1 = el(\"oppoCapHint1341\");\n      if (h1) h1.textContent = \"人机验证组件加载失败（\" + String(e && e.message || e).slice(0, 24) + \"），请检查网络后点「重载滑块」\";\n    });\n  }\n\n  function onCaptchaSuccess(g, gen) {\n    if (ui.submitting || activeQrCh !== \"oppo\" || st().gen !== gen) return;\n    ui.submitting = true;\n    stopPollTimer();\n    var h = el(\"oppoCapHint1341\");\n    if (h) h.textContent = \"人机验证已通过，正在提交确认登录…\";\n    setStatus(\"人机验证已通过，正在确认登录…\");\n    var cc = JSON.stringify({ success: true, provider: \"DINGXIANG\", result: JSON.stringify({ ret: 0, ticket: g }) });\n    api(\"uc/oppo_captcha\", {\n      method: \"POST\",\n      headers: { \"Content-Type\": \"application/json\" },\n      body: JSON.stringify({ captchaCode: cc })\n    }).then(function (r) {\n      if (activeQrCh !== \"oppo\" || st().gen !== gen) return;\n      ui.submitting = false;\n      if (r && r.status === \"need_captcha\") { ui.capMounted = false; }\n      handleResult(r, gen);\n    }, function (e) {\n      if (activeQrCh !== \"oppo\" || st().gen !== gen) return;\n      ui.submitting = false;\n      setStatus(\"提交验证结果网络异常，正在重新加载滑块…\");\n      mountCaptcha(gen, true);\n      var h2 = el(\"oppoCapHint1341\");\n      if (h2) h2.textContent = \"网络异常：\" + String(e && e.message || e).slice(0, 30) + \"，请重新完成滑块验证\";\n    });\n  }\n\n  function mountIdentify(r, gen) {\n    var box = ensureBox();\n    if (!box) return;\n    box.style.display = \"block\";\n    var url = String(r.identifyUrl || \"\");\n    if (!url) { setStatus(\"未获取到安全验证地址，请点击「刷新二维码」重试\"); return; }\n    var qb = el(\"qrBox\");\n    if (qb) qb.style.display = \"none\";\n    if (ui.idMountedGen === gen && ui.idUrl === url && el(\"oppoIdFrame1341\")) return;\n    ui.idMountedGen = gen;\n    ui.idUrl = url;\n    closeMcPort();\n    box.innerHTML =\n      '<div style=\"margin:10px auto 4px auto;padding:10px;border-radius:14px;background:rgba(255,255,255,0.94);border:1px solid rgba(99,102,241,0.3);max-width:420px;text-align:center\">'\n      + '<iframe id=\"oppoIdFrame1341\" style=\"width:100%;height:460px;border:0;border-radius:10px;background:#fff;display:block\" allow=\"camera; microphone; fullscreen\"><\/iframe>'\n      + '<div style=\"display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px\">'\n      + '<button type=\"button\" id=\"oppoIdReload1341\" style=\"font-size:12px;padding:4px 10px;border-radius:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#4338ca;cursor:pointer\">重新加载验证窗口<\/button>'\n      + '<a id=\"oppoIdOpenExt1341\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"font-size:12px;padding:4px 10px;border-radius:8px;border:1px solid #e2e8f0;background:#f8fafc;color:#475569;text-decoration:none;display:inline-block\">在新窗口打开验证页<\/a>'\n      + '<\/div><\/div>';\n    var fr = el(\"oppoIdFrame1341\");\n    if (fr) fr.src = url;\n    var ext = el(\"oppoIdOpenExt1341\");\n    if (ext) ext.href = url;\n    var rl = el(\"oppoIdReload1341\");\n    if (rl) rl.onclick = function () {\n      var f2 = el(\"oppoIdFrame1341\");\n      if (f2 && ui.idUrl) { f2.src = ui.idUrl; setStatus(\"正在重新加载 OPPO 官方安全窗口…\"); }\n    };\n  }\n\n  function onPortMessage(d) {\n    if (activeQrCh !== \"oppo\" || ui.mode !== \"identify\") return;\n    d = d || {};\n    if (d.type === \"validate_success\") {\n      if (!d.ticket) {\n        setStatus(\"收到验证成功通知但未携带登录凭证，请点击下方「重新加载验证窗口」重试\");\n        return;\n      }\n      if (ui.submitting) return;\n      ui.submitting = true;\n      stopPollTimer();\n      var gen = st().gen;\n      setStatus(\"安全验证已通过，正在登录游戏…\");\n      api(\"uc/oppo_ticket\", {\n        method: \"POST\",\n        headers: { \"Content-Type\": \"application/json\" },\n        body: JSON.stringify({ ticket: String(d.ticket) })\n      }).then(function (r) {\n        if (activeQrCh !== \"oppo\" || st().gen !== gen) return;\n        ui.submitting = false;\n        handleResult(r, gen);\n      }, function (e) {\n        if (activeQrCh !== \"oppo\" || st().gen !== gen) return;\n        ui.submitting = false;\n        ui.mode = \"\";\n        var box = el(\"oppoExtraBox1341\");\n        if (box) { box.style.display = \"none\"; box.innerHTML = \"\"; }\n        var qb = el(\"qrBox\"); if (qb) qb.style.display = \"\";\n        setStatus(\"网络波动（\" + String(e && e.message || e).slice(0, 24) + \"），正在自动恢复登录…\");\n        var s = st(); s.running = false; polling = false;\n        __qrSched1336(function () { pollLoop(); }, 2000, gen, \"oppo\");\n      });\n    } else if (d.type === \"close\") {\n      setStatus(\"验证窗口已关闭：如尚未完成验证，请点击下方「重新加载验证窗口」继续\");\n    }\n  }\n\n  window.addEventListener(\"message\", function (e) {\n    if (activeQrCh !== \"oppo\" || ui.mode !== \"identify\") return;\n    if (SAFE_ORIGINS.indexOf(e.origin) === -1) return;\n    var fr = el(\"oppoIdFrame1341\");\n    if (!fr || !fr.contentWindow || e.source !== fr.contentWindow) return;\n    if (e.data === INIT_MSG) {\n      try {\n        var mc = new MessageChannel();\n        fr.contentWindow.postMessage(PASS_MSG, e.origin, [mc.port2]);\n        closeMcPort();\n        ui.mcPort = mc.port1;\n        if (!ui.submitting) setStatus(\"OPPO 官方安全组件已连接，请按提示完成验证（完成后自动登录）\");\n        mc.port1.onmessage = function (ev) { onPortMessage(ev.data); };\n        if (mc.port1.start) mc.port1.start();\n      } catch (err) {\n        setStatus(\"安全组件通道连接异常，请点击「重新加载验证窗口」\");\n      }\n    } else if (e.data && typeof e.data === \"object\") {\n      onPortMessage(e.data);\n    }\n  });\n\n  function handleResult(r, gen) {\n    if (activeQrCh !== \"oppo\" || st().gen !== gen || st().done) return;\n    var s = st();\n    var ch = \"oppo\";\n\n    if (r && r.status === \"need_captcha\") {\n      ui.gen = gen;\n      ui.mode = \"captcha\";\n      ui.capAppId = r.captchaAppId || DX_APP_ID_DEFAULT;\n      s.running = false; polling = false;\n      stopPollTimer();\n      setStatus(r.msg || \"OPPO 需要完成人机验证，请在下方完成滑块/点选\");\n      setTip(\"扫码已确认，只需在下方完成一次人机验证（滑块或文字点选）即可继续登录\");\n      mountCaptcha(gen, false);\n      return;\n    }\n\n    if (r && r.status === \"need_identify\") {\n      ui.gen = gen;\n      ui.mode = \"identify\";\n      s.running = false; polling = false;\n      stopPollTimer();\n      setStatus(r.msg || \"OPPO 需要完成账号安全确认，请在下方官方窗口操作\");\n      setTip(\"请在下方 OPPO 官方页面完成短信验证码/密码等确认，通过后无需任何点击会自动登录\");\n      mountIdentify(r, gen);\n      return;\n    }\n\n    // 离开交互态（成功、回到断点轮询、错误或过期），统一清理 OPPO 自定义区域\n    cleanupExtra();\n\n    if (r && r.status === \"need_grant\") {\n      s.done = true;\n      var _qb2 = el(\"qrBox\"); if (_qb2) _qb2.style.display = \"none\";\n      var wb = el(\"qrWebBtn\"); if (wb) wb.style.display = \"none\";\n      setStatus(r.msg || \"该账号尚未授权此游戏，请点击「确认授权」继续\");\n      if (r.tip) setTip(r.tip);\n      var _gb2 = el(\"qrGrantBtn\"); if (_gb2) { _gb2.disabled = false; _gb2.style.display = \"inline-block\"; }\n      return;\n    }\n    if (r && r.status === \"ok\") {\n      s.done = true;\n      try { curSelCh = ch; } catch (e) {}\n      setStatus(\"登录成功：\" + (r.nick || \"\"));\n      if (typeof toast === \"function\") { try { toast(\"登录成功，请重新登录 \" + curGameName); } catch (e) {} }\n      setTimeout(function () { if (st().gen === gen && activeQrCh === ch) { closeQr(); if (typeof refresh === \"function\") refresh(); } }, 900);\n      return;\n    }\n    if (r && r.status === \"expired\") {\n      var mExp = String(r.msg || \"\");\n      var isCancel = r.code === \"canceled\" || mExp.indexOf(\"取消\") >= 0;\n      if (!isCancel && (s.expCnt || 0) < 1) {\n        s.expCnt = (s.expCnt || 0) + 1;\n        setStatus(\"二维码已过期，正在自动换新…\");\n        __qrSched1336(function () { openQr(ch, s.name || ch, true); }, 800, gen, ch);\n        return;\n      }\n      s.done = true;\n      setStatus((mExp || \"二维码已过期\") + (mExp.indexOf(\"刷新二维码\") >= 0 ? \"\" : \"（请点击「刷新二维码」）\"));\n      var _mrbe = el(\"qrManualRefreshBtn\"); if (_mrbe) _mrbe.style.display = \"inline-block\";\n      var _rbtnE = el(\"qrRefreshBtn\"); if (_rbtnE) _rbtnE.disabled = false;\n      return;\n    }\n    if (r && r.status === \"error\") {\n      var isRetry = (r.code === \"retry\" || r.recoverable === true);\n      if (isRetry) {\n        s.recFail = (s.recFail || 0) + 1;\n        if (s.recFail <= 12) {\n          setStatus(r.msg || \"正在自动恢复登录…\");\n          __qrSched1336(function () { pollLoop(); }, 2200, gen, ch);\n          return;\n        }\n      }\n      s.done = true;\n      setStatus((r.msg || r.error || \"登录失败\") + (String(r.msg || r.error || \"\").indexOf(\"刷新二维码\") >= 0 ? \"\" : \"（请点击「刷新二维码」重试）\"));\n      var _mrber = el(\"qrManualRefreshBtn\"); if (_mrber) _mrber.style.display = \"inline-block\";\n      return;\n    }\n    if (r && r.status === \"scanned\") {\n      s.recFail = 0; s.netFail = 0; ui.pendRetryCnt = 0;\n      setStatus(r.msg || \"已扫码，请在手机上确认...\");\n      __qrSched1336(function () { pollLoop(); }, 1500, gen, ch);\n      return;\n    }\n\n    s.recFail = 0; s.netFail = 0;\n    if (r && r.code === \"busy\") {\n      setStatus(r.msg || \"登录处理中，请稍候…\");\n      __qrSched1336(function () { pollLoop(); }, 1500, gen, ch);\n      return;\n    }\n    if (r && r.code === \"retry\") {\n      ui.pendRetryCnt = (ui.pendRetryCnt || 0) + 1;\n      if (ui.pendRetryCnt > 20) {\n        s.done = true;\n        setStatus(\"自动恢复多次未成功\" + (r.msg ? \"：\" + r.msg : \"\") + \"，请点击「刷新二维码」重新扫码\");\n        return;\n      }\n    } else {\n      ui.pendRetryCnt = 0;\n    }\n    if (r && r.msg) setStatus(r.msg);\n    else {\n      var curTxt = (el(\"qrStatus\") && el(\"qrStatus\").textContent) || \"\";\n      if (curTxt.indexOf(\"等待扫码\") !== 0 && curTxt.indexOf(\"已扫码\") !== 0 && curTxt.indexOf(\"登录成功\") !== 0) setStatus(\"等待扫码确认...\");\n    }\n    __qrSched1336(function () { pollLoop(); }, 1500, gen, ch);\n  }\n\n  var origPollLoop = window.pollLoop;\n  var origCloseQr = window.closeQr;\n  var origResumeQrPoll = window.resumeQrPoll;\n\n  window.__oppoQr1341Debug = { ui: ui, handleResult: handleResult };\n\n  function pollLoop1341() {\n    if (activeQrCh !== \"oppo\") return origPollLoop.apply(this, arguments);\n    var s = st();\n    if (s.done || s.running) return;\n    if (ui.mode === \"captcha\" || ui.mode === \"identify\") return;\n    var ch = \"oppo\";\n    var gen = s.gen;\n    var seq = ++s.seq;\n    s.running = true; polling = true; s.pollStart = Date.now();\n    return api(\"qr/poll?ch=\" + encodeURIComponent(ch)).then(function (r) {\n      if (activeQrCh !== ch || st().gen !== gen || st().seq !== seq || st().done) return;\n      handleResult(r, gen);\n    }, function (e) {\n      if (activeQrCh !== ch || st().gen !== gen || st().seq !== seq || st().done) return;\n      st().netFail = (st().netFail || 0) + 1;\n      setStatus(String(e && e.message || \"网络波动\").slice(0, 36) + \"（自动重试中，第\" + st().netFail + \"次）\");\n      __qrSched1336(function () { pollLoop(); }, Math.min(4000, 1500 + st().netFail * 400), gen, ch);\n    }).then(function () {\n      if (st().seq === seq) { st().running = false; polling = false; }\n    });\n  }\n\n  function closeQr1341() {\n    cleanupExtra();\n    return origCloseQr.apply(this, arguments);\n  }\n\n  function resumeQrPoll1341() {\n    if (activeQrCh === \"oppo\" && (ui.mode === \"captcha\" || ui.mode === \"identify\")) {\n      return;\n    }\n    return origResumeQrPoll.apply(this, arguments);\n  }\n\n  pollLoop = pollLoop1341;\n  window.pollLoop = pollLoop1341;\n  closeQr = closeQr1341;\n  window.closeQr = closeQr1341;\n  resumeQrPoll = resumeQrPoll1341;\n  window.resumeQrPoll = resumeQrPoll1341;\n})();\n";
+        function __patchOppoQrFront1342(src) {
+            var code = "/* OPPO 扫码登录原位验证增强 1342：彻底去除 iframe 内嵌网页；扫码后二维码消失并在原位显示滑块/短信/人脸核验 */\n(function () {\n  if (window.__oppoQr1342Init) return;\n  window.__oppoQr1342Init = true;\n\n  var DX_SDK_URL = \"https://cap-sec-gl.heytapmobi.com/dx-captcha/index.js\";\n  var DX_DOMAIN = \"https://cap-sec-gl.heytapmobi.com\";\n  var DEFAULT_CAPTCHA_APP_ID = \"4060aaa7cc8011b8664cb83cf655c3c0\";\n\n  var ui = {\n    mode: \"\",           // \"\" | captcha | sms | password | face_qr | verifying | unsupported\n    gen: 0,\n    qrHidden: false,\n    qrImgSrc: \"\",\n    capPurpose: \"login\",\n    capAppId: DEFAULT_CAPTCHA_APP_ID,\n    capInst: null,\n    capMounted: false,\n    methods: [],\n    method: \"\",\n    accountName: \"\",\n    smsCountdownUntil: 0,\n    smsTimer: null,\n    submitting: false,\n    savedInput: \"\",\n    pendingMethod: \"\",\n    recCnt: 0\n  };\n\n  function el(id) { return document.getElementById(id); }\n  function st1336() {\n    if (typeof qrS1336 === \"function\") return qrS1336();\n    if (!window.__qrS1336) window.__qrS1336 = { gen: 0, seq: 0, done: false, running: false, timer: null, expCnt: 0 };\n    return window.__qrS1336;\n  }\n  function curCh() { return (typeof activeQrCh !== \"undefined\") ? activeQrCh : null; }\n  function isOppoActive() { return curCh() === \"oppo\"; }\n  function isModalOpen() { var m = el(\"qrModal\"); return !!(m && m.classList.contains(\"open\")); }\n\n  function esc(s) {\n    return String(s == null ? \"\" : s).replace(/[&<>\"']/g, function (c) {\n      return { \"&\": \"&amp;\", \"<\": \"&lt;\", \">\": \"&gt;\", '\"': \"&quot;\", \"'\": \"&#39;\" }[c];\n    });\n  }\n\n  function ensureStyle() {\n    if (el(\"oppoQrStyle1342\")) return;\n    var stEl = document.createElement(\"style\");\n    stEl.id = \"oppoQrStyle1342\";\n    stEl.textContent =\n      \"#qrOppoHost1342{display:none;width:100%;margin:14px auto;text-align:center}\" +\n      \"#qrOppoHost1342 .opp-card{margin:0 auto}\" +\n      \".opp-card{width:312px;max-width:100%;background:rgba(255,255,255,.97);border:1px solid rgba(20,20,40,.09);border-radius:18px;padding:15px 14px 13px;box-sizing:border-box;text-align:left;color:#1f2430;box-shadow:0 8px 26px rgba(20,20,50,.12)}\" +\n      \".opp-card.center{text-align:center}\" +\n      \".opp-card-t{font-size:14px;font-weight:800;text-align:center;margin:0 0 6px;color:#1a2030}\" +\n      \".opp-card-s{font-size:11.5px;color:#5f6675;line-height:1.45;text-align:center;margin:0 0 10px;word-break:break-word}\" +\n      \".opp-cap-box{width:282px;max-width:100%;margin:0 auto;overflow:visible}\" +\n      \".opp-row{display:flex;gap:7px;align-items:center;margin:8px 0}\" +\n      \".opp-input{flex:1;min-width:0;height:40px;border:1px solid #d5dae5;border-radius:10px;padding:0 11px;font-size:14px;outline:none;background:#fff;color:#1f2430;box-sizing:border-box;-webkit-user-select:text;user-select:text}\" +\n      \".opp-input:focus{border-color:#5b6cff;box-shadow:0 0 0 3px rgba(91,108,255,.12)}\" +\n      \".opp-btn{border:none;cursor:pointer;font-weight:700;font-size:12.5px;border-radius:10px;height:40px;padding:0 12px;white-space:nowrap;background:linear-gradient(135deg,#5b6cff,#4c86ff);color:#fff;box-sizing:border-box;transition:opacity .15s}\" +\n      \".opp-btn:disabled{opacity:.55;cursor:not-allowed}\" +\n      \".opp-btn.block{width:100%;margin-top:6px;font-size:13.5px;height:42px}\" +\n      \".opp-btn.light{background:#eef1ff;color:#4a5ae0}\" +\n      \".opp-err{font-size:12px;color:#d4380d;line-height:1.45;margin-top:8px;text-align:center;min-height:0;word-break:break-word}\" +\n      \".opp-ok{font-size:12px;color:#1b8a4b;line-height:1.45;margin-top:8px;text-align:center;word-break:break-word}\" +\n      \".opp-alt{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px;padding-top:9px;border-top:1px dashed #e4e7ef}\" +\n      \".opp-alt button{border:1px solid #e0e4ef;background:#f7f8fc;color:#4d5668;font-size:11px;font-weight:600;border-radius:999px;padding:4px 10px;cursor:pointer}\" +\n      \".opp-alt button.on{background:#5b6cff;color:#fff;border-color:#5b6cff}\" +\n      \".opp-done{width:220px;height:220px;border-radius:16px;border:1px solid rgba(30,180,100,.3);background:rgba(255,255,255,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#1a8f52;box-sizing:border-box}\" +\n      \".opp-done .ck{font-size:56px;line-height:1;font-weight:800;margin-bottom:8px}\" +\n      \".opp-done .tx{font-size:16px;font-weight:800;color:#1f2430}\" +\n      \".opp-done .sub{font-size:11.5px;color:#6b7280;margin-top:6px;padding:0 12px;text-align:center}\" +\n      \".opp-load{width:220px;height:220px;border-radius:16px;border:1px solid rgba(91,108,255,.2);background:rgba(255,255,255,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;padding:12px;text-align:center}\" +\n      \".opp-spin{width:34px;height:34px;border-radius:50%;border:3.5px solid rgba(91,108,255,.18);border-top-color:#5b6cff;animation:oppSpin1342 1s linear infinite;margin-bottom:14px}\" +\n      \"@keyframes oppSpin1342{to{transform:rotate(360deg)}}\" +\n      \".opp-load .tx{font-size:13.5px;font-weight:700;color:#2b3245;line-height:1.45}\" +\n      \".opp-ext{display:inline-block;margin-top:10px;font-size:12px;font-weight:700;color:#5b6cff;text-decoration:none;padding:7px 14px;border-radius:10px;background:#eef1ff}\";\n    document.head.appendChild(stEl);\n  }\n\n  function setStatus(txt) { var e = el(\"qrStatus\"); if (e && txt) e.textContent = txt; }\n  function setTip(txt) { var e = el(\"qrTip\"); if (e) e.textContent = txt || \"\"; }\n  function setWebBtn(visible) {\n    var wb = el(\"qrWebBtn\");\n    if (!wb) return;\n    if (visible) { wb.style.display = \"\"; }\n    else { wb.style.display = \"none\"; }\n  }\n\n  function stopPollTimer() {\n    var s = st1336();\n    if (s.timer) { clearTimeout(s.timer); s.timer = null; }\n    try { if (typeof pollTimer !== \"undefined\" && pollTimer) { clearTimeout(pollTimer); pollTimer = null; } } catch (_) {}\n  }\n\n  function clearSmsTimer() {\n    if (ui.smsTimer) { clearInterval(ui.smsTimer); ui.smsTimer = null; }\n  }\n\n  function destroyCap() {\n    try { if (ui.capInst && typeof ui.capInst.destroy === \"function\") ui.capInst.destroy(); } catch (_) {}\n    ui.capInst = null;\n    ui.capMounted = false;\n  }\n\n  function cleanupInteractive(keepMode) {\n    clearSmsTimer();\n    destroyCap();\n    ui.submitting = false;\n    if (!keepMode) {\n      ui.mode = \"\";\n      ui.capPurpose = \"login\";\n    }\n  }\n\n  function ensureHost() {\n    var h = el(\"qrOppoHost1342\");\n    var qb = el(\"qrBox\");\n    if (!h && qb && qb.parentNode) {\n      h = document.createElement(\"div\");\n      h.id = \"qrOppoHost1342\";\n      if (qb.nextSibling) qb.parentNode.insertBefore(h, qb.nextSibling);\n      else qb.parentNode.appendChild(h);\n    }\n    return h;\n  }\n\n  function hideOppoHost() {\n    var h = el(\"qrOppoHost1342\");\n    if (h) { h.innerHTML = \"\"; h.style.display = \"none\"; }\n    var qb = el(\"qrBox\");\n    if (qb) { qb.style.display = \"\"; qb.style.flexDirection = \"\"; }\n  }\n\n  function setQrBoxHtml(html, isCard) {\n    var qb = el(\"qrBox\");\n    var h = ensureHost();\n    if (h) {\n      h.style.display = \"block\";\n      h.innerHTML = html;\n    }\n    if (qb) { qb.style.display = \"none\"; qb.innerHTML = \"\"; }\n  }\n\n  function qrImgTag(src) {\n    return '<img src=\"' + esc(src) + '\" alt=\"扫码登录二维码\">';\n  }\n\n  function restoreQrIfNeeded(force) {\n    var qb = el(\"qrBox\");\n    if (!qb) return;\n    var h = el(\"qrOppoHost1342\");\n    var hostShown = h && h.style.display !== \"none\" && h.innerHTML;\n    if (force || ui.qrHidden || hostShown || !qb.querySelector(\"img\")) {\n      ui.qrHidden = false;\n      hideOppoHost();\n      qb.style.display = \"\";\n      if (ui.qrImgSrc) {\n        qb.innerHTML = qrImgTag(ui.qrImgSrc);\n      }\n    }\n  }\n\n  function methodLabel(m) {\n    if (m === \"SMS\") return \"短信验证码\";\n    if (m === \"H5_GA_FACE\") return \"人脸扫码验证\";\n    if (m === \"PASSWORD\") return \"密码验证\";\n    if (m === \"EMAIL\") return \"邮箱验证码\";\n    return String(m || \"其他验证\");\n  }\n\n  function renderAltButtonsHtml(cur) {\n    if (!ui.methods || ui.methods.length <= 1) return \"\";\n    var supported = [\"SMS\", \"H5_GA_FACE\", \"PASSWORD\"];\n    var html = '<div class=\"opp-alt\">';\n    var shown = 0;\n    for (var i = 0; i < ui.methods.length; i++) {\n      var m = ui.methods[i] && ui.methods[i].verMethod;\n      if (!m || supported.indexOf(m) < 0) continue;\n      shown++;\n      html += '<button type=\"button\" class=\"' + (m === cur ? \"on\" : \"\") + '\" onclick=\"__oppoQr1342.switchMethod(\\'' + esc(m) + '\\')\">' + esc(methodLabel(m)) + \"<\/button>\";\n    }\n    html += \"<\/div>\";\n    return shown > 1 ? html : \"\";\n  }\n\n  function switchMethod(m) {\n    if (!m || ui.submitting) return;\n    var prevMode = ui.mode;\n    ui.submitting = true;\n    ui.method = m;\n    ui.mode = \"verifying\";\n    clearSmsTimer();\n    setStatus(\"正在切换到「\" + methodLabel(m) + \"」...\");\n    postJson(\"uc/oppo_verify\", { action: \"select_method\", method: m }).then(function (r) {\n      ui.submitting = false;\n      handleResult(r, getGen());\n    }).catch(function (e) {\n      ui.submitting = false;\n      ui.mode = prevMode;\n      setStatus(\"切换验证方式失败：\" + (e && e.message ? e.message : \"网络异常，请重试\"));\n    });\n  }\n\n  function loadDxSdk(cb) {\n    if (window._dx && typeof window._dx.Captcha === \"function\") { cb(); return; }\n    var list = document.querySelectorAll('script[data-oppo-dx1342=\"1\"]');\n    if (!list.length) {\n      var s = document.createElement(\"script\");\n      s.src = DX_SDK_URL;\n      s.async = true;\n      s.crossOrigin = \"anonymous\";\n      s.setAttribute(\"data-oppo-dx1342\", \"1\");\n      s.onload = function () { cb(); };\n      s.onerror = function () { cb(new Error(\"滑块验证组件加载失败，请检查网络后点「重新加载验证」\")); };\n      (document.head || document.body).appendChild(s);\n      return;\n    }\n    var waited = 0;\n    var timer = setInterval(function () {\n      waited += 200;\n      if (window._dx && typeof window._dx.Captcha === \"function\") { clearInterval(timer); cb(); return; }\n      if (waited > 15000) {\n        clearInterval(timer);\n        try { var b = list[0].parentNode; if (b && b.removeChild) b.removeChild(list[0]); } catch (_) {}\n        cb(new Error(\"滑块验证组件加载超时，请点「重新加载验证」重试\"));\n      }\n    }, 200);\n  }\n\n  function mountCaptcha(force, appId) {\n    ensureStyle();\n    if (!force && ui.mode === \"captcha\" && ui.capMounted && el(\"oppoCapDiv1342\")) {\n      return;\n    }\n    destroyCap();\n    ui.mode = \"captcha\";\n    ui.qrHidden = true;\n    stopPollTimer();\n    setWebBtn(false);\n    if (appId) ui.capAppId = appId;\n    var capTitle = ui.capPurpose === \"sms\" ? \"发送验证码安全验证\" : \"OPPO 安全验证\";\n    setQrBoxHtml(\n      '<div class=\"opp-card center\">' +\n        '<div class=\"opp-card-t\">' + esc(capTitle) + \"<\/div>\" +\n        '<div class=\"opp-card-s\">拖动下方滑块完成人机验证，通过后自动继续登录<\/div>' +\n        '<div id=\"oppoCapDiv1342\" class=\"opp-cap-box\"><div style=\"font-size:12px;color:#6b7280;padding:14px 0;text-align:center\">正在加载人机验证...<\/div><\/div>' +\n        '<div id=\"oppoCapErr\" class=\"opp-err\"><\/div>' +\n        '<div style=\"margin-top:8px;text-align:center\"><button type=\"button\" class=\"opp-btn light\" style=\"height:32px;font-size:12px\" onclick=\"__oppoQr1342.reloadCap()\">重新加载验证<\/button><\/div>' +\n      \"<\/div>\",\n      true\n    );\n    var genAtMount = getGen();\n    loadDxSdk(function (err) {\n      if (err) { setCapErr(err.message || String(err)); return; }\n      if (ui.mode !== \"captcha\" || genAtMount !== getGen() || !isModalOpen()) return;\n      var box = el(\"oppoCapDiv1342\");\n      if (!box) return;\n      box.innerHTML = \"\";\n      try {\n        ui.capInst = window._dx.Captcha(box, {\n          appId: ui.capAppId || DEFAULT_CAPTCHA_APP_ID,\n          language: \"zh_CN\",\n          width: 280,\n          isSaaS: false,\n          apiServer: DX_DOMAIN,\n          constIDServer: DX_DOMAIN + \"/udid/c1\",\n          constID_js: DX_DOMAIN + \"/dx-captcha/libs/const-id.js\",\n          ua_js: DX_DOMAIN + \"/dx-captcha/libs/greenseer.js\",\n          publicPath: DX_DOMAIN + \"/dx-captcha/\",\n          style: \"embed\",\n          constID_options: { iframeUrl: false },\n          de: null,\n          success: function (g) { onCaptchaSuccess(g); },\n          fail: function () {\n            setCapErr(\"验证未通过，请在弹出的验证框中重新完成滑块\");\n          },\n          customFooter: \"\",\n          closeable: false\n        });\n        ui.capMounted = true;\n      } catch (e) {\n        setCapErr(\"验证组件初始化异常：\" + (e && e.message ? e.message : String(e)));\n      }\n    });\n  }\n\n  function setCapErr(msg) { var e = el(\"oppoCapErr\"); if (e) e.textContent = msg || \"\"; }\n\n  function onCaptchaSuccess(g) {\n    if (ui.submitting) return;\n    ui.submitting = true;\n    var cc = \"\";\n    try { cc = JSON.stringify({ success: true, provider: \"DINGXIANG\", result: JSON.stringify({ ret: 0, ticket: g }) }); } catch (_) { cc = String(g || \"\"); }\n    destroyCap();\n    setQrBoxHtml(\n      '<div class=\"opp-load\"><div class=\"opp-spin\"><\/div><div class=\"tx\">人机验证已通过<br>正在继续 OPPO 登录…<\/div><\/div>',\n      false\n    );\n    setStatus(\"人机验证已通过，正在确认登录...\");\n    var p;\n    if (ui.capPurpose === \"login\") {\n      p = postJson(\"uc/oppo_captcha\", { captchaCode: cc });\n    } else if (ui.capPurpose === \"sms\") {\n      p = postJson(\"uc/oppo_verify\", { action: \"send_sms\", captchaCode: cc });\n    } else if (ui.capPurpose === \"submit\") {\n      p = postJson(\"uc/oppo_verify\", {\n        action: \"submit\",\n        method: ui.pendingMethod || ui.method || \"SMS\",\n        value: ui.savedInput || \"\",\n        captchaCode: cc\n      });\n    } else {\n      p = postJson(\"uc/oppo_verify\", {\n        action: \"captcha\",\n        purpose: ui.capPurpose,\n        captchaCode: cc\n      });\n    }\n    p.then(function (r) {\n      ui.submitting = false;\n      if (ui.capPurpose === \"submit\" && r && r.status === \"need_captcha\") {\n        // 连续再次要求滑块时保留 savedInput / pendingMethod\n      } else if (!(ui.capPurpose === \"submit\" && r && (r.status === \"verify_error\" || r.status === \"sms_error\"))) {\n        ui.savedInput = \"\";\n        ui.pendingMethod = \"\";\n      }\n      handleResult(r, getGen());\n    }).catch(function (e) {\n      ui.submitting = false;\n      ui.savedInput = \"\";\n      ui.mode = \"\";\n      handleResult({ status: \"error\", code: \"retry\", msg: \"提交验证结果网络异常：\" + (e && e.message ? e.message : String(e)), retryAfter: 2000 }, getGen());\n    });\n  }\n\n  function renderScannedBox(accountName) {\n    setQrBoxHtml(\n      '<div class=\"opp-done\">' +\n        '<div class=\"ck\">✓<\/div>' +\n        '<div class=\"tx\">已扫码<\/div>' +\n        '<div class=\"sub\">' + (accountName ? esc(accountName) + \"<br>\" : \"\") + \"请在手机上点击「确认登录」<\/div>\" +\n      \"<\/div>\",\n      false\n    );\n  }\n\n  function renderLoadingBox(txt) {\n    setQrBoxHtml(\n      '<div class=\"opp-load\"><div class=\"opp-spin\"><\/div><div class=\"tx\">' + esc(txt || \"正在处理登录授权…\") + \"<\/div><\/div>\",\n      false\n    );\n  }\n\n  function startSmsCountdown(sec) {\n    ui.smsCountdownUntil = Date.now() + (sec || 60) * 1000;\n    tickSmsCountdown();\n    clearSmsTimer();\n    ui.smsTimer = setInterval(tickSmsCountdown, 1000);\n  }\n\n  function tickSmsCountdown() {\n    var b = el(\"oppoSmsBtn\");\n    if (!b || ui.mode !== \"sms\") { clearSmsTimer(); return; }\n    var left = Math.ceil((ui.smsCountdownUntil - Date.now()) / 1000);\n    if (left <= 0) {\n      clearSmsTimer();\n      b.disabled = false;\n      b.textContent = \"重新获取\";\n      return;\n    }\n    b.disabled = true;\n    b.textContent = left + \"s 后重发\";\n  }\n\n  function renderSmsCard(isUpdateOnly, tipType, tipMsg) {\n    ensureStyle();\n    ui.mode = \"sms\";\n    ui.qrHidden = true;\n    ui.method = \"SMS\";\n    stopPollTimer();\n    setWebBtn(false);\n    var acct = ui.accountName ? (\"（\" + ui.accountName + \"）\") : \"\";\n    setStatus(\"OPPO 账号安全验证\");\n    setTip(\"验证短信将发送至该 OPPO 账号绑定的手机号，验证通过后自动登录\");\n\n    if (!isUpdateOnly || !el(\"oppoSmsInput\")) {\n      setQrBoxHtml(\n        '<div class=\"opp-card\">' +\n          '<div class=\"opp-card-t\">短信验证码验证<\/div>' +\n          '<div class=\"opp-card-s\">OPPO 需要确认是本人操作' + (acct ? \"<br>接收号码\" + esc(acct) : \"\") + \"<\/div>\" +\n          '<div class=\"opp-row\">' +\n            '<input id=\"oppoSmsInput\" class=\"opp-input\" type=\"text\" inputmode=\"numeric\" pattern=\"[0-9]*\" maxlength=\"8\" autocomplete=\"one-time-code\" placeholder=\"输入短信验证码\">' +\n            '<button id=\"oppoSmsBtn\" type=\"button\" class=\"opp-btn\" onclick=\"__oppoQr1342.sendSms()\">获取验证码<\/button>' +\n          \"<\/div>\" +\n          '<button type=\"button\" class=\"opp-btn block\" id=\"oppoSmsOkBtn\" onclick=\"__oppoQr1342.submitCode()\">确认验证<\/button>' +\n          '<div id=\"oppoSmsTip\" class=\"opp-err\"><\/div>' +\n          renderAltButtonsHtml(\"SMS\") +\n        \"<\/div>\",\n        true\n      );\n      var inp = el(\"oppoSmsInput\");\n      if (inp) {\n        inp.addEventListener(\"keydown\", function (ev) { if (ev && ev.key === \"Enter\") submitCode(); });\n        inp.addEventListener(\"input\", function () { setSmsTip(\"\", true); });\n      }\n      if (ui.smsCountdownUntil > Date.now()) tickSmsCountdown();\n      else if (!isUpdateOnly && !ui.smsCountdownUntil) {\n        // 未发送过时提示用户点击获取\n      }\n    } else {\n      var errBox = el(\"oppoSmsTip\");\n      if (errBox) { errBox.className = tipType === \"ok\" ? \"opp-ok\" : \"opp-err\"; errBox.textContent = tipMsg || \"\"; }\n      if (ui.smsCountdownUntil > Date.now()) tickSmsCountdown();\n    }\n\n    if (tipType && el(\"oppoSmsTip\")) {\n      var tb = el(\"oppoSmsTip\");\n      tb.className = tipType === \"ok\" ? \"opp-ok\" : \"opp-err\";\n      tb.textContent = tipMsg || \"\";\n    }\n    if (!isUpdateOnly && ui.smsCountdownUntil <= Date.now()) {\n      var b = el(\"oppoSmsBtn\");\n      if (b) { b.disabled = false; b.textContent = \"获取验证码\"; }\n    }\n  }\n\n  function setSmsTip(msg, isOk) {\n    var e = el(\"oppoSmsTip\");\n    if (e) { e.className = isOk ? \"opp-ok\" : \"opp-err\"; e.textContent = msg || \"\"; }\n  }\n\n  function sendSms() {\n    if (ui.submitting) return;\n    ui.submitting = true;\n    var b = el(\"oppoSmsBtn\");\n    if (b) { b.disabled = true; b.textContent = \"发送中...\"; }\n    setSmsTip(\"正在请求 OPPO 发送短信验证码...\", true);\n    postJson(\"uc/oppo_verify\", { action: \"send_sms\" }).then(function (r) {\n      ui.submitting = false;\n      handleResult(r, getGen());\n    }).catch(function (e) {\n      ui.submitting = false;\n      if (b) { b.disabled = false; b.textContent = \"重新获取\"; }\n      setSmsTip(\"网络异常：\" + (e && e.message ? e.message : String(e)) + \"，请点击重新获取\", false);\n    });\n  }\n\n  function submitCode() {\n    if (ui.submitting) return;\n    var inp = el(\"oppoSmsInput\");\n    var val = inp ? String(inp.value || \"\").replace(/\\s+/g, \"\") : \"\";\n    if (!val || val.length < 4) {\n      setSmsTip(\"请输入收到的短信验证码后再点击确认\", false);\n      if (inp) inp.focus();\n      return;\n    }\n    doSubmitVerify(\"SMS\", val, null);\n  }\n\n  function renderPasswordCard(isUpdateOnly, tipMsg) {\n    ensureStyle();\n    ui.mode = \"password\";\n    ui.qrHidden = true;\n    ui.method = \"PASSWORD\";\n    stopPollTimer();\n    setWebBtn(false);\n    setStatus(\"OPPO 账号密码确认\");\n    setTip(\"输入该 OPPO 账号的登录密码完成本人身份确认（仅在加密通道提交）\");\n    if (!isUpdateOnly || !el(\"oppoPwdInput\")) {\n      setQrBoxHtml(\n        '<div class=\"opp-card\">' +\n          '<div class=\"opp-card-t\">账号密码验证<\/div>' +\n          '<div class=\"opp-card-s\">OPPO 需要输入账号登录密码确认本人身份' + (ui.accountName ? \"<br>\" + esc(ui.accountName) : \"\") + \"<\/div>\" +\n          '<div class=\"opp-row\">' +\n            '<input id=\"oppoPwdInput\" class=\"opp-input\" type=\"password\" maxlength=\"64\" autocomplete=\"off\" placeholder=\"输入 OPPO 账号密码\">' +\n          \"<\/div>\" +\n          '<button type=\"button\" class=\"opp-btn block\" id=\"oppoPwdOkBtn\" onclick=\"__oppoQr1342.submitPwd()\">确认验证<\/button>' +\n          '<div id=\"oppoSmsTip\" class=\"opp-err\"><\/div>' +\n          renderAltButtonsHtml(\"PASSWORD\") +\n        \"<\/div>\",\n        true\n      );\n      var inp = el(\"oppoPwdInput\");\n      if (inp) {\n        inp.addEventListener(\"keydown\", function (ev) { if (ev && ev.key === \"Enter\") submitPwd(); });\n        inp.addEventListener(\"input\", function () { setSmsTip(\"\", false); });\n      }\n    } else if (tipMsg !== undefined && tipMsg !== null) {\n      setSmsTip(tipMsg, false);\n    }\n  }\n\n  function submitPwd() {\n    if (ui.submitting) return;\n    var inp = el(\"oppoPwdInput\");\n    var val = inp ? String(inp.value || \"\") : \"\";\n    if (!val) { setSmsTip(\"请输入 OPPO 账号密码\", false); if (inp) inp.focus(); return; }\n    doSubmitVerify(\"PASSWORD\", val, null);\n  }\n\n  function doSubmitVerify(method, val, capCode) {\n    ui.submitting = true;\n    ui.savedInput = val;\n    ui.pendingMethod = method;\n    var btn = el(\"oppoSmsOkBtn\") || el(\"oppoPwdOkBtn\");\n    if (btn) { btn.disabled = true; btn.textContent = \"验证中...\"; }\n    setSmsTip(capCode ? \"人机验证已通过，正在提交核验...\" : \"正在提交 OPPO 安全核验，请稍候...\", true);\n    var body = capCode\n      ? { action: \"submit\", method: method, value: val, captchaCode: capCode }\n      : { action: \"submit\", method: method, value: val };\n    postJson(\"uc/oppo_verify\", body).then(function (r) {\n      ui.submitting = false;\n      var curInp = el(method === \"PASSWORD\" ? \"oppoPwdInput\" : \"oppoSmsInput\");\n      if (r && r.status === \"ok\") {\n        if (curInp) curInp.value = \"\";\n        ui.savedInput = \"\";\n        ui.pendingMethod = \"\";\n      } else if (r && r.status === \"need_captcha\") {\n        // 需要滑块人机验证：savedInput 与 pendingMethod 保留给 onCaptchaSuccess 自动重提\n      } else {\n        // verify_error 等：保留输入框与暂存内容方便用户直接修改，不清空\n        ui.pendingMethod = method;\n      }\n      if (btn && ui.mode !== \"captcha\") { btn.disabled = false; btn.textContent = \"确认验证\"; }\n      handleResult(r, getGen());\n    }).catch(function (e) {\n      ui.submitting = false;\n      if (btn) { btn.disabled = false; btn.textContent = \"确认验证\"; }\n      setSmsTip(\"网络异常：\" + (e && e.message ? e.message : String(e)) + \"，请重试\", false);\n    });\n  }\n\n  function renderFaceQr(r) {\n    ensureStyle();\n    var url = r.faceQrUrl || \"\";\n    var hEl = el(\"qrOppoHost1342\");\n    var oldImg = hEl ? hEl.querySelector(\"img\") : null;\n    var alreadySameImg = (ui.mode === \"face_qr\" && oldImg && url && oldImg.getAttribute(\"src\") === url && !r.faceExpired);\n    ui.mode = \"face_qr\";\n    ui.method = \"H5_GA_FACE\";\n    ui.qrHidden = true;\n    stopPollTimer();\n    setWebBtn(false);\n    setStatus(r.msg || \"请用手机扫描下方二维码完成 OPPO 人脸核验\");\n    setTip(\"提示：这是 OPPO 人脸核验二维码（不是登录二维码），请用手机浏览器或系统相机扫码按页面提示刷脸，完成后此处会自动登录\");\n\n    if (!alreadySameImg && url) {\n      setQrBoxHtml('<div style=\"text-align:center\"><img src=\"' + esc(url) + '\" alt=\"OPPO 人脸核验二维码\" style=\"display:block;margin:0 auto;width:220px;height:220px;border-radius:16px;border:1px solid #d5dae5;background:#fff\"><div id=\"oppoFaceBtns\" style=\"width:100%;text-align:center;margin-top:10px;display:none\"><\/div><\/div>', false);\n    }\n    var btnBox = el(\"oppoFaceBtns\");\n    if (btnBox) {\n      if (r.faceExpired) {\n        btnBox.style.display = \"block\";\n        if (!el(\"oppoFaceRefreshBtn\")) {\n          btnBox.innerHTML = '<button id=\"oppoFaceRefreshBtn\" type=\"button\" class=\"opp-btn light\" style=\"height:34px;font-size:12px\" onclick=\"__oppoQr1342.refreshFace()\">刷新人脸二维码<\/button>';\n        }\n      } else {\n        btnBox.style.display = \"none\";\n        btnBox.innerHTML = \"\";\n      }\n    }\n    renderFaceSwitchBar();\n  }\n\n  function renderFaceSwitchBar() {\n    var tip = el(\"qrTip\");\n    if (!tip) return;\n    var bar = el(\"oppoFaceSwitchBar\");\n    if (!bar) {\n      bar = document.createElement(\"div\");\n      bar.id = \"oppoFaceSwitchBar\";\n      bar.style.cssText = \"margin:-4px 0 8px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center\";\n      tip.parentNode.insertBefore(bar, tip.nextSibling);\n    }\n    if (!ui.methods || ui.methods.length <= 1) { bar.innerHTML = \"\"; return; }\n    var supported = [\"SMS\", \"H5_GA_FACE\", \"PASSWORD\"];\n    var html = \"\", shown = 0;\n    for (var i = 0; i < ui.methods.length; i++) {\n      var m = ui.methods[i] && ui.methods[i].verMethod;\n      if (!m || supported.indexOf(m) < 0) continue;\n      shown++;\n      html += '<button type=\"button\" style=\"border:1px solid rgba(130,130,170,.3);background:rgba(255,255,255,.12);color:inherit;font-size:11px;border-radius:999px;padding:3px 9px;cursor:pointer\" onclick=\"__oppoQr1342.switchMethod(\\'' + esc(m) + '\\')\">' + (m === \"H5_GA_FACE\" ? \"当前：人脸\" : \"改用\" + methodLabel(m)) + \"<\/button>\";\n    }\n    bar.innerHTML = shown > 1 ? html : \"\";\n  }\n\n  function removeFaceBars() {\n    var bar = el(\"oppoFaceSwitchBar\");\n    if (bar && bar.parentNode) bar.parentNode.removeChild(bar);\n    var fb = el(\"oppoFaceBtns\");\n    if (fb && fb.parentNode) fb.parentNode.removeChild(fb);\n    var qb = el(\"qrBox\");\n    if (qb) qb.style.flexDirection = \"\";\n  }\n\n  function refreshFace() {\n    if (ui.submitting) return;\n    ui.submitting = true;\n    setStatus(\"正在重新生成人脸核验二维码...\");\n    postJson(\"uc/oppo_verify\", { action: \"refresh_face\" }).then(function (r) {\n      ui.submitting = false;\n      handleResult(r, getGen());\n    }).catch(function (e) {\n      ui.submitting = false;\n      setStatus(\"刷新失败，请点「刷新人脸二维码」重试\");\n    });\n  }\n\n  function postJson(pathStr, bodyObj) {\n    return fetch(PANEL_PREFIX + \"/api/\" + String(pathStr).replace(/^\\/+/, \"\"), {\n      method: \"POST\",\n      headers: { \"Content-Type\": \"application/json\" },\n      body: JSON.stringify(bodyObj || {})\n    }).then(function (resp) { return resp.json(); });\n  }\n\n  function getGen() { return st1336().gen || 0; }\n\n  function handleResult(r, gen) {\n    if (gen === undefined || gen === null) gen = getGen();\n    if (gen !== getGen() || !isOppoActive() || !isModalOpen()) return;\n    r = r || {};\n    if (r.status !== \"pending\" || !r.code) {\n      if (r.status !== \"need_face_qr\") removeFaceBars();\n    }\n\n    if (r.status === \"ok\") {\n      stopPollTimer();\n      st1336().done = true;\n      cleanupInteractive(false);\n      removeFaceBars();\n      ui.qrHidden = false;\n      if (r.name || r.nick || r.msg) setStatus(\"登录成功：\" + (r.name || r.nick || \"\") + (r.msg ? \" \" + r.msg : \"\"));\n      try { if (typeof toast === \"function\") toast(r.msg || (\"登录成功 \" + (r.nick || r.name || \"\"))); } catch (_) {}\n      setTimeout(function () {\n        if (!isModalOpen()) return;\n        try { closeQr(); } catch (_) {}\n        try { if (typeof refresh === \"function\") refresh(); } catch (_) {}\n      }, 800);\n      return;\n    }\n\n    if (r.status === \"scanned\") {\n      // 手机扫码成功：二维码立即消失，原位显示已扫码确认卡片；若已在滑块/短信/密码交互中则绝不冲掉卡片\n      ui.qrHidden = true;\n      if (ui.mode === \"captcha\" || ui.mode === \"sms\" || ui.mode === \"password\") {\n        setStatus(r.msg || \"已扫码，请继续完成当前安全验证...\");\n        return;\n      }\n      ui.mode = \"\";\n      destroyCap();\n      clearSmsTimer();\n      renderScannedBox(r.accountName || \"\");\n      setStatus(r.msg || \"已扫码，请在手机上确认登录...\");\n      setTip(\"确认后将在此直接进行人机验证或安全核验，不会内嵌网页\");\n      setWebBtn(false);\n      scheduleNext(1500);\n      return;\n    }\n\n    if (r.status === \"need_captcha\") {\n      var newPurpose = r.captchaPurpose || r.purpose || \"login\";\n      var needRebuild = (ui.mode !== \"captcha\" || !ui.capMounted || !el(\"oppoCapDiv1342\") || ui.capPurpose !== newPurpose);\n      ui.capPurpose = newPurpose;\n      ui.qrHidden = true;\n      if (needRebuild) {\n        mountCaptcha(true, r.captchaAppId || DEFAULT_CAPTCHA_APP_ID);\n      }\n      setStatus(r.msg || \"请完成下方滑块人机验证\");\n      setTip(ui.capPurpose === \"sms\" ? \"完成滑块后自动发送短信验证码，完成后继续验证\" : \"完成滑块后自动继续登录流程\");\n      return;\n    }\n\n    if (r.status === \"need_verify_code\") {\n      ui.methods = r.methods || [];\n      ui.accountName = r.accountName || \"\";\n      ui.qrHidden = true;\n      renderSmsCard(false, \"\", \"\");\n      return;\n    }\n\n    if (r.status === \"sms_sent\") {\n      ui.methods = r.methods || ui.methods || [];\n      if (r.accountName) ui.accountName = r.accountName;\n      var alreadySms = (ui.mode === \"sms\" && !!el(\"oppoSmsInput\"));\n      renderSmsCard(alreadySms, \"ok\", r.msg || \"验证码已发送，请注意查收短信\");\n      startSmsCountdown(60);\n      return;\n    }\n\n    if (r.status === \"sms_error\" || r.status === \"verify_error\") {\n      if (r.methods) ui.methods = r.methods;\n      if (r.accountName !== undefined) ui.accountName = r.accountName;\n      if (ui.method === \"PASSWORD\" || r.method === \"PASSWORD\") {\n        renderPasswordCard(true, r.msg || \"验证失败，请重试\");\n      } else {\n        var inSms = (ui.mode === \"sms\" && !!el(\"oppoSmsInput\"));\n        renderSmsCard(inSms, \"err\", r.msg || \"操作未成功，请检查后重试\");\n        if (!inSms) { var b = el(\"oppoSmsBtn\"); if (b) { b.disabled = false; b.textContent = \"获取验证码\"; } }\n      }\n      return;\n    }\n\n    if (r.status === \"need_password\") {\n      ui.methods = r.methods || [];\n      ui.accountName = r.accountName || \"\";\n      ui.qrHidden = true;\n      renderPasswordCard(false, \"\");\n      return;\n    }\n\n    if (r.status === \"need_face_qr\") {\n      ui.methods = r.methods || ui.methods || [];\n      renderFaceQr(r);\n      if (r.faceExpired) { stopPollTimer(); }\n      else { scheduleNext(3000); }\n      return;\n    }\n\n    if (r.status === \"verify_unsupported\") {\n      ui.mode = \"unsupported\";\n      ui.qrHidden = true;\n      stopPollTimer();\n      cleanupInteractive(true);\n      ui.mode = \"unsupported\";\n      setStatus(r.msg || \"当前验证方式需前往 OPPO 官方页面完成\");\n      setTip(\"不会内嵌网页。可点击右侧按钮打开官方安全页，或点下方「本机网页登录」直接通过官方网页登录\");\n      setWebBtn(true);\n      setQrBoxHtml(\n        '<div class=\"opp-card center\">' +\n          '<div class=\"opp-card-t\">需要官方页面确认<\/div>' +\n          '<div class=\"opp-card-s\">' + esc(r.msg || \"当前账号的二次核验方式暂不支持在弹窗内直接完成\") + \"<\/div>\" +\n          '<button type=\"button\" class=\"opp-btn block\" onclick=\"__oppoQr1342.retryVerify()\">重新检测可用验证方式<\/button>' +\n        \"<\/div>\",\n        true\n      );\n      return;\n    }\n\n    if (r.status === \"expired\") {\n      stopPollTimer();\n      cleanupInteractive(false);\n      removeFaceBars();\n      ui.qrHidden = false;\n      st1336().done = true;\n      setStatus(r.msg || \"二维码已过期，请重新扫码\");\n      var isUserCancel = r.code === \"canceled\" || r.code === \"canceled_by_user\" || (r.msg && r.msg.indexOf(\"取消\") >= 0);\n      if (isUserCancel) {\n        setTip(\"如需重新登录，可点击「刷新二维码」重新获取\");\n        setWebBtn(true);\n        return;\n      }\n      setTip(\"可点击「刷新二维码」重新获取\");\n      setWebBtn(true);\n      try {\n        var sExp = st1336();\n        sExp.expCnt = (sExp.expCnt || 0) + 1;\n        var stExp = sExp.expCnt;\n        if (stExp <= 2 && r.autoRefresh !== false) {\n          setStatus(\"二维码已过期，正在自动刷新新二维码（第\" + stExp + \"次）...\");\n          scheduleNext(1500, true);\n        }\n      } catch (_) {}\n      return;\n    }\n\n    if (r.status === \"need_grant\") {\n      // 保留原有的游戏授权确认卡片逻辑，不属于内嵌网页\n      stopPollTimer();\n      cleanupInteractive(false);\n      removeFaceBars();\n      ui.qrHidden = false;\n      try {\n        if (typeof handleNeedGrant === \"function\") handleNeedGrant(r);\n        else { setStatus(r.msg || \"需要先在手机完成一次网页授权\"); setWebBtn(true); }\n      } catch (_) { setStatus(r.msg || \"需要授权\"); setWebBtn(true); }\n      return;\n    }\n\n    if (r.status === \"error\") {\n      if (ui.mode === \"sms\" || ui.mode === \"password\") {\n        // 已在验证卡片中，轮询错误只更新提示，不清空输入\n        setSmsTip(r.msg || \"网络波动，请稍后重试\", false);\n        return;\n      }\n      if (r.code === \"retry\" || r.recoverable === true) {\n        ui.recCnt = (ui.recCnt || 0) + 1;\n        if (ui.recCnt > 8) {\n          cleanupInteractive(false);\n          setStatus(\"连续重试未成功，已暂停自动重试\");\n          setTip(r.msg || \"可点击「重试」继续，或点「刷新二维码」重新扫码\");\n          setWebBtn(true);\n          setQrBoxHtml('<div class=\"opp-card center\"><div class=\"opp-card-t\">网络/验证暂时未通过<\/div><div class=\"opp-card-s\">' + esc(r.msg || \"多次重试未成功，请手动重试或重新扫码\") + '<\/div><button type=\"button\" class=\"opp-btn block\" onclick=\"__oppoQr1342.retryVerify()\">立即重试<\/button><\/div>', true);\n          ui.mode = \"unsupported\";\n          return;\n        }\n        if (ui.qrHidden) {\n          ui.mode = \"verifying\";\n          renderLoadingBox(r.msg || \"正在重试连接 OPPO 登录服务...\");\n        } else {\n          restoreQrIfNeeded(false);\n        }\n        setStatus(r.msg || \"网络波动，正在自动重试...\");\n        scheduleNext(r.retryAfter || 2000);\n        return;\n      }\n      ui.recCnt = 0;\n      cleanupInteractive(false);\n      st1336().done = true;\n      setStatus(\"登录异常：\" + (r.msg || \"未知错误\") + \"（可点「刷新二维码」重试）\");\n      setTip(\"可点击「刷新二维码」重新获取，或点「本机网页登录」使用官方网页登录\");\n      setWebBtn(true);\n      return;\n    }\n\n    // pending / busy / retry\n    if (!r.code) {\n      // 明确的 INITIAL 初始待扫码状态：若已进入交互验证态，忽略迟到/异常回退的 INITIAL，不冲掉用户当前界面\n      if (ui.mode === \"captcha\" || ui.mode === \"sms\" || ui.mode === \"password\") return;\n      ui.qrHidden = false;\n      if (ui.mode) { cleanupInteractive(false); removeFaceBars(); }\n      restoreQrIfNeeded(true);\n      setStatus(r.msg || \"等待扫码确认...\");\n      setTip(\"请使用手机，进入“设置-账号”扫码登录\");\n      setWebBtn(true);\n      scheduleNext(1500);\n      return;\n    }\n\n    // 带 code 的 pending（retry / resume / busy）：如果已进入扫码后流程，保持二维码隐藏、原位显示进度，不闪回二维码\n    if (ui.qrHidden) {\n      if (ui.mode === \"sms\" || ui.mode === \"password\" || ui.mode === \"captcha\") {\n        // 交互态忽略普通 pending\n        return;\n      }\n      ui.mode = \"verifying\";\n      renderLoadingBox(r.msg || \"正在确认登录授权…\");\n      setStatus(r.msg || \"正在处理登录，请稍候...\");\n    } else {\n      restoreQrIfNeeded(false);\n      if (r.msg) setStatus(r.msg);\n    }\n    scheduleNext(r.retryAfter || 1800);\n  }\n\n  function scheduleNext(delayMs, doRefresh) {\n    if (!isModalOpen() || !isOppoActive()) return;\n    var s = st1336();\n    var gen = s.gen || 0;\n    var fn = function () {\n      if (!isModalOpen() || !isOppoActive()) return;\n      if (doRefresh) {\n        s.done = false;\n        try { window.openQr(\"oppo\", \"OPPO\", true); return; } catch (_) {}\n      }\n      pollLoop1342();\n    };\n    if (typeof __qrSched1336 === \"function\") {\n      __qrSched1336(fn, delayMs || 1600, gen, \"oppo\");\n    } else {\n      stopPollTimer();\n      var t = setTimeout(fn, delayMs || 1600);\n      s.timer = t;\n    }\n  }\n\n  function isInteractiveMode() {\n    return ui.mode === \"captcha\" || ui.mode === \"sms\" || ui.mode === \"password\" || ui.mode === \"unsupported\";\n  }\n\n  function pollLoop1342() {\n    if (!isOppoActive()) {\n      if (origPollLoop) return origPollLoop.apply(this, arguments);\n      return;\n    }\n    if (!isModalOpen()) return;\n    if (isInteractiveMode() || ui.submitting) return;\n    var s = st1336();\n    if (s.done || s.running) return;\n    var gen = s.gen || 0;\n    var seq = ++s.seq;\n    s.running = true;\n    try { polling = true; } catch (_) {}\n    s.pollStart = Date.now();\n    return api(\"qr/poll?ch=oppo\").then(function (r) {\n      var cur = st1336();\n      if (curCh() !== \"oppo\" || cur.gen !== gen || cur.seq !== seq || cur.done) return;\n      handleResult(r, gen);\n    }, function (e) {\n      var cur = st1336();\n      if (curCh() !== \"oppo\" || cur.gen !== gen || cur.seq !== seq || cur.done) return;\n      if (isInteractiveMode()) return;\n      handleResult({ status: \"pending\", code: \"retry\", msg: \"网络请求失败，正在自动重试...\" }, gen);\n    }).then(function () {\n      var cur = st1336();\n      if (cur.seq === seq) { cur.running = false; try { polling = false; } catch (_) {} }\n    });\n  }\n\n  function resumeQrPoll1342() {\n    if (!isOppoActive() || !isModalOpen() || isInteractiveMode() || ui.submitting) {\n      // 非 OPPO 渠道或弹窗已关闭时完全走原生 resumeQrPoll（保持华为/荣耀/vivo 原生行为）\n      if (origResumeQrPoll && (!isOppoActive() || !isModalOpen())) return origResumeQrPoll.apply(this, arguments);\n      return;\n    }\n    if (origResumeQrPoll) return origResumeQrPoll.apply(this, arguments);\n  }\n\n  function retryVerify() {\n    ui.recCnt = 0;\n    ui.mode = \"\";\n    ui.identifyRetry = true;\n    renderLoadingBox(\"正在重新获取 OPPO 验证方式...\");\n    postJson(\"uc/oppo_verify\", { action: \"refresh_list\" }).then(function (r) {\n      handleResult(r, getGen());\n    }).catch(function (e) {\n      handleResult({ status: \"error\", code: \"retry\", msg: \"重试请求失败：\" + (e && e.message ? e.message : \"\"), retryAfter: 2000 }, getGen());\n    });\n  }\n\n  // 包装 openQr：每次打开/刷新 OPPO 二维码先重置交互 UI 状态\n  if (typeof window.openQr === \"function\") {\n    var origOpenQr = window.openQr;\n    window.openQr = function (ch, name, isAuto, webWin) {\n      if (ch === \"oppo\") {\n        cleanupInteractive(false);\n        removeFaceBars();\n        hideOppoHost();\n        ui.recCnt = 0;\n        ui.qrHidden = false;\n        ui.smsCountdownUntil = 0;\n        ui.savedInput = \"\";\n        ui.qrImgSrc = \"\";\n      }\n      var p = origOpenQr.apply(this, arguments);\n      if (ch === \"oppo\" && p && typeof p.then === \"function\") {\n        p.then(function () {\n          if (!isOppoActive() || !isModalOpen()) return;\n          var qb = el(\"qrBox\");\n          var img = qb ? qb.querySelector(\"img\") : null;\n          if (img && img.getAttribute(\"src\")) ui.qrImgSrc = img.getAttribute(\"src\");\n          if (ui.qrImgSrc) ensureStyle();\n        }).catch(function () {});\n      }\n      return p;\n    };\n    try { openQr = window.openQr; } catch (_) {}\n  }\n\n  // 保存原生函数引用并覆盖全局轮询入口（非 OPPO 渠道全部委托原生）\n  var origPollLoop = (typeof pollLoop === \"function\") ? pollLoop : (window.pollLoop || null);\n  var origCloseQr = (typeof closeQr === \"function\") ? closeQr : (window.closeQr || null);\n  var origResumeQrPoll = (typeof resumeQrPoll === \"function\") ? resumeQrPoll : (window.resumeQrPoll || null);\n\n  try { pollLoop = pollLoop1342; } catch (_) {}\n  window.pollLoop = pollLoop1342;\n\n  function closeQr1342() {\n    cleanupInteractive(false);\n    removeFaceBars();\n    hideOppoHost();\n    ui.qrHidden = false;\n    ui.qrImgSrc = \"\";\n    ui.smsCountdownUntil = 0;\n    ui.savedInput = \"\";\n    if (origCloseQr) return origCloseQr.apply(this, arguments);\n  }\n  try { closeQr = closeQr1342; } catch (_) {}\n  window.closeQr = closeQr1342;\n\n  try { resumeQrPoll = resumeQrPoll1342; } catch (_) {}\n  window.resumeQrPoll = resumeQrPoll1342;\n  document.addEventListener(\"visibilitychange\", function () { if (!document.hidden) resumeQrPoll1342(); });\n  window.addEventListener(\"pageshow\", resumeQrPoll1342);\n  window.addEventListener(\"focus\", resumeQrPoll1342);\n\n  ensureStyle();\n  window.__oppoQr1342Debug = ui;\n  window.__oppoQr1342 = {\n    switchMethod: switchMethod,\n    sendSms: sendSms,\n    submitCode: submitCode,\n    submitPwd: submitPwd,\n    refreshFace: refreshFace,\n    retryVerify: retryVerify,\n    reloadCap: function () { mountCaptcha(true, ui.capAppId); },\n    handleResult: handleResult,\n    pollLoop: pollLoop1342\n  };\n})();\n";
             var tag = "<scr" + "ipt>\n" + code + "\n</scr" + "ipt>\n";
             var closeTag = "</body></html>";
             var idx = src.lastIndexOf(closeTag);
-            if (idx < 0) throw new Error("1341 body close anchor missing");
+            if (idx < 0) throw new Error("1342 body close anchor missing");
             return src.slice(0, idx) + tag + src.slice(idx);
         }
-        return __patchOppoQrFront1341(h);
+        return __patchOppoQrFront1342(h);
     }
     const __renderPanelHtmlOrig1336 = renderPanelHtml;
     renderPanelHtml = function() {
