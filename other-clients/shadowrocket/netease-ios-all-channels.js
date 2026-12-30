@@ -1,4 +1,4 @@
-// 脚本版本 SR-1339
+// 脚本版本 SR-1340
 /**
  * NetEase iOS Multi-Game & Multi-Channel Switcher + Universal MPay QR Login (Shadowrocket)
  * SPDX-License-Identifier: GPL-3.0-only
@@ -48,7 +48,7 @@
     const PANEL_PATH = "/netease-panel";
     const PANEL_BASE = "https://mgbsdk.matrix.netease.com" + PANEL_PATH;
     const DEFAULT_GAME_ID = "ma75";
-    const SCRIPT_VERSION = "1339";
+    const SCRIPT_VERSION = "1340";
     const PLATFORM_ID = "shadowrocket";
     const PLATFORM_LABEL = "Shadowrocket";
     const VERSION_CHECK_ENDPOINTS = [
@@ -1767,6 +1767,9 @@
         const game = getGame(gid);
         const gs = getGameState(state, gid);
         const p = gs.pendingQr.huawei;
+        if (p && p.done && Date.now() - Number(p.completedAt || 0) < 60000) {
+            return { status: "ok", nick: String(p.nick || "") };
+        }
         if (!p || !p.qrToken) return { status: "expired", msg: "请先生成二维码" };
         const url = CHANNEL_COMMON.huawei.qrHost + "/DimensionalCode/async?Version=" + CHANNEL_COMMON.huawei.ver +
             "&cVersion=HwID_5.3.0.312&blackScreen=0&appBrand=HUAWEI";
@@ -1774,10 +1777,16 @@
         p.cookies = res.cookies;
         let scan = {};
         try { scan = JSON.parse(res.body || "{}"); } catch (_) {}
+        const rc = String(scan.resultCode !== undefined ? scan.resultCode : "0");
+        if (rc === "103000201") {
+            delete gs.pendingQr.huawei;
+            saveState(state);
+            return { status: "expired", msg: "二维码已过期" };
+        }
         if (!scan.userID) {
             gs.pendingQr.huawei = p;
             saveState(state);
-            return { status: "pending", code: scan.resultCode };
+            return { status: rc === "103000202" ? "scanned" : "pending", code: rc };
         }
 
         const dev = ensureHuaweiDevice(state, gid);
@@ -1815,7 +1824,7 @@
             expiredTime: 0,
             updatedAt: Date.now(),
         });
-        delete gs.pendingQr.huawei;
+        gs.pendingQr.huawei = { done: true, nick, completedAt: Date.now() };
         gs.activeMode = "huawei";
         saveState(state);
         notify((game ? game.name : gid) + " 华为 登录成功", nick, "已切换当前模式为华为");
@@ -2232,11 +2241,21 @@
             cred.unionToken = sessionData.unionToken;
             if (sessionData.displayName) cred.nick = sessionData.displayName;
             saveChannelCred(gs, "honor_sdk", cred);
-            delete gs.pendingQr.honor_sdk;
+            gs.pendingQr.honor_sdk = { done: true, nick: cred.nick, completedAt: Date.now() };
             gs.activeMode = "honor_sdk";
             saveState(state);
             notify((game ? game.name : gid) + " 荣耀 登录成功", cred.nick, "已切换当前模式为荣耀");
             return { status: "ok", nick: cred.nick };
+        }
+        if (p.done && Date.now() - Number(p.completedAt || 0) < 60000) {
+            return { status: "ok", nick: String(p.nick || "") };
+        }
+        if (p.stage === "grant" && Date.now() - Number(p.grantAt || 0) < 300000) {
+            return {
+                status: "need_grant",
+                msg: "该账号尚未授权此游戏",
+                tip: "请确认未登错账号或选错渠道（如华为服）",
+            };
         }
         if (!p.qrToken) return { status: "expired", msg: "请先生成二维码" };
         const hc = CHANNEL_COMMON.honor;
@@ -2308,7 +2327,7 @@
         cred.unionToken = sessionData.unionToken;
         if (sessionData.displayName) cred.nick = sessionData.displayName;
         saveChannelCred(gs, "honor_sdk", cred);
-        delete gs.pendingQr.honor_sdk;
+        gs.pendingQr.honor_sdk = { done: true, nick: cred.nick, completedAt: Date.now() };
         gs.activeMode = "honor_sdk";
         saveState(state);
         notify((game ? game.name : gid) + " 荣耀 登录成功", cred.nick, "已切换当前模式为荣耀");
@@ -9195,7 +9214,7 @@ const DEVICE_SPOOF_PROFILES = {
         0x18,0xf0,0x7d,0xec,0x3a,0xdc,0x4d,0x20,0x79,0xee,0x5f,0x3e,0xd7,0xcb,0x39,0x48,
     ];
     const OUR_PLATFORM_ID = "shadowrocket";
-    const SCRIPT_TAG = "SR-1339";
+    const SCRIPT_TAG = "SR-1340";
     const SCRIPT_PREFIX = "SR";
     const RELEASE_CONFIG_REQUIRED = false;
     const NAS_REMOTE_UPDATE_URL = "https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js";
@@ -9205,6 +9224,18 @@ const DEVICE_SPOOF_PROFILES = {
     const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
     const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
     const SCRIPT_CHANGELOG = [
+  {
+    "version": "1340",
+    "date": "2026-12-30",
+    "configRequired": false,
+    "items": [
+      "合入原作者 v2.1.6 华为扫码后端修复：准确区分「已扫码待确认」（状态码 103000202）与「二维码已过期」（状态码 103000201），过期时立即清理旧二维码临时状态；登录成功后将完成结果保留 60 秒，避免刚登录成功又被紧随的轮询覆盖或重复处理。",
+      "合入原作者 v2.1.6 荣耀扫码后端修复：同样加入登录成功后 60 秒完成结果保护，并准确区分已扫码与二维码过期状态；遇到账号尚未授权此游戏（返回 1301 需授权）时，5 分钟内持续保留「该账号尚未授权此游戏」提示及「请确认未登错账号或选错渠道（如华为服）」提醒，避免提示一闪而过；点击「确认授权」仍正常走 confirmGrant 授权确认通道不受该缓存拦截，超过 5 分钟未确认的授权自动失效并提示重新扫码。",
+      "适配切回页面不打断华为/荣耀长查询：在面板现有自定义轮询逻辑（__patchFrontHtml1336）中记录每轮查询发起时间 st.pollStart，当当前渠道为华为（huawei）或荣耀（honor_sdk）且上一轮查询仍在进行中、距发起时间不足 12 秒时，切回标签页、窗口聚焦或页面恢复（visibilitychange / pageshow / focus 触发的 resumeQrPoll）不再强行清定时器、递增序号并打断重发，避免同一二维码并发两条长轮询导致通道排队超时或状态互相覆盖；超过 12 秒或查询已空闲时仍按原逻辑恢复轮询，其他渠道的恢复轮询行为完全不变。",
+      "作用域与既有二改保护：除版本标识（脚本版本号、SCRIPT_VERSION、SCRIPT_TAG）、SCRIPT_CHANGELOG 更新日志数组以及上述 pollHuaweiQr、pollHonorQr、__patchFrontHtml1336 三个函数外，其余所有函数（含 renderPanelHtml 面板外观模板、前端主 pollLoop 重试与二维码自动换新逻辑、OPPO/vivo 扫码协议、国密 SM3/SM4、设备伪装、远程更新并发保护等）均与 1339 逐字节一致；面板液态玻璃外观、右上角自有 GitHub 与作者哔哩哔哩按钮、「魔改版 封面版」徽章、下方抖音交流群反馈卡、底部版本号行与 11px 小字原作者 GitHub 链接全部保留。",
+      "本次为纯 JS 更新：四端 url 拦截规则与配置结构无变化，configRequired=false、configVersion=1334；用户打开面板「同步脚本」即可升级到 1340，无需重新导入配置文件。"
+    ]
+  },
   {
     "version": "1339",
     "date": "2026-12-29",
@@ -10581,7 +10612,7 @@ async function fetchDirect(url, method, headers, body, extraOpts) {
         var openEnd = __qrAnchorCount1336(h, "function openHuaweiWeb(){") === 1 ? "function openHuaweiWeb(){" : "async function pollLoop(";
         h = __qrSliceBetween1336(h, "async function openQr(ch,name", openEnd, "async function openQr(ch,name,isAuto,webWin){\n  var prevExp=isAuto?(qrS1336().expCnt||0):0;\n  closeQr();\n  var st=qrS1336();\n  st.expCnt=prevExp;st.recFail=0;st.netFail=0;st.done=false;st.ch=ch;st.name=name||ch;st.lastResume=0;\n  window.__qrAutoExp={};\n  activeQrCh=ch;try{qrMeta={ch:ch,name:name||ch};}catch(e){}try{qrGen=st.gen;}catch(e){}\n  var gen=st.gen;\n  const closeWin=function(){if(webWin){try{webWin.close();}catch(e){}}};\n  document.getElementById(\"qrTitle\").textContent=curGameName+\" · \"+(name||ch);\n  document.getElementById(\"qrBox\").innerHTML=\"正在获取二维码...\";\n  document.getElementById(\"qrBox\").style.display=\"\";\n  document.getElementById(\"qrStatus\").textContent=\"初始化中...\";\n  document.getElementById(\"qrTip\").textContent=\"\";\n  document.getElementById(\"qrWebBtn\").style.display=\"none\";\n  var _gb=document.getElementById(\"qrGrantBtn\");if(_gb){_gb.disabled=false;_gb.style.display=\"none\";}\n  var _mrb0=document.getElementById(\"qrManualRefreshBtn\");if(_mrb0)_mrb0.style.display=\"\";\n  document.getElementById(\"qrModal\").classList.add(\"open\");\n  try{\n    const r=await api(\"qr/start?ch=\"+encodeURIComponent(ch));\n    if(gen!==qrS1336().gen||activeQrCh!==ch){closeWin();return;}\n    if(!r||!r.ok){\n      closeWin();\n      document.getElementById(\"qrStatus\").textContent=\"二维码生成失败：\"+((r&&(r.error||r.msg))||\"未知错误\");\n      document.getElementById(\"qrBox\").innerHTML=\"\";\n      if(r&&r.webUrl){const wb=document.getElementById(\"qrWebBtn\");if(wb){wb.href=r.webUrl;wb.textContent=r.webLabel||\"网页登录\";if(String(r.webUrl).indexOf(\"http\")===0)wb.setAttribute(\"target\",\"_blank\");else wb.removeAttribute(\"target\");wb.style.display=\"inline-flex\";}}\n      var _mrbE=document.getElementById(\"qrManualRefreshBtn\");if(_mrbE)_mrbE.style.display=\"inline-block\";\n      st.done=true;\n      return;\n    }\n    if(r.kind===\"img\")document.getElementById(\"qrBox\").innerHTML='<img src=\"'+r.qrImg+'\" alt=\"扫码登录二维码\">';\n    else document.getElementById(\"qrBox\").innerHTML=QR.renderSvg(r.qrText);\n    document.getElementById(\"qrTip\").textContent=r.tip||\"\";\n    document.getElementById(\"qrStatus\").textContent=\"等待扫码确认...\";\n    if(r.webUrl){const wb=document.getElementById(\"qrWebBtn\");wb.href=r.webUrl;wb.textContent=r.webLabel||\"本机网页登录\";if(String(r.webUrl).indexOf(\"http\")===0)wb.setAttribute(\"target\",\"_blank\");else wb.removeAttribute(\"target\");wb.style.display=\"inline-flex\";}\n    if(webWin){if(r.webUrl){try{webWin.location.href=new URL(r.webUrl,location.origin).href;}catch(e){closeWin();}}else closeWin();}\n    var _mrb2=document.getElementById(\"qrManualRefreshBtn\");if(_mrb2)_mrb2.style.display=\"inline-block\";\n    pollLoop();\n  }catch(e){\n    closeWin();\n    if(gen!==qrS1336().gen||activeQrCh!==ch)return;\n    document.getElementById(\"qrStatus\").textContent=\"获取二维码异常：\"+String(e&&e.message||e).slice(0,60)+\"，请点击「刷新二维码」重试\";\n    var _mrbC=document.getElementById(\"qrManualRefreshBtn\");if(_mrbC)_mrbC.style.display=\"inline-block\";\n    st.done=true;\n  }\n}\n");
         var pollEnd = __qrAnchorCount1336(h, "function openOppo(){") === 1 ? "function openOppo(){" : "let ucCdTimer=";
-        h = __qrSliceBetween1336(h, "async function pollLoop(", pollEnd, "function qrS1336(){\n  if(!window.__qrS1336)window.__qrS1336={gen:0,seq:0,done:false,running:false,timer:null,expCnt:0,recFail:0,netFail:0,lastResume:0,ch:null,name:\"\"};\n  return window.__qrS1336;\n}\nfunction __qrSched1336(fn,ms,gen,ch){\n  var st=qrS1336();\n  if(st.timer)clearTimeout(st.timer);\n  var t=setTimeout(function(){\n    if(st.timer===t)st.timer=null;\n    if(pollTimer===t)pollTimer=null;\n    var cur=qrS1336();\n    if(cur.gen!==gen||activeQrCh!==ch)return;\n    try{fn();}catch(e){}\n  },ms);\n  st.timer=t;pollTimer=t;\n  return t;\n}\nasync function pollLoop(){\n  if(!activeQrCh)return;\n  var st=qrS1336();\n  if(st.done||st.running)return;\n  const ch=activeQrCh;\n  const gen=st.gen;\n  const seq=++st.seq;\n  st.running=true;polling=true;\n  try{\n    const r=await api(\"qr/poll?ch=\"+encodeURIComponent(ch));\n    if(activeQrCh!==ch||st.gen!==gen||st.seq!==seq||st.done)return;\n    if(r&&r.status===\"need_grant\"){\n      st.done=true;\n      var _qb2=document.getElementById(\"qrBox\");if(_qb2)_qb2.style.display=\"none\";\n      document.getElementById(\"qrWebBtn\").style.display=\"none\";\n      document.getElementById(\"qrStatus\").textContent=r.msg||\"该账号尚未授权此游戏，请点击「确认授权」继续\";\n      if(r.tip)document.getElementById(\"qrTip\").textContent=r.tip;\n      var _gb2=document.getElementById(\"qrGrantBtn\");if(_gb2){_gb2.disabled=false;_gb2.style.display=\"inline-block\";}\n      return;\n    }\n    if(r&&r.status===\"ok\"){\n      st.done=true;\n      try{curSelCh=ch;}catch(e){}\n      document.getElementById(\"qrStatus\").textContent=\"登录成功：\"+(r.nick||\"\");\n      if(typeof toast===\"function\"){try{toast(\"登录成功，请重新登录 \"+curGameName);}catch(e){}}\n      setTimeout(function(){if(qrS1336().gen===gen&&activeQrCh===ch){closeQr();if(typeof refresh===\"function\")refresh();}},900);\n      return;\n    }\n    if(r&&r.status===\"expired\"){\n      var mExp=String(r.msg||\"\");\n      var isCancel=r.code===\"canceled\"||mExp.indexOf(\"取消\")>=0;\n      if(!isCancel&&(st.expCnt||0)<1){\n        st.expCnt=(st.expCnt||0)+1;\n        document.getElementById(\"qrStatus\").textContent=\"二维码已过期，正在自动换新…\";\n        __qrSched1336(function(){openQr(ch,st.name||ch,true);},800,gen,ch);\n        return;\n      }\n      st.done=true;\n      document.getElementById(\"qrStatus\").textContent=(mExp||\"二维码已过期\")+(mExp.indexOf(\"刷新二维码\")>=0?\"\":\"（请点击「刷新二维码」）\");\n      var _mrbe=document.getElementById(\"qrManualRefreshBtn\");if(_mrbe)_mrbe.style.display=\"inline-block\";\n      return;\n    }\n    if(r&&r.status===\"error\"){\n      var isRetry=(r.code===\"retry\"||r.recoverable===true);\n      if(isRetry){\n        st.recFail=(st.recFail||0)+1;\n        if(st.recFail<=12){\n          document.getElementById(\"qrStatus\").textContent=r.msg||\"正在自动恢复登录…\";\n          __qrSched1336(pollLoop,2200,gen,ch);\n          return;\n        }\n      }\n      st.done=true;\n      document.getElementById(\"qrStatus\").textContent=(r.msg||r.error||\"登录失败\")+\"（请点击「刷新二维码」重试）\";\n      var _mrber=document.getElementById(\"qrManualRefreshBtn\");if(_mrber)_mrber.style.display=\"inline-block\";\n      return;\n    }\n    if(r&&r.status===\"scanned\"){\n      st.recFail=0;st.netFail=0;\n      document.getElementById(\"qrStatus\").textContent=r.msg||\"已扫码，请在手机上确认...\";\n      __qrSched1336(pollLoop,1500,gen,ch);\n      return;\n    }\n    st.recFail=0;st.netFail=0;\n    if(r&&r.msg)document.getElementById(\"qrStatus\").textContent=r.msg;\n    else{\n      var curTxt=document.getElementById(\"qrStatus\").textContent||\"\";\n      if(curTxt.indexOf(\"等待扫码\")!==0&&curTxt.indexOf(\"已扫码\")!==0&&curTxt.indexOf(\"登录成功\")!==0)document.getElementById(\"qrStatus\").textContent=\"等待扫码确认...\";\n    }\n    __qrSched1336(pollLoop,(ch===\"myapp\"||ch===\"myapp_qq\")?1200:1500,gen,ch);\n  }catch(e){\n    if(activeQrCh!==ch||st.gen!==gen||st.seq!==seq||st.done)return;\n    st.netFail=(st.netFail||0)+1;\n    document.getElementById(\"qrStatus\").textContent=String(e&&e.message||\"网络波动\").slice(0,36)+\"（自动重试中，第\"+st.netFail+\"次）\";\n    __qrSched1336(pollLoop,Math.min(4000,1500+st.netFail*400),gen,ch);\n  }finally{\n    if(st.seq===seq){st.running=false;polling=false;}\n  }\n}\nfunction closeQr(){\n  var _gb3=document.getElementById(\"qrGrantBtn\");if(_gb3)_gb3.style.display=\"none\";\n  var _qb3=document.getElementById(\"qrBox\");if(_qb3)_qb3.style.display=\"\";\n  var st=qrS1336();\n  st.gen++;try{qrGen=st.gen;}catch(e){}\n  st.seq++;st.done=true;st.active=null;st.ch=null;st.running=false;\n  if(st.timer){clearTimeout(st.timer);st.timer=null;}\n  activeQrCh=null;polling=false;\n  if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}\n  document.getElementById(\"qrModal\").classList.remove(\"open\");\n}\nfunction resumeQrPoll(){\n  if(!activeQrCh)return;\n  if(typeof document!==\"undefined\"&&document.hidden)return;\n  var st=qrS1336();\n  if(st.done)return;\n  var now=Date.now();\n  if(now-st.lastResume<400)return;\n  st.lastResume=now;\n  if(st.timer){clearTimeout(st.timer);st.timer=null;}\n  if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}\n  st.seq++;st.running=false;polling=false;\n  pollLoop();\n}\nif(typeof window!==\"undefined\"&&!window.__qrResumeBound1336){\n  window.__qrResumeBound1336=true;\n  var __qrResumeEvt1336=function(){setTimeout(function(){try{resumeQrPoll();}catch(e){}},250);};\n  if(typeof document!==\"undefined\")document.addEventListener(\"visibilitychange\",function(){if(!document.hidden)__qrResumeEvt1336();});\n  window.addEventListener(\"pageshow\",__qrResumeEvt1336);\n  window.addEventListener(\"focus\",__qrResumeEvt1336);\n}\n");
+        h = __qrSliceBetween1336(h, "async function pollLoop(", pollEnd, "function qrS1336(){\n  if(!window.__qrS1336)window.__qrS1336={gen:0,seq:0,done:false,running:false,timer:null,expCnt:0,recFail:0,netFail:0,lastResume:0,ch:null,name:\"\"};\n  return window.__qrS1336;\n}\nfunction __qrSched1336(fn,ms,gen,ch){\n  var st=qrS1336();\n  if(st.timer)clearTimeout(st.timer);\n  var t=setTimeout(function(){\n    if(st.timer===t)st.timer=null;\n    if(pollTimer===t)pollTimer=null;\n    var cur=qrS1336();\n    if(cur.gen!==gen||activeQrCh!==ch)return;\n    try{fn();}catch(e){}\n  },ms);\n  st.timer=t;pollTimer=t;\n  return t;\n}\nasync function pollLoop(){\n  if(!activeQrCh)return;\n  var st=qrS1336();\n  if(st.done||st.running)return;\n  const ch=activeQrCh;\n  const gen=st.gen;\n  const seq=++st.seq;\n  st.running=true;polling=true;st.pollStart=Date.now();\n  try{\n    const r=await api(\"qr/poll?ch=\"+encodeURIComponent(ch));\n    if(activeQrCh!==ch||st.gen!==gen||st.seq!==seq||st.done)return;\n    if(r&&r.status===\"need_grant\"){\n      st.done=true;\n      var _qb2=document.getElementById(\"qrBox\");if(_qb2)_qb2.style.display=\"none\";\n      document.getElementById(\"qrWebBtn\").style.display=\"none\";\n      document.getElementById(\"qrStatus\").textContent=r.msg||\"该账号尚未授权此游戏，请点击「确认授权」继续\";\n      if(r.tip)document.getElementById(\"qrTip\").textContent=r.tip;\n      var _gb2=document.getElementById(\"qrGrantBtn\");if(_gb2){_gb2.disabled=false;_gb2.style.display=\"inline-block\";}\n      return;\n    }\n    if(r&&r.status===\"ok\"){\n      st.done=true;\n      try{curSelCh=ch;}catch(e){}\n      document.getElementById(\"qrStatus\").textContent=\"登录成功：\"+(r.nick||\"\");\n      if(typeof toast===\"function\"){try{toast(\"登录成功，请重新登录 \"+curGameName);}catch(e){}}\n      setTimeout(function(){if(qrS1336().gen===gen&&activeQrCh===ch){closeQr();if(typeof refresh===\"function\")refresh();}},900);\n      return;\n    }\n    if(r&&r.status===\"expired\"){\n      var mExp=String(r.msg||\"\");\n      var isCancel=r.code===\"canceled\"||mExp.indexOf(\"取消\")>=0;\n      if(!isCancel&&(st.expCnt||0)<1){\n        st.expCnt=(st.expCnt||0)+1;\n        document.getElementById(\"qrStatus\").textContent=\"二维码已过期，正在自动换新…\";\n        __qrSched1336(function(){openQr(ch,st.name||ch,true);},800,gen,ch);\n        return;\n      }\n      st.done=true;\n      document.getElementById(\"qrStatus\").textContent=(mExp||\"二维码已过期\")+(mExp.indexOf(\"刷新二维码\")>=0?\"\":\"（请点击「刷新二维码」）\");\n      var _mrbe=document.getElementById(\"qrManualRefreshBtn\");if(_mrbe)_mrbe.style.display=\"inline-block\";\n      return;\n    }\n    if(r&&r.status===\"error\"){\n      var isRetry=(r.code===\"retry\"||r.recoverable===true);\n      if(isRetry){\n        st.recFail=(st.recFail||0)+1;\n        if(st.recFail<=12){\n          document.getElementById(\"qrStatus\").textContent=r.msg||\"正在自动恢复登录…\";\n          __qrSched1336(pollLoop,2200,gen,ch);\n          return;\n        }\n      }\n      st.done=true;\n      document.getElementById(\"qrStatus\").textContent=(r.msg||r.error||\"登录失败\")+\"（请点击「刷新二维码」重试）\";\n      var _mrber=document.getElementById(\"qrManualRefreshBtn\");if(_mrber)_mrber.style.display=\"inline-block\";\n      return;\n    }\n    if(r&&r.status===\"scanned\"){\n      st.recFail=0;st.netFail=0;\n      document.getElementById(\"qrStatus\").textContent=r.msg||\"已扫码，请在手机上确认...\";\n      __qrSched1336(pollLoop,1500,gen,ch);\n      return;\n    }\n    st.recFail=0;st.netFail=0;\n    if(r&&r.msg)document.getElementById(\"qrStatus\").textContent=r.msg;\n    else{\n      var curTxt=document.getElementById(\"qrStatus\").textContent||\"\";\n      if(curTxt.indexOf(\"等待扫码\")!==0&&curTxt.indexOf(\"已扫码\")!==0&&curTxt.indexOf(\"登录成功\")!==0)document.getElementById(\"qrStatus\").textContent=\"等待扫码确认...\";\n    }\n    __qrSched1336(pollLoop,(ch===\"myapp\"||ch===\"myapp_qq\")?1200:1500,gen,ch);\n  }catch(e){\n    if(activeQrCh!==ch||st.gen!==gen||st.seq!==seq||st.done)return;\n    st.netFail=(st.netFail||0)+1;\n    document.getElementById(\"qrStatus\").textContent=String(e&&e.message||\"网络波动\").slice(0,36)+\"（自动重试中，第\"+st.netFail+\"次）\";\n    __qrSched1336(pollLoop,Math.min(4000,1500+st.netFail*400),gen,ch);\n  }finally{\n    if(st.seq===seq){st.running=false;polling=false;}\n  }\n}\nfunction closeQr(){\n  var _gb3=document.getElementById(\"qrGrantBtn\");if(_gb3)_gb3.style.display=\"none\";\n  var _qb3=document.getElementById(\"qrBox\");if(_qb3)_qb3.style.display=\"\";\n  var st=qrS1336();\n  st.gen++;try{qrGen=st.gen;}catch(e){}\n  st.seq++;st.done=true;st.active=null;st.ch=null;st.running=false;\n  if(st.timer){clearTimeout(st.timer);st.timer=null;}\n  activeQrCh=null;polling=false;\n  if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}\n  document.getElementById(\"qrModal\").classList.remove(\"open\");\n}\nfunction resumeQrPoll(){\n  if(!activeQrCh)return;\n  if(typeof document!==\"undefined\"&&document.hidden)return;\n  var st=qrS1336();\n  if(st.done)return;\n  var now=Date.now();\n  var isLongResume=(activeQrCh==='huawei'||activeQrCh==='honor_sdk');\n  if(isLongResume&&st.running&&st.pollStart&&(now-st.pollStart)<12000)return;\n  if(now-st.lastResume<400)return;\n  st.lastResume=now;\n  if(st.timer){clearTimeout(st.timer);st.timer=null;}\n  if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}\n  st.seq++;st.running=false;polling=false;\n  pollLoop();\n}\nif(typeof window!==\"undefined\"&&!window.__qrResumeBound1336){\n  window.__qrResumeBound1336=true;\n  var __qrResumeEvt1336=function(){setTimeout(function(){try{resumeQrPoll();}catch(e){}},250);};\n  if(typeof document!==\"undefined\")document.addEventListener(\"visibilitychange\",function(){if(!document.hidden)__qrResumeEvt1336();});\n  window.addEventListener(\"pageshow\",__qrResumeEvt1336);\n  window.addEventListener(\"focus\",__qrResumeEvt1336);\n}\n");
         h = __qrSliceBetween1336(h, "async function confirmQrGrant(){", "function qrManualRefresh(){", "async function confirmQrGrant(){\n  var ch=activeQrCh;if(!ch)return;\n  var st=qrS1336();var gen=st.gen;\n  var gb=document.getElementById(\"qrGrantBtn\");if(gb)gb.disabled=true;\n  try{\n    var r=await api(\"qr/poll?ch=\"+encodeURIComponent(ch)+\"&confirm=1\");\n    if(activeQrCh!==ch||st.gen!==gen)return;\n    if(r&&r.status===\"ok\"){\n      st.done=true;\n      try{curSelCh=ch;}catch(e){}\n      document.getElementById(\"qrStatus\").textContent=\"登录成功：\"+(r.nick||\"\");\n      if(typeof toast===\"function\")toast(\"登录成功，请重新登录 \"+curGameName);\n      setTimeout(function(){if(st.gen===gen){closeQr();if(typeof refresh===\"function\")refresh();}},900);\n    }else if(r&&r.status===\"expired\"){\n      st.done=true;\n      document.getElementById(\"qrStatus\").textContent=(r.msg||\"登录已过期\")+\"（请点击「刷新二维码」）\";\n      if(gb){gb.disabled=true;gb.style.display=\"none\";}\n      var _mrbG=document.getElementById(\"qrManualRefreshBtn\");if(_mrbG)_mrbG.style.display=\"inline-block\";\n    }else{\n      document.getElementById(\"qrStatus\").textContent=(r&&(r.msg||r.error))||\"授权未完成，正在重试…\";\n      if(gb)gb.disabled=false;\n      st.done=false;st.running=false;polling=false;\n      __qrSched1336(pollLoop,2000,gen,ch);\n    }\n  }catch(e){\n    if(activeQrCh!==ch||st.gen!==gen)return;\n    if(gb)gb.disabled=false;\n    document.getElementById(\"qrStatus\").textContent=\"请求异常：\"+String(e&&e.message||e).slice(0,40);\n    st.done=false;st.running=false;polling=false;\n    __qrSched1336(pollLoop,2500,gen,ch);\n  }\n}\n");
         h = __qrSliceBetween1336(h, "function qrManualRefresh(){", "let m233Cap=null", "function qrManualRefresh(){if(activeQrCh){window.__qrAutoExp={};openQr(activeQrCh,curGameName||activeQrCh,false);}}\n");
         var ucOld = '  else if(s.dataset.act==="oppo_sub")selectOppoSub(s.value);\n});';
