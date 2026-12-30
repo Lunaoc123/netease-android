@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "1345",
-  "notifyVersion": "1345",
+  "version": "1346",
+  "notifyVersion": "1346",
   "configVersion": "1334",
   "configRequired": false,
   "updatedAt": "2026-12-30",
-  "summary": "合入作者 v2.1.6 华为/荣耀扫码超时与状态保留修复，保留 OPPO 扫码修复和简约弹窗（直接同步脚本即可）",
+  "summary": "修复 vivo 拉不到小号与切换小号状态保护（对齐官方加密传输与回包解密，直接同步脚本即可）",
   "versions": {
-    "proxypin": "QQ-1345",
-    "quantumultx": "QX-1345",
-    "shadowrocket": "SR-1345",
-    "loon": "LN-1345"
+    "proxypin": "QQ-1346",
+    "quantumultx": "QX-1346",
+    "shadowrocket": "SR-1346",
+    "loon": "LN-1346"
   },
   "urls": {
     "proxypin": {
@@ -31,6 +31,18 @@
     }
   },
   "changelog": [
+    {
+      "version": "1346",
+      "date": "2026-12-30",
+      "configRequired": false,
+      "items": [
+        "修复 vivo 登录后拉不到小号、报错显示英文乱码的问题",
+        "对齐 vivo 官方加密传输与回包解密方式，小号列表正常拉取",
+        "修复切换 vivo 小号未成功却提示已切换、令牌没更新的问题",
+        "拉不到小号时直接显示真实原因，方便看清该重登还是重试",
+        "本次直接点同步脚本即可升级，不用重新导入配置文件"
+      ]
+    },
     {
       "version": "1345",
       "date": "2026-12-30",
