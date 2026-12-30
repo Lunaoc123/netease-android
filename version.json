@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "1343",
-  "notifyVersion": "1343",
+  "version": "1344",
+  "notifyVersion": "1344",
   "configVersion": "1334",
   "configRequired": false,
   "updatedAt": "2026-12-30",
-  "summary": "修复 OPPO 扫码登录报错问题，扫码弹窗更简洁好看，脚本体积更小（本次直接同步脚本即可）",
+  "summary": "修复 OPPO 扫码后进官服的问题，扫码弹窗和验证方式不变（直接同步脚本即可）",
   "versions": {
-    "proxypin": "QQ-1343",
-    "quantumultx": "QX-1343",
-    "shadowrocket": "SR-1343",
-    "loon": "LN-1343"
+    "proxypin": "QQ-1344",
+    "quantumultx": "QX-1344",
+    "shadowrocket": "SR-1344",
+    "loon": "LN-1344"
   },
   "urls": {
     "proxypin": {
@@ -31,6 +31,18 @@
     }
   },
   "changelog": [
+    {
+      "version": "1344",
+      "date": "2026-12-30",
+      "configRequired": false,
+      "items": [
+        "修复 OPPO 扫码显示成功、进游戏却进官服的问题",
+        "扫码登录改为直接申请当前游戏的渠道凭证，贴合官方方式",
+        "没拿到有效游戏角色前不再假报成功，失败会明确提示重扫",
+        "渠道登录失效时不再自动退回官服，会提醒回面板重新登录",
+        "扫码弹窗和原来的扫码验证流程不变，直接同步脚本即可"
+      ]
+    },
     {
       "version": "1343",
       "date": "2026-12-30",
