@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "1348",
-  "notifyVersion": "1348",
+  "version": "1349",
+  "notifyVersion": "1349",
   "configVersion": "1334",
   "configRequired": false,
   "updatedAt": "2026-12-31",
-  "summary": "修复部分手机检查更新报网络异常的问题，缩短等待并改用原生请求通道防堆积（直接同步脚本即可）",
+  "summary": "彻底修复检查更新被本地文件写入卡住报网络异常的问题（直接同步脚本即可）",
   "versions": {
-    "proxypin": "QQ-1348",
-    "quantumultx": "QX-1348",
-    "shadowrocket": "SR-1348",
-    "loon": "LN-1348"
+    "proxypin": "QQ-1349",
+    "quantumultx": "QX-1349",
+    "shadowrocket": "SR-1349",
+    "loon": "LN-1349"
   },
   "urls": {
     "proxypin": {
@@ -31,6 +31,18 @@
     }
   },
   "changelog": [
+    {
+      "version": "1349",
+      "date": "2026-12-31",
+      "configRequired": false,
+      "items": [
+        "修复检查更新一直提示网络异常的问题",
+        "更新结果不再死等本地文件写入，避免被卡住",
+        "查更新不再重复读取账号存档，响应更快更稳",
+        "保留多源加速与防连点，五秒内必有明确结果",
+        "本次直接点同步脚本即可升级，不用重导配置"
+      ]
+    },
     {
       "version": "1348",
       "date": "2026-12-31",
