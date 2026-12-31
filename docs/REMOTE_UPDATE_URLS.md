@@ -12,22 +12,22 @@
 
 ## 各平台链接明细
 
-### 1. ProxyPin（当前脚本 `QQ-1351`）
+### 1. ProxyPin（当前脚本 `QQ-1352`）
 - 导入配置（订阅 JSON）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json`
 - 远程更新网址（`remoteUrl`）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`
 - 纯脚本下载（等价路径）：`https://luna.2609026.xyz/script.js`
 
-### 2. Quantumult X（当前脚本 `QX-1351`）
+### 2. Quantumult X（当前脚本 `QX-1352`）
 - 重写订阅（`.conf`）：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1351`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1352`
 
-### 3. Shadowrocket（当前脚本 `SR-1351`）
+### 3. Shadowrocket（当前脚本 `SR-1352`）
 - 模块订阅（`.sgmodule`）：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1351`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1352`
 
-### 4. Loon（当前脚本 `LN-1351`）
+### 4. Loon（当前脚本 `LN-1352`）
 - 插件订阅（`.plugin`）：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1351`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1352`
 - Loon 插件已包含抖音接口 `/netease-panel/api/(?:uc|m233|douyin)/` 的 `requires-body=true` 规则，确保九游、233乐园与抖音短信登录参数正确传递。
 
 ## 仓库内直连脚本（GitHub Raw 备用）
@@ -48,11 +48,11 @@
 
 远端版本与通知清单（GitHub Raw，面板自动读取，无需手动访问）：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json
 
-## 当前版本说明（`1351`）
+## 当前版本说明（`1352`）
 
-- 已存账号可以写备注了，大号小号一眼就能分清
-- 每个已存账号独立按钮，启用、备注、验活、删除互不干扰
-- 删除账号前需连点两次确认，避免手滑误删辛苦存的号
-- 检查某个旧号是否过期不会顶掉当前正在用的账号
-- 新增检查全部状态，逐个排查本渠道账号只标记不删号
+- 已存账号换回原版下拉框样式，看着跟原来一样清爽
+- 保留液态玻璃质感，去掉之前占地方的账号大卡片
+- 备注功能还在，填好的备注直接显示在下拉框里
+- 保活验活保留，选中旧号验活不会顶掉当前用的号
+- 批量保活检查继续保留，点启用才切号防误触
 - 本次只更新脚本，面板点同步脚本即可生效，不用重导配置
