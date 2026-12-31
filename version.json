@@ -1,36 +1,49 @@
 {
   "schema": 1,
-  "version": "1349",
-  "notifyVersion": "1349",
-  "configVersion": "1334",
-  "configRequired": false,
+  "version": "1350",
+  "notifyVersion": "1350",
+  "configVersion": "1350",
+  "configRequired": true,
   "updatedAt": "2026-12-31",
-  "summary": "彻底修复检查更新被本地文件写入卡住报网络异常的问题（直接同步脚本即可）",
+  "summary": "本次有重要更新：修复华为扫码超时与 VIVO 网页登录，需重新下载导入一次配置文件",
   "versions": {
-    "proxypin": "QQ-1349",
-    "quantumultx": "QX-1349",
-    "shadowrocket": "SR-1349",
-    "loon": "LN-1349"
+    "proxypin": "QQ-1350",
+    "quantumultx": "QX-1350",
+    "shadowrocket": "SR-1350",
+    "loon": "LN-1350"
   },
   "urls": {
     "proxypin": {
-      "config": "https://luna.2609026.xyz/netease/dl/proxypin.js",
+      "config": "https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json",
       "script": "https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js"
     },
     "quantumultx": {
-      "config": "https://luna.2609026.xyz/netease/dl/quantumultx.js",
+      "config": "https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf",
       "script": "https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js"
     },
     "shadowrocket": {
-      "config": "https://luna.2609026.xyz/netease/dl/shadowrocket.js",
+      "config": "https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule",
       "script": "https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js"
     },
     "loon": {
-      "config": "https://luna.2609026.xyz/netease/dl/loon.js",
+      "config": "https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin",
       "script": "https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js"
     }
   },
   "changelog": [
+    {
+      "version": "1350",
+      "date": "2026-12-31",
+      "configRequired": true,
+      "items": [
+        "修复华为扫码登录等待一会儿就报超时错误、自动中断的问题",
+        "合入作者新版，修复荣耀扫码偶发卡死与九游风控提示",
+        "新增第三方扫码记住账号和自动续期，扫码后不用反复扫",
+        "修复 VIVO 网页登录授权后回不到面板或提示登录成功却进不去",
+        "明日之后新增九游渠道入口并更新 VIVO 适配，OPPO 保持不变",
+        "本次拦截规则有更新，请重新下载并导入配置文件"
+      ]
+    },
     {
       "version": "1349",
       "date": "2026-12-31",

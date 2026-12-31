@@ -55,12 +55,13 @@
 - **九游多账号/多子账号切换**：支持保存多个九游手机号一键切换（`/api/account/select`）；同一手机号下有多个子账号（上游返回 `code=214`）时，面板列出「主号/小号」候选供选择后按 `accountId` 独立保存；`sid` 过期自动走 `refreshLogin` 续期且不会产生重复账号条目。
 - 详细原理与操作步骤见：[`references/UC_MULTI_ACCOUNT_GUIDE.md`](references/UC_MULTI_ACCOUNT_GUIDE.md)。
 
-### 三端脚本大小与 SHA-256 核对值（对应线上 NAS（PP QQ-1349 / QX-1349 / SR-1349 / LN-1349））
+### 三端脚本大小与 SHA-256 核对值（对应线上 NAS（PP QQ-1350 / QX-1350 / SR-1350 / LN-1350））
 
-  - ProxyPin `QQ-1349`：394,044 字节；SHA-256 `4700322f693c705f676147bd054918e425c71d20c3e261c3575060495360adf4`
-  - Quantumult X `QX-1349`：363,711 字节；SHA-256 `9ef7fd4e4fd294c7fbd47e5e2901891191d428df572fe11405dd319642965122`
-  - Shadowrocket `SR-1349`：368,621 字节；SHA-256 `69076dd4b43c2973de70f86ad91dc7e3bfb1236d0534b125d6fdcd75bf79c081`
-  - Loon `LN-1349`：368,168 字节；SHA-256 `2fa4cbec81b7bbc0d0dc04cd2d1da5b8ce29b5d2fe6ab87ea023167e1a494987`
+  - ProxyPin `QQ-1350`：637,327 字节；SHA-256 `360b60108819a47515c99a452512651a5cb79d6277f8d3735edc93c7dff94220`
+  - Quantumult X `QX-1350`：601,989 字节；SHA-256 `9e9fed8222da04d57b23e4deb8631b3e6a1f6806811252044468970bf8dd67f4`
+  - Shadowrocket `SR-1350`：612,232 字节；SHA-256 `ed755def9bbf9dd7e8e7f79d7adb9c10c4fb7296b504e2070ae7f3dd8b45e941`
+  - Loon `LN-1350`：611,345 字节；SHA-256 `85cb434a08ebdaa1da7e4f24330ec4eaa5b03e392b71210501c50e914b3f62b0`
+
 
 
 
@@ -84,18 +85,18 @@
 
 - ProxyPin 修改后纯源码脚本：[`proxypin/netease-ios-all-channels.js`](proxypin/netease-ios-all-channels.js)
   - 直链（可用于 ProxyPin 远程更新）：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/proxypin/netease-ios-all-channels.js`
-  - 文件大小：394,044 字节；SHA-256：`4700322f693c705f676147bd054918e425c71d20c3e261c3575060495360adf4`
+  - 文件大小：637,327 字节；SHA-256：`360b60108819a47515c99a452512651a5cb79d6277f8d3735edc93c7dff94220`
 - ProxyPin 导入配置 JSON：[`proxypin/netease-ios-all-channels.json`](proxypin/netease-ios-all-channels.json)
   - 仓库内该 JSON 的 `remoteUrl` 已指向香港服务器 NAS 远程更新地址 `https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`（由香港服务器分发）；内联 `script` 也已同步为最新 `QQ-1349` 源码，即使离线或 GitHub 源拉取较慢也可直接导入。
 - Quantumult X 魔改源码与配置（`QX-1349`）：[`other-clients/quantumultx/netease-ios-all-channels.js`](other-clients/quantumultx/netease-ios-all-channels.js) / [`netease-ios-all-channels.conf`](other-clients/quantumultx/netease-ios-all-channels.conf)
   - GitHub 纯源码直链：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/quantumultx/netease-ios-all-channels.js`
-  - 配置内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1349`
+  - 配置内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1350`
 - Shadowrocket 魔改源码与模块（`SR-1349`）：[`other-clients/shadowrocket/netease-ios-all-channels.js`](other-clients/shadowrocket/netease-ios-all-channels.js) / [`netease-ios-all-channels.sgmodule`](other-clients/shadowrocket/netease-ios-all-channels.sgmodule)
   - GitHub 纯源码直链：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/shadowrocket/netease-ios-all-channels.js`
-  - 模块内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1349`
+  - 模块内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1350`
 - Loon 魔改源码与插件（`LN-1349`）：[`other-clients/loon/netease-ios-all-channels.js`](other-clients/loon/netease-ios-all-channels.js) / [`netease-ios-all-channels.plugin`](other-clients/loon/netease-ios-all-channels.plugin)
   - GitHub 纯源码直链：`https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/loon/netease-ios-all-channels.js`
-  - 插件内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1349`
+  - 插件内 `script-path` 远程更新脚本地址已指向 NAS：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1350`
   - Loon 插件对 `/netease-panel/api/(?:uc|m233|douyin)/` 接口组统一开启 `requires-body=true`（九游、233乐园、抖音短信 body 均完整传递），普通面板请求不强制读 body。
 - 修改声明与版权说明：[`NOTICE`](NOTICE)
 - AI 辅助说明与提示词：[`ai-prompts/README.md`](ai-prompts/README.md)
@@ -110,24 +111,25 @@
   - 远程更新网址（`remoteUrl`）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`
 - **Quantumult X（重写引用）**
   - 订阅网址（`.conf`）：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf`
-  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1349`
+  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1350`
 - **Shadowrocket（模块）**
   - 订阅网址（`.sgmodule`）：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule`
-  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1349`
+  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1350`
 - **Loon（插件）**
   - 订阅网址（`.plugin`）：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin`
-  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1349`
+  - 内嵌远程脚本网址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1350`
 
 > 提示：从上述新域名配置/JSON 导入后，App 内记录的远程更新地址与脚本地址都会使用 `https://luna.2609026.xyz`。若此前导入过旧 IP 地址的订阅，建议改用上述新域名地址重新导入一次。
 
 
 ### 当前版本 1349 更新说明
 
-- 修复检查更新一直提示网络异常的问题
-- 更新结果不再死等本地文件写入，避免被卡住
-- 查更新不再重复读取账号存档，响应更快更稳
-- 保留多源加速与防连点，五秒内必有明确结果
-- 本次直接点同步脚本即可升级，不用重导配置
+- 修复华为扫码登录等待一会儿就报超时错误、自动中断的问题
+- 合入作者新版，修复荣耀扫码偶发卡死与九游风控提示
+- 新增第三方扫码记住账号和自动续期，扫码后不用反复扫
+- 修复 VIVO 网页登录授权后回不到面板或提示登录成功却进不去
+- 明日之后新增九游渠道入口并更新 VIVO 适配，OPPO 保持不变
+- 本次拦截规则有更新，请重新下载并导入配置文件
 
 
 ## 本修改版主要改动摘要
