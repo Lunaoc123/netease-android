@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "1347",
-  "notifyVersion": "1347",
+  "version": "1348",
+  "notifyVersion": "1348",
   "configVersion": "1334",
   "configRequired": false,
   "updatedAt": "2026-12-31",
-  "summary": "修复部分用户检查更新拉不到或需重启才能拉的问题，改读轻量清单、加入加速源并在超时后自动断开请求（直接同步脚本即可）",
+  "summary": "修复部分手机检查更新报网络异常的问题，缩短等待并改用原生请求通道防堆积（直接同步脚本即可）",
   "versions": {
-    "proxypin": "QQ-1347",
-    "quantumultx": "QX-1347",
-    "shadowrocket": "SR-1347",
-    "loon": "LN-1347"
+    "proxypin": "QQ-1348",
+    "quantumultx": "QX-1348",
+    "shadowrocket": "SR-1348",
+    "loon": "LN-1348"
   },
   "urls": {
     "proxypin": {
@@ -31,6 +31,18 @@
     }
   },
   "changelog": [
+    {
+      "version": "1348",
+      "date": "2026-12-31",
+      "configRequired": false,
+      "items": [
+        "修复部分手机点检查更新提示网络异常的问题",
+        "检查更新等待时间大幅缩短，慢网络下快速返回结果",
+        "重复点击或后台重试只跑一组请求，不再堆积卡死",
+        "改回脚本原生请求通道，兼顾兼容性与多源加速",
+        "本次直接点同步脚本即可升级，不用重新导入配置文件"
+      ]
+    },
     {
       "version": "1347",
       "date": "2026-12-31",
