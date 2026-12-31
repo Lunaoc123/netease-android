@@ -12,22 +12,22 @@
 
 ## 各平台链接明细
 
-### 1. ProxyPin（当前脚本 `QQ-1347`）
+### 1. ProxyPin（当前脚本 `QQ-1348`）
 - 导入配置（订阅 JSON）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json`
 - 远程更新网址（`remoteUrl`）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`
 - 纯脚本下载（等价路径）：`https://luna.2609026.xyz/script.js`
 
-### 2. Quantumult X（当前脚本 `QX-1347`）
+### 2. Quantumult X（当前脚本 `QX-1348`）
 - 重写订阅（`.conf`）：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1347`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1348`
 
-### 3. Shadowrocket（当前脚本 `SR-1347`）
+### 3. Shadowrocket（当前脚本 `SR-1348`）
 - 模块订阅（`.sgmodule`）：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1347`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1348`
 
-### 4. Loon（当前脚本 `LN-1347`）
+### 4. Loon（当前脚本 `LN-1348`）
 - 插件订阅（`.plugin`）：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1347`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1348`
 - Loon 插件已包含抖音接口 `/netease-panel/api/(?:uc|m233|douyin)/` 的 `requires-body=true` 规则，确保九游、233乐园与抖音短信登录参数正确传递。
 
 ## 仓库内直连脚本（GitHub Raw 备用）
@@ -48,10 +48,10 @@
 
 远端版本与通知清单（GitHub Raw，面板自动读取，无需手动访问）：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json
 
-## 当前版本说明（`1347`）
+## 当前版本说明（`1348`）
 
-- 修复部分用户检查更新拉不到远端版本的问题
-- 检查更新改读轻量版本清单，不再下载整份大脚本
-- 超时后自动断开未完成请求，避免堆积卡死需重启
-- 移除已限流失效源并加入加速源，多源取最新结果
+- 修复部分手机点检查更新提示网络异常的问题
+- 检查更新等待时间大幅缩短，慢网络下快速返回结果
+- 重复点击或后台重试只跑一组请求，不再堆积卡死
+- 改回脚本原生请求通道，兼顾兼容性与多源加速
 - 本次直接点同步脚本即可升级，不用重新导入配置文件
