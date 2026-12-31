@@ -12,22 +12,22 @@
 
 ## 各平台链接明细
 
-### 1. ProxyPin（当前脚本 `QQ-1353`）
+### 1. ProxyPin（当前脚本 `QQ-1354`）
 - 导入配置（订阅 JSON）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json`
 - 远程更新网址（`remoteUrl`）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`
 - 纯脚本下载（等价路径）：`https://luna.2609026.xyz/script.js`
 
-### 2. Quantumult X（当前脚本 `QX-1353`）
+### 2. Quantumult X（当前脚本 `QX-1354`）
 - 重写订阅（`.conf`）：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1353`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1354`
 
-### 3. Shadowrocket（当前脚本 `SR-1353`）
+### 3. Shadowrocket（当前脚本 `SR-1354`）
 - 模块订阅（`.sgmodule`）：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1353`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1354`
 
-### 4. Loon（当前脚本 `LN-1353`）
+### 4. Loon（当前脚本 `LN-1354`）
 - 插件订阅（`.plugin`）：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1353`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1354`
 - Loon 插件已包含抖音接口 `/netease-panel/api/(?:uc|m233|douyin)/` 的 `requires-body=true` 规则，确保九游、233乐园与抖音短信登录参数正确传递。
 
 ## 仓库内直连脚本（GitHub Raw 备用）
@@ -48,11 +48,13 @@
 
 远端版本与通知清单（GitHub Raw，面板自动读取，无需手动访问）：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json
 
-## 当前版本说明（`1353`）
+## 当前版本说明（`1354`）
 
-- 去掉重复的验活按钮，只保留右上角原版刷新按钮
-- 下拉选号不顶当前号，点启用才会切换登录账号
-- 已存账号换回原版下拉框样式，保留液态玻璃质感
-- 备注功能照旧保留，填好的备注直接显示在下拉框里
-- 保活验活和批量保活继续保留，选中旧号也不会顶号
-- 本次只更新脚本，面板点同步脚本即可生效，不用重导配置
+- 九游短信登录触发风控时，自动弹出官方安全验证页
+- 验证通过后自动接着发短信或登录，不用手动重来
+- 修复扫码缓存偶发提前失效或被误清理的问题
+- 扫码凭证失效时会先自动续期重试，尽量不让你重扫
+- 明日之后九游渠道补齐安卓平台标识，进服更稳
+- 本次新增九游验证拦截规则，请点通知重新导入配置
+
+本次需重新导入一次配置文件（新增九游安全验证回跳拦截规则，无需新增 MITM 域名）。请在本页上方对应平台复制配置文件链接下载并重新导入，已保存账号不受影响。
