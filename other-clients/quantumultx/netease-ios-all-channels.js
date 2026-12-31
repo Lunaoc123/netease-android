@@ -1,4 +1,4 @@
-// 脚本版本 QX-1350
+// 脚本版本 QX-1351
 /**
  * NetEase iOS Multi-Game & Multi-Channel Switcher + Universal MPay QR Login (Quantumult X)
  *
@@ -47,7 +47,7 @@
     const PANEL_PATH = "/netease-panel";
     const PANEL_BASE = "https://mgbsdk.matrix.netease.com" + PANEL_PATH;
     const DEFAULT_GAME_ID = "ma75";
-    const SCRIPT_VERSION = "1350";
+    const SCRIPT_VERSION = "1351";
     const PLATFORM_ID = "quantumultx";
     const PLATFORM_LABEL = "Quantumult X";
     const VERSION_CHECK_ENDPOINTS = [
@@ -1117,7 +1117,7 @@
         const id = deriveChannelAccountId(channelId, cred);
         const copy = Object.assign({}, cred);
         const idx = bucket.list.findIndex((e) => e.id === id);
-        if (idx >= 0) bucket.list[idx] = { id, cred: copy };
+        if (idx >= 0) { const prevNote = bucket.list[idx] && bucket.list[idx].note; bucket.list[idx] = prevNote ? { id, cred: copy, note: prevNote } : { id, cred: copy }; }
         else bucket.list.push({ id, cred: copy });
         bucket.activeId = id;
         persistChannelBucket(gs, channelId, bucket);
@@ -1131,6 +1131,137 @@
         bucket.activeId = aid;
         persistChannelBucket(gs, channelId, bucket);
         return true;
+    }
+
+    function setChannelAccountNote(gs, channelId, accountId, note) {
+        const ch = String(channelId || "");
+        const aid = String(accountId || "").trim();
+        const bucket = getChannelBucket(gs, ch);
+        if (!bucket || !Array.isArray(bucket.list)) return { ok: false, error: "account_list_missing" };
+        const entry = bucket.list.find((it) => it && it.id === aid);
+        if (!entry) return { ok: false, error: "account_not_found" };
+        const clean = String(note == null ? "" : note).replace(/[\r\n\t]+/g, " ").trim().slice(0, 24);
+        if (clean) entry.note = clean;
+        else delete entry.note;
+        persistChannelBucket(gs, ch, bucket);
+        return { ok: true, note: clean };
+    }
+
+    let _pxVerifyByIdQueue = null;
+    async function verifyChannelAccountById(state, gameId, channelId, targetAid) {
+        const ch = String(channelId || "");
+        const gid = resolveGameId(gameId);
+        const gs0 = getGameState(state, gid);
+        const bucket0 = getChannelBucket(gs0, ch);
+        const targetId = String(targetAid == null ? "" : targetAid).trim();
+        const realActiveId0 = bucket0.activeId || "";
+        // 验当前生效号（或未指定 aid）：完全走原路径，零额外写盘、零行为差异
+        if (!targetId || targetId === realActiveId0) {
+            return await verifyChannelSession(state, gid, ch);
+        }
+
+        const runById = async () => {
+            const realActiveMode = gs0.activeMode || "ios";
+            const targetEntry = bucket0.list.find((it) => it && it.id === targetId);
+            if (!targetEntry) {
+                return { ok: false, status: "expired", accountId: targetId, error: "account_not_found", message: "未找到该账号，可能已被移除" };
+            }
+            const beforeCredJson = JSON.stringify(targetEntry.cred || null);
+            const tmpState = JSON.parse(JSON.stringify(state));
+            const tmpGs = getGameState(tmpState, gid);
+            const tmpBucket = getChannelBucket(tmpGs, ch);
+            tmpBucket.activeId = targetId;
+            persistChannelBucket(tmpGs, ch, tmpBucket);
+
+            let r = null;
+            try {
+                r = await verifyChannelSession(tmpState, gid, ch);
+            } catch (err) {
+                r = { ok: false, status: "network_error", message: "网络异常，请稍后重试" };
+            }
+
+            // 复原落盘：无论临时副本内部 prepare 是否调用了 saveState/saveChannelCred，都把真实生效号恢复回来。
+            // PP 的 loadState 内部会先 await flushStateFile 排空队列；saveState 串入队列尾部；QX/SR/LN 同步 KV 立即生效。
+            try {
+                const afterBucket = getChannelBucket(tmpGs, ch);
+                let refreshedCred = null;
+                if (r && (r.status === "valid" || r.status === "local_ok")) {
+                    const m1 = afterBucket.list.find((it) => it && it.id === targetId);
+                    if (m1 && m1.cred) refreshedCred = m1.cred;
+                    else if (afterBucket.list.length && afterBucket.activeId) {
+                        const m2 = afterBucket.list.find((it) => it && it.id === afterBucket.activeId);
+                        if (m2 && m2.cred) refreshedCred = m2.cred;
+                    }
+                    if (!refreshedCred && tmpGs.creds && isPlainObject(tmpGs.creds[ch])) {
+                        refreshedCred = tmpGs.creds[ch];
+                    }
+                }
+                const credChanged = refreshedCred && JSON.stringify(refreshedCred) !== beforeCredJson;
+                const expectActive = realActiveId0;
+
+                for (let pass = 0; pass < 2; pass++) {
+                    const latestState = await loadState();
+                    const lgs = getGameState(latestState, gid);
+                    const lb = getChannelBucket(lgs, ch);
+                    const mergedList = [];
+                    for (const it of lb.list) {
+                        if (!it || !it.id) continue;
+                        const nObj = { id: it.id, cred: it.cred };
+                        if (it.id === targetId) {
+                            if (targetEntry.note !== undefined && targetEntry.note !== "") nObj.note = targetEntry.note;
+                            else if (it.note !== undefined && it.note !== "") nObj.note = it.note;
+                            if (credChanged) nObj.cred = refreshedCred;
+                        } else if (it.note !== undefined && it.note !== "") {
+                            nObj.note = it.note;
+                        }
+                        mergedList.push(nObj);
+                    }
+                    if (mergedList.length === 0 && bucket0.list.length > 0) {
+                        for (const it of bucket0.list) {
+                            if (it && it.id) mergedList.push(JSON.parse(JSON.stringify(it)));
+                        }
+                    }
+                    let chosenActive = expectActive;
+                    if (!mergedList.some((it) => it.id === chosenActive)) {
+                        if (lb.activeId && mergedList.some((it) => it.id === lb.activeId)) chosenActive = lb.activeId;
+                        else chosenActive = mergedList[0] ? mergedList[0].id : "";
+                    }
+                    persistChannelBucket(lgs, ch, { activeId: chosenActive, list: mergedList });
+                    lgs.activeMode = realActiveMode;
+
+                    const commitObj = JSON.parse(JSON.stringify(latestState));
+                    saveState(commitObj);
+                    const confirmState = await loadState();
+                    const cgs = getGameState(confirmState, gid);
+                    const cb = getChannelBucket(cgs, ch);
+                    if ((cb.activeId || "") === chosenActive && (cgs.activeMode || "ios") === realActiveMode) {
+                        break;
+                    }
+                }
+            } catch (restoreErr) {
+                try { console.warn("[px-verify-restore] " + String((restoreErr && restoreErr.message) || restoreErr)); } catch (_) {}
+            }
+
+            const out = Object.assign({}, (r && typeof r === "object") ? r : {});
+            if (!out.status) {
+                const msg = String(out.message || out.error || "");
+                if (msg.indexOf("不支持") !== -1) {
+                    out.status = "unsupported";
+                    out.message = "该渠道不支持在线检测";
+                    out.ok = true;
+                } else {
+                    out.status = "network_error";
+                    if (!out.message) out.message = msg || "网络异常，请稍后重试";
+                }
+            }
+            out.accountId = targetId;
+            return out;
+        };
+
+        const prev = _pxVerifyByIdQueue || Promise.resolve();
+        const next = prev.then(runById, runById);
+        _pxVerifyByIdQueue = next.catch(() => {});
+        return next;
     }
 
     function removeChannelAccount(gs, channelId, accountId) {
@@ -8339,6 +8470,7 @@ async function vivoFetchSubAccounts(cfg, cookies, extraInfo, packageName) {
                     uid: extractChannelUid(m.id, ec),
                     updatedAt: ec.updatedAt ? Number(ec.updatedAt) : 0,
                 };
+                if (typeof e.note === "string" && e.note) acc.note = e.note;
                 if (m.id === "nearme_vivo" && Array.isArray(ec.subAccounts)) {
                     acc.subAccounts = ec.subAccounts;
                     acc.subOpenId = ec.subOpenId || "";
@@ -8454,6 +8586,29 @@ body{margin:0;padding:12px 12px 24px;font-family:-apple-system,BlinkMacSystemFon
 .asel.on{border-color:var(--accent);background:var(--accent-bg);color:var(--accent)}
 .abar .usebtn{flex:0 0 auto;height:36px;padding:0 11px;font-size:12px;border-radius:10px;white-space:nowrap}
 .abar .adel{width:34px;height:36px;flex:0 0 34px;border:1px solid var(--border);border-radius:10px;background:var(--soft)}
+
+.pxal-head{display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px;color:var(--muted);font-size:12px;gap:8px}
+.pxal-check{border:1px solid var(--border);background:var(--soft);color:var(--accent);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.pxal-check:disabled{opacity:.7;cursor:default}
+.pxalist{display:flex;flex-direction:column;gap:8px}
+.pxarow{border:1px solid var(--border);background:var(--soft);border-radius:14px;padding:9px 10px}
+.pxarow.isact{border-color:rgba(99,102,241,.45);background:var(--accent-bg)}
+.pxarow-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.pxarow-name{font-size:13px;font-weight:800;color:var(--text);word-break:break-all}
+.pxarow-sub{font-size:11px;color:var(--muted);word-break:break-all;margin-top:2px}
+.pxarow-badge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;white-space:nowrap}
+.pxarow-st{font-size:11px;font-weight:700;margin-left:auto;white-space:nowrap}
+.pxarow-st.ok{color:var(--ok,#12a150)}
+.pxarow-st.exp{color:var(--danger,#d92d20)}
+.pxarow-st.net{color:#d97706}
+.pxarow-st.muted{color:var(--muted)}
+.pxarow-btns{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+.pxbtn{flex:1;min-width:0;height:32px;padding:0 8px;border-radius:10px;border:1px solid var(--border);background:var(--glass-strong);color:var(--text);font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.pxbtn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;border-color:transparent}
+.pxbtn.danger{color:var(--danger,#d92d20);background:rgba(217,45,32,.08);border-color:rgba(217,45,32,.25);flex:0 0 54px}
+.pxbtn.danger.confirm{background:var(--danger,#d92d20);color:#fff;flex:0 0 86px}
+.pxbtn:disabled{opacity:.6;cursor:default}
+.pxnote-tip{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5;word-break:break-all}
 .subrow{margin-top:7px}
 .alist{display:flex;flex-direction:column;gap:6px}
 .aitem{border:1px solid var(--border);border-radius:10px;background:var(--soft);overflow:hidden}
@@ -8606,6 +8761,15 @@ body{background:linear-gradient(155deg,#eef2ff 0%,#f5f3ff 38%,#ecfeff 100%) fixe
   </div>
   <div class="status" id="ucStatus"></div>
 </div></div>
+<div class="modal" id="pxNoteModal"><div class="mbox">
+  <div class="title">设置账号备注</div>
+  <div class="tip" id="pxNoteSub" style="margin-top:6px">备注只用于自己区分账号，不影响游戏登录</div>
+  <input id="pxNoteInput" type="text" maxlength="24" placeholder="如：大号、小号1、备用号" style="width:100%;box-sizing:border-box;margin-top:10px;padding:11px 12px;border-radius:12px;border:1px solid var(--border);background:var(--soft);color:var(--text);font-size:14px">
+  <div class="btns" style="justify-content:center;margin-top:14px">
+    <button class="ghost" type="button" onclick="pxCloseNoteModal()">取消</button>
+    <button class="primary" type="button" onclick="pxSaveNoteModal()">保存备注</button>
+  </div>
+</div></div>
 <div class="toast" id="toast"></div>
 <script>
 var verifyingKey="";
@@ -8615,6 +8779,91 @@ var autoPopupCfgVer=0;
 var manualUpdBusy=false;
 
 function vKey(ch,aid){return (curGame||"")+":"+String(ch||"")+":"+String(aid||"");}
+
+var pxDelConfirm={key:"",until:0},pxNoteCtx={ch:"",aid:""};
+var pxBulkBusy=false,pxBulkCancel=false,pxBulkCh="",pxBulkIdx=0,pxBulkTotal=0;
+function pxSleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+function pxOpenNoteModal(ch,aid,curnote,dispname){
+  pxNoteCtx.ch=ch;pxNoteCtx.aid=aid;
+  var sub=document.getElementById("pxNoteSub"),inp=document.getElementById("pxNoteInput"),md=document.getElementById("pxNoteModal");
+  if(sub)sub.textContent="账号："+String(dispname||aid)+" · 留空保存即清除备注";
+  if(inp)inp.value=curnote||"";
+  if(md)md.classList.add("open");
+  if(inp)setTimeout(function(){try{inp.focus();}catch(_){}},80);
+}
+function pxCloseNoteModal(){var md=document.getElementById("pxNoteModal");if(md)md.classList.remove("open");pxNoteCtx={ch:"",aid:""};}
+async function pxSaveNoteModal(){
+  var inp=document.getElementById("pxNoteInput");
+  var note=inp?String(inp.value||"").trim():"";
+  if(note.length>24)note=note.slice(0,24);
+  var ch=pxNoteCtx.ch,aid=pxNoteCtx.aid;
+  if(!ch||!aid){pxCloseNoteModal();return;}
+  try{
+    var r=await api("account/note?ch="+encodeURIComponent(ch)+"&aid="+encodeURIComponent(aid)+"&note="+encodeURIComponent(note));
+    if(r&&r.ok){toast(note?"备注已保存":"已清除备注");pxCloseNoteModal();refresh();}
+    else toast("备注保存失败："+String((r&&r.error)||"请稍后重试"));
+  }catch(e){toast("备注保存异常，请检查网络后重试");}
+}
+function pxConfirmRemove(btn){
+  var ch=btn.dataset.ch,aid=btn.dataset.aid,nm=btn.dataset.name||aid;
+  var k=(curGame||"")+":"+ch+":"+aid,now=Date.now();
+  if(pxDelConfirm.key===k&&pxDelConfirm.until>now){
+    pxDelConfirm.key="";pxDelConfirm.until=0;
+    removeAccount(ch,aid);
+    return;
+  }
+  pxDelConfirm.key=k;pxDelConfirm.until=now+4000;
+  if(lastState)renderAll(lastState);
+  toast("再点一次「确认删除」移除「"+nm+"」");
+  setTimeout(function(){if(pxDelConfirm.key===k&&Date.now()>=pxDelConfirm.until){pxDelConfirm.key="";pxDelConfirm.until=0;if(lastState)renderAll(lastState);}},4100);
+}
+async function pxVerifyAll(ch,name){
+  if(pxBulkBusy){
+    if(pxBulkCh===ch){pxBulkCancel=true;toast("正在停止剩余账号检查…");}
+    return;
+  }
+  if(!lastState){toast("面板还在加载，请稍候再试");return;}
+  var m=(lastState.modes||[]).find(function(x){return x.id===ch;});
+  var list=(m&&m.accounts)||[];
+  if(!list.length){toast("该渠道暂无已存账号");return;}
+  var startGame=curGame;
+  pxBulkBusy=true;pxBulkCancel=false;pxBulkCh=ch;pxBulkIdx=0;pxBulkTotal=list.length;
+  renderAll(lastState);
+  var cOk=0,cExp=0,cNet=0,cUnsup=0,cSkip=0;
+  try{
+    for(var i=0;i<list.length;i++){
+      if(pxBulkCancel||curGame!==startGame){cSkip=list.length-i;break;}
+      var a=list[i];pxBulkIdx=i+1;
+      var key=vKey(ch,a.id);verifyingKey=key;
+      renderAll(lastState);
+      try{
+        var r=await api("verify?ch="+encodeURIComponent(ch)+"&aid="+encodeURIComponent(a.id));
+        var st=(r&&r.status)?r.status:"network_error";
+        if(r&&!r.status&&/不支持/.test(String(r.error||r.message||"")))st="unsupported";
+        if(st==="valid"||st==="local_ok")cOk++;
+        else if(st==="expired")cExp++;
+        else if(st==="unsupported")cUnsup++;
+        else cNet++;
+        verifyState[key]={status:st,message:(r&&(r.message||r.error))||"",ts:Date.now()};
+      }catch(e){
+        cNet++;
+        verifyState[key]={status:"network_error",message:"网络异常",ts:Date.now()};
+      }
+      verifyingKey="";
+      renderAll(lastState);
+      if(i<list.length-1&&!pxBulkCancel&&curGame===startGame)await pxSleep(1000);
+    }
+  }finally{
+    verifyingKey="";pxBulkBusy=false;pxBulkCh="";pxBulkIdx=0;pxBulkTotal=0;
+    renderAll(lastState);
+  }
+  var tip="检查完成："+cOk+" 个有效";
+  if(cExp)tip+="，"+cExp+" 个已过期";
+  if(cNet)tip+="，"+cNet+" 个网络异常";
+  if(cUnsup)tip+="，"+cUnsup+" 个不支持在线检测";
+  if(cSkip)tip+="（已停止，剩余 "+cSkip+" 个未查）";
+  toast(tip);
+}
 
 async function verifyChannel(ch,aid,name){
   var key=vKey(ch,aid);
@@ -9056,21 +9305,46 @@ else if(__vSt&&__vSt.status==="expired"){__vCls+=" exp";__vTag='<span class="vta
 else if(__vSt&&__vSt.status==="network_error"){__vTag='<span class="vtag net">网络异常</span>';}
 if(accts.length>0&&verifyingKey===__vKey)__vCls+=" spin";
 var __vBtnHtml=accts.length>0?('<button type="button" class="'+__vCls+'" data-act="verify" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(__vAid)+'" data-name="'+esc(selCh.name)+'" title="检测并刷新当前凭据是否有效" aria-label="验活"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>'):"";
-html+='<div class="detail"><div class="dhead"><div class="dtitle">'+esc(selCh.name)+'</div><div class="dacts">'+__vTag+__vBtnHtml+addBtn+'</div></div>';
+html+='<div class="detail"><div class="dhead"><div class="dtitle">'+esc(selCh.name)+'</div><div class="dacts">'+addBtn+'</div></div>';
       if(selCh.id==="oppo"||selCh.id==="nearme_vivo"){const _srcDoc=selCh.id==="oppo"?"https://github.com/Lunaoc123/netease-android/tree/main/references/oppo-vivo-qr/oppo-qr":"https://github.com/Lunaoc123/netease-android/tree/main/references/oppo-vivo-qr/vivo-qr";html+='<div style="margin:4px 0 6px;font-size:10px;color:#6b7280;line-height:1.5">参考来源：KKeygen/idv-login 等开源实现 <a href="'+_srcDoc+'" target="_blank" rel="noopener noreferrer" style="color:#1677ff;text-decoration:underline">查看来源与说明 ↗</a></div>';}
       if(accts.length===0){
         html+='<div class="dempty">暂无已存账号 · '+esc(selCh.desc)+'</div>';
       }else{
         const curAcct=accts.find(a=>a.id===selCh.activeAccountId)||accts[0];
         const curAid=curAcct?curAcct.id:"";
-        html+='<div class="abar"><select class="asel'+(selCh.active?' on':'')+'" data-act="acct_sel" data-ch="'+esc(selCh.id)+'">'+
-          accts.map(a=>{
-            const isSel=a.id===curAid;
-            const mark=(selCh.active&&isSel)?' (生效中)':'';
-            return '<option value="'+esc(a.id)+'"'+(isSel?' selected':'')+'>'+esc(a.nick||a.id)+mark+'</option>';
-          }).join("")+'</select>'+
-          (selCh.active?'':'<button type="button" class="usebtn primary" data-act="pick_acct" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(curAid)+'">启用</button>')+
-          '<button type="button" class="adel" title="移除当前账号" data-act="del_acct" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(curAid)+'">&times;</button></div>';
+        html+='<div class="pxal-head"><span>已存账号 '+accts.length+' 个</span>'+
+          '<button type="button" class="pxal-check" data-act="px_verify_all" data-ch="'+esc(selCh.id)+'" data-name="'+esc(selCh.name)+'">'+
+          (pxBulkBusy&&pxBulkCh===selCh.id?'检查中 '+pxBulkIdx+'/'+pxBulkTotal+'…(点停)':'检查全部状态')+'</button></div>'+
+          '<div class="pxalist">'+
+          accts.map(function(a){
+            var isCur=(a.id===curAid);
+            var isActive=(selCh.active&&isCur);
+            var vKey1=vKey(selCh.id,a.id);
+            var vst=verifyState[vKey1];
+            var stHtml='<span class="pxarow-st muted">未检测</span>';
+            if(vst&&vst.status==="valid")stHtml='<span class="pxarow-st ok">有效</span>';
+            else if(vst&&vst.status==="local_ok")stHtml='<span class="pxarow-st ok">已保存</span>';
+            else if(vst&&vst.status==="expired")stHtml='<span class="pxarow-st exp">已过期</span>';
+            else if(vst&&vst.status==="network_error")stHtml='<span class="pxarow-st net">网络异常</span>';
+            else if(vst&&vst.status==="unsupported")stHtml='<span class="pxarow-st muted">不支持检测</span>';
+            if(verifyingKey===vKey1)stHtml='<span class="pxarow-st net">检测中…</span>';
+            var noteTxt=(a.note?String(a.note):"");
+            var dispName=noteTxt||String(a.nick||a.id);
+            var subTxt=noteTxt?("昵称："+String(a.nick||a.id)):"";
+            var delKey=(curGame||"")+":"+selCh.id+":"+a.id;
+            var isConfirm=(pxDelConfirm.key===delKey&&pxDelConfirm.until>Date.now());
+            return '<div class="pxarow'+(isActive?" isact":"")+'" data-pxaid="'+esc(a.id)+'">'+
+              '<div class="pxarow-top"><span class="pxarow-name">'+esc(dispName)+'</span>'+
+                (isActive?'<span class="pxarow-badge">生效中</span>':"")+stHtml+'</div>'+
+              (subTxt?'<div class="pxarow-sub">'+esc(subTxt)+'</div>':"")+
+              '<div class="pxarow-btns">'+
+                (isActive?'<button type="button" class="pxbtn" disabled>当前生效</button>':'<button type="button" class="pxbtn primary" data-act="pick_acct" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(a.id)+'">启用</button>')+
+                '<button type="button" class="pxbtn" data-act="px_note" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(a.id)+'" data-curnote="'+esc(noteTxt)+'" data-name="'+esc(dispName)+'">备注</button>'+
+                '<button type="button" class="pxbtn" data-act="verify" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(a.id)+'" data-name="'+esc(dispName)+'">验活</button>'+
+                '<button type="button" class="pxbtn danger'+(isConfirm?" confirm":"")+'" data-act="del_acct" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(a.id)+'" data-name="'+esc(dispName)+'">'+(isConfirm?"确认删除":"删除")+'</button>'+
+              '</div></div>';
+          }).join("")+'</div>';
+        html+='<div class="pxnote-tip">点「启用」才会切换游戏登录账号；点「验活」只检查对应账号，不影响当前正在用的账号。</div>';
         if(curAcct&&(selCh.id==="nearme_vivo"||selCh.id==="oppo"||selCh.id==="uc_platform")&&Array.isArray(curAcct.subAccounts)&&curAcct.subAccounts.length>1){
           html+='<div class="subrow"><select class="subsel" data-act="'+(selCh.id==="oppo"?"oppo_sub":(selCh.id==="nearme_vivo"?"vivo_sub":"uc_sub"))+'">'+
             curAcct.subAccounts.map(s=>'<option value="'+esc(s.subOpenId)+'"'+(s.subOpenId===curAcct.subOpenId?' selected':'')+'>小号：'+esc(s.nickName)+'</option>').join("")+
@@ -9100,7 +9374,9 @@ document.getElementById("list").addEventListener("click",e=>{
   if(act==="mode")setMode(id);
   else if(act==="focus_ch"){if(id){curSelCh=id;renderAll(lastState);}}
   else if(act==="pick_acct")selectAccount(b.dataset.ch,b.dataset.aid);
-  else if(act==="del_acct")removeAccount(b.dataset.ch,b.dataset.aid);
+  else if(act==="del_acct")pxConfirmRemove(b);
+  else if(act==="px_note")pxOpenNoteModal(b.dataset.ch,b.dataset.aid,b.dataset.curnote||"",b.dataset.name||"");
+  else if(act==="px_verify_all")pxVerifyAll(b.dataset.ch,b.dataset.name||b.dataset.ch);
   else if(act==="verify")verifyChannel(b.dataset.ch,b.dataset.aid,b.dataset.name||b.dataset.ch);
   else if(act==="qr")openQr(id,b.dataset.name||id);
   else if(act==="spoof")setSpoof(id);
@@ -9456,7 +9732,18 @@ refresh();
             return jsonReply(200, { ok: true, dismissedNotifyVersion: state.dismissedNotifyVersion });
         }
         if (path === "/api/verify") {
-            return jsonReply(200, await verifyChannelSession(state, gid, q.ch));
+            const chV = String(q.ch || "");
+            const aidV = q.aid !== undefined && q.aid !== null ? String(q.aid) : "";
+            return jsonReply(200, await verifyChannelAccountById(state, gid, chV, aidV));
+        }
+        if (path === "/api/account/note") {
+            const chN = String(q.ch || "");
+            const aidN = String(q.aid || "").trim();
+            if (!chN || !aidN) return jsonReply(200, { ok: false, error: "missing_param" });
+            const rN = setChannelAccountNote(gs, chN, aidN, q.note);
+            if (!rN.ok) return jsonReply(200, rN);
+            saveState(state);
+            return jsonReply(200, rN);
         }
         if (path === "/api/account/remove") {
             const ch = String(q.ch || "");
@@ -9777,9 +10064,9 @@ const DEVICE_SPOOF_PROFILES = {
         0x18,0xf0,0x7d,0xec,0x3a,0xdc,0x4d,0x20,0x79,0xee,0x5f,0x3e,0xd7,0xcb,0x39,0x48,
     ];
     const OUR_PLATFORM_ID = "quantumultx";
-    const SCRIPT_TAG = "QX-1350";
+    const SCRIPT_TAG = "QX-1351";
     const SCRIPT_PREFIX = "QX";
-    const RELEASE_CONFIG_REQUIRED = true;
+    const RELEASE_CONFIG_REQUIRED = false;
     const NAS_REMOTE_UPDATE_URL = "https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js";
     const GITHUB_FALLBACK_SCRIPT_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/quantumultx/netease-ios-all-channels.js";
     const SCRIPT_DOWNLOAD_URL = "https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js";
@@ -9787,6 +10074,19 @@ const DEVICE_SPOOF_PROFILES = {
     const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
     const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
     const SCRIPT_CHANGELOG = [
+{
+  "version": "1351",
+  "date": "2026-12-31",
+  "configRequired": false,
+  "items": [
+    "已存账号可以写备注了，大号小号一眼就能分清",
+    "每个已存账号独立按钮，启用、备注、验活、删除互不干扰",
+    "删除账号前需连点两次确认，避免手滑误删辛苦存的号",
+    "检查某个旧号是否过期不会顶掉当前正在用的账号",
+    "新增检查全部状态，逐个排查本渠道账号只标记不删号",
+    "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
+  ]
+},
             {
                       "version": "1350",
                       "date": "2026-12-31",
