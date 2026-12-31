@@ -1,4 +1,4 @@
-// 脚本版本 SR-1349
+// 脚本版本 SR-1350
 /**
  * NetEase iOS Multi-Game & Multi-Channel Switcher + Universal MPay QR Login (Shadowrocket)
  * SPDX-License-Identifier: GPL-3.0-only
@@ -48,7 +48,7 @@
     const PANEL_PATH = "/netease-panel";
     const PANEL_BASE = "https://mgbsdk.matrix.netease.com" + PANEL_PATH;
     const DEFAULT_GAME_ID = "ma75";
-    const SCRIPT_VERSION = "1349";
+    const SCRIPT_VERSION = "1350";
     const PLATFORM_ID = "shadowrocket";
     const PLATFORM_LABEL = "Shadowrocket";
     const VERSION_CHECK_ENDPOINTS = [
@@ -283,7 +283,7 @@
                 },
                 nearme_vivo: {
                     package_name: "com.netease.mrzh.vivo",
-                    sdk_version: "4.7.2.0",
+                    sdk_version: "4.9.1.0",
                 },
                 oppo: {
                     package_name: "com.netease.mrzh.nearme.gamecenter",
@@ -294,6 +294,14 @@
                     offer_id: "1106958946",
                     sdk_version: "2.2.2",
                 },
+                uc_platform: {
+                    uc_game_id: 833255,
+                    login_channel: "uc_platform",
+                    app_channel: "allysdk.uc_platform",
+                    version_code: 766,
+                    version_name: "5.0.766",
+                    sdk_version: "9.7.8.0",
+                    },
             },
         },
         h55: {
@@ -521,7 +529,8 @@
     const MPAY_CREATE_LOGIN_RE = /^https:\/\/service\.mkey\.163\.com\/mpay\/api\/qrcode\/create_login(?:\?[^#]*)?$/;
     const MPAY_QUERY_RE = /^https:\/\/service\.mkey\.163\.com\/mpay\/api\/qrcode\/query(?:\?[^#]*)?$/;
     const MPAY_EXCHANGE_TOKEN_RE = /^https:\/\/service\.mkey\.163\.com\/mpay\/api\/users\/login\/qrcode\/exchange_token(?:\?[^#]*)?$/;
-    const MPAY_USERS_API_RE = /^https:\/\/service\.mkey\.163\.com(\/mpay\/api\/users\/[^?#]*)(?:\?([^#]*))?$/i;
+    const MPAY_GAME_USER_RE = /^https:\/\/service\.mkey\.163\.com\/mpay\/games\/([^/?#]+)\/devices\/[^/?#]+\/users\/([^/?#]+)(?:\/(info|user_center|logout))?(?:\?[^#]*)?$/i;;
+        const MPAY_USERS_API_RE = /^https:\/\/service\.mkey\.163\.com(\/mpay\/api\/users\/[^?#]*)(?:\?([^#]*))?$/i;
 
     const HEX_SHA256_RE = /^[a-fA-F0-9]{64}$/;
     const BASE64_RE = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
@@ -994,7 +1003,7 @@
     }
 
     function makeEmptyGameState() {
-        return { activeMode: "ios", creds: {}, accounts: {}, pendingQr: {}, devices: {} };
+        return { activeMode: "ios", creds: {}, accounts: {}, pendingQr: {}, devices: {}, savedQrSauth: null, savedQrUsers: {} };
     }
 
     function getGameState(state, gameId) {
@@ -1161,6 +1170,7 @@
             games: {},
             pendingBridgeQr: null,
             pendingOppoWeb: null,
+            pendingVivoWeb: null,
             lastQrSauth: null,
             lastQrChannel: null,
             updateCache: null,
@@ -1184,6 +1194,8 @@
                         accounts: isPlainObject(g.accounts) ? g.accounts : {},
                         pendingQr: isPlainObject(g.pendingQr) ? g.pendingQr : {},
                         devices: isPlainObject(g.devices) ? g.devices : {},
+                        savedQrSauth: isPlainObject(g.savedQrSauth) ? g.savedQrSauth : null,
+                        savedQrUsers: isPlainObject(g.savedQrUsers) ? g.savedQrUsers : {},
                     };
                 }
             } else if (parsed.activeMode || isPlainObject(parsed.creds)) {
@@ -1194,6 +1206,8 @@
                     accounts: isPlainObject(parsed.accounts) ? parsed.accounts : {},
                     pendingQr: isPlainObject(parsed.pendingQr) ? parsed.pendingQr : {},
                     devices: isPlainObject(parsed.devices) ? parsed.devices : {},
+                    savedQrSauth: null,
+                    savedQrUsers: {},
                 };
             }
             return {
@@ -1203,6 +1217,7 @@
                 games,
                 pendingBridgeQr: isPlainObject(parsed.pendingBridgeQr) ? parsed.pendingBridgeQr : null,
                 pendingOppoWeb: isPlainObject(parsed.pendingOppoWeb) ? parsed.pendingOppoWeb : null,
+                pendingVivoWeb: isPlainObject(parsed.pendingVivoWeb) ? parsed.pendingVivoWeb : null,
                 lastQrSauth: isPlainObject(parsed.lastQrSauth) ? parsed.lastQrSauth : null,
                 lastQrChannel: isPlainObject(parsed.lastQrChannel) ? parsed.lastQrChannel : null,
                 updateCache: isPlainObject(parsed.updateCache) ? parsed.updateCache : null,
@@ -1740,7 +1755,12 @@
         const url = CHANNEL_COMMON.huawei.qrHost + "/DimensionalCode/getqrInfo?Version=" + CHANNEL_COMMON.huawei.ver +
             "&cVersion=HwID_5.3.0.312&blackScreen=0&appBrand=HUAWEI";
         const body = "version=53000&appID=com.huawei.hwid&loginChannel=7000700&reqClientType=701&confirmFlag=1&lang=zh_CN";
-        const res = await hwPost(url, body, "application/x-www-form-urlencoded; charset=UTF-8", {});
+        let res;
+        try {
+            res = await hwPost(url, body, "application/x-www-form-urlencoded; charset=UTF-8", {});
+        } catch (_) {
+            res = await hwPost(url, body, "application/x-www-form-urlencoded; charset=UTF-8", {});
+        }
         const data = JSON.parse(res.body || "{}");
         if (!data.qrToken || !data.content) {
             return { ok: false, error: "华为二维码获取失败 http=" + res.statusCode };
@@ -1763,6 +1783,7 @@
     }
 
     async function pollHuaweiQr(state, gameId) {
+        try {
         const gid = resolveGameId(gameId);
         const game = getGame(gid);
         const gs = getGameState(state, gid);
@@ -1773,7 +1794,12 @@
         if (!p || !p.qrToken) return { status: "expired", msg: "请先生成二维码" };
         const url = CHANNEL_COMMON.huawei.qrHost + "/DimensionalCode/async?Version=" + CHANNEL_COMMON.huawei.ver +
             "&cVersion=HwID_5.3.0.312&blackScreen=0&appBrand=HUAWEI";
-        const res = await hwPost(url, "qrToken=" + quoteStrict(p.qrToken), "application/x-www-form-urlencoded; charset=UTF-8", p.cookies);
+        let res;
+        try {
+            res = await hwPost(url, "qrToken=" + quoteStrict(p.qrToken), "application/x-www-form-urlencoded; charset=UTF-8", p.cookies);
+        } catch (_) {
+            return { status: "pending", code: "timeout" };
+        }
         p.cookies = res.cookies;
         let scan = {};
         try { scan = JSON.parse(res.body || "{}"); } catch (_) {}
@@ -1829,6 +1855,10 @@
         saveState(state);
         notify((game ? game.name : gid) + " 华为 登录成功", nick, "已切换当前模式为华为");
         return { status: "ok", nick };
+    
+        } catch (__netErr) {
+            return { status: "error", code: "retry", recoverable: true, msg: "网络波动，正在自动重试，请稍候" };
+        }
     }
 
     async function ensureHuaweiGameToken(cfg, cred, dev, needOpenId, forceRefresh) {
@@ -2178,14 +2208,20 @@
         const gs = getGameState(state, gid);
         const dev = ensureHonorDevice(state, gid);
         const hc = CHANNEL_COMMON.honor;
-        const res = await honorAccountPost("1", 0, "/DimensionalCode/getqrInfo", encodeForm({
+        const qrForm = encodeForm({
             version: hc.ifaceVer,
             appID: hc.accountAppId,
             loginChannel: "7000700",
             reqClientType: "701",
             confirmFlag: "1",
             lang: "zh_CN",
-        }), "application/x-www-form-urlencoded; charset=UTF-8", dev, {});
+        });
+        let res;
+        try {
+            res = await honorAccountPost("1", 0, "/DimensionalCode/getqrInfo", qrForm, "application/x-www-form-urlencoded; charset=UTF-8", dev, {});
+        } catch (_) {
+            res = await honorAccountPost("1", 0, "/DimensionalCode/getqrInfo", qrForm, "application/x-www-form-urlencoded; charset=UTF-8", dev, {});
+        }
         const info = JSON.parse(res.body || "{}");
         const content = String(info.content || "");
         const qIdx = content.indexOf("?");
@@ -2214,6 +2250,7 @@
     }
 
     async function pollHonorQr(state, gameId, confirmGrant) {
+        try {
         const gid = resolveGameId(gameId);
         const game = getGame(gid);
         const cfg = getChannelCfg(gid, "honor_sdk");
@@ -2259,11 +2296,16 @@
         }
         if (!p.qrToken) return { status: "expired", msg: "请先生成二维码" };
         const hc = CHANNEL_COMMON.honor;
-        const res = await honorAccountPost(
-            p.qrSiteID || "1", 0, "/DimensionalCode/async",
-            encodeForm({ qrToken: p.qrToken }),
-            "application/x-www-form-urlencoded; charset=UTF-8", dev, p.cookies
-        );
+        let res;
+        try {
+            res = await honorAccountPost(
+                p.qrSiteID || "1", 0, "/DimensionalCode/async",
+                encodeForm({ qrToken: p.qrToken }),
+                "application/x-www-form-urlencoded; charset=UTF-8", dev, p.cookies
+            );
+        } catch (_) {
+            return { status: "pending", code: "timeout" };
+        }
         p.cookies = res.cookies;
         let scan = {};
         try { scan = JSON.parse(res.body || "{}"); } catch (_) {}
@@ -2332,6 +2374,10 @@
         saveState(state);
         notify((game ? game.name : gid) + " 荣耀 登录成功", cred.nick, "已切换当前模式为荣耀");
         return { status: "ok", nick: cred.nick };
+    
+        } catch (__netErr) {
+            return { status: "error", code: "retry", recoverable: true, msg: "网络波动，正在自动重试，请稍候" };
+        }
     }
 
     async function prepareHonorSession(state, gameId) {
@@ -2628,54 +2674,80 @@ async function vivoFetchSubAccounts(cfg, cookies, extraInfo, packageName) {
 
     async function handleVivoCallbackResponse(qs) {
         const query = parseQuery(qs || "");
-        if (!query.openid) return doneOnce({});
-
-        const reqCookie = getHeader($request.headers, "Cookie");
         const state = loadState();
-        const gid = resolveGameId(state.redirectGame || state.panelGame);
+        const pendingWeb = isPlainObject(state.pendingVivoWeb) ? state.pendingVivoWeb : null;
+        const pwFresh = Boolean(pendingWeb && Date.now() - Number(pendingWeb.createdAt || 0) < 15 * 60 * 1000);
+        const shouldHandle = String(query._vpass || "") !== "1" && (Boolean(query.openid) || pwFresh);
+        if (!shouldHandle) { return doneOnce({}); }
+        const reqCookie = getHeader($request.headers, "Cookie") || "";
+        let cookies = parseCookieString((pendingWeb && pendingWeb.cookies) || "");
+        if (reqCookie) Object.assign(cookies, parseCookieString(reqCookie));
+        try { if (typeof globalThis.__vivoLastCb !== "undefined" && globalThis.__vivoLastCb && Date.now() - Number(globalThis.__vivoLastCb.ts || 0) < 10 * 60 * 1000 && !reqCookie && globalThis.__vivoLastCb.ck) { Object.assign(cookies, parseCookieString(globalThis.__vivoLastCb.ck)); } } catch (_) {}
+        try { cookies = mergeSetCookies(cookies, $response && $response.headers || {}); } catch (_) {}
+        const gid = resolveGameId((pendingWeb && pendingWeb.gameId) || state.redirectGame || state.panelGame);
         const game = getGame(gid);
         const cfg = getChannelCfg(gid, "nearme_vivo");
-        if (!cfg) {
-            return htmlResponseReply("<h3>当前游戏未配置 VIVO 渠道</h3><p><a href='" + PANEL_BASE + "?game=" + encodeURIComponent(gid) + "'>返回控制面板</a></p>");
-        }
-        let cookies = mergeSetCookies(parseCookieString(reqCookie), $response.headers || {});
+        if (!cfg) { return htmlResponseReply("<h3>当前游戏未配置 VIVO 渠道</h3><p><a href='" + PANEL_BASE + "?game=" + encodeURIComponent(gid) + "'>返回控制面板</a></p>"); }
         const retryCount = parseInt(query._vretry || "0", 10) || 0;
-        const info = await vivoFetchSubAccountsWithRetry(cfg, cookies);
-        if (!info.ok || !Array.isArray(info.data.subAccounts) || info.data.subAccounts.length === 0) {
-            log("vivo_subaccounts_fail", "gid=" + gid + " retry=" + retryCount + " http=" + info.http + " code=" + info.code + " cookies=" + Object.keys(cookies).length);
-            if (retryCount < 2) return htmlResponseReply(vivoRetryHtml(retryCount + 1));
-            return htmlResponseReply(vivoFailHtml(gid, info));
+        const pkgName = String(query.packageName || "");
+        if (isPlainObject(state.pendingVivoWeb)) { state.pendingVivoWeb.cookies = serializeCookies(cookies); } else { state.pendingVivoWeb = { gameId: gid, createdAt: Date.now(), cookies: serializeCookies(cookies) }; }
+        saveState(state);
+
+        let info = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+                info = await vivoFetchSubAccounts(cfg, cookies, null, pkgName);
+            } catch (eGet) {
+                info = { ok: false, http: 0, code: null, msg: String((eGet && eGet.message) || eGet || "网络异常"), cookies };
+            }
+            cookies = (info && info.cookies) || cookies;
+            if (info && info.ok && info.data && Array.isArray(info.data.subAccounts) && info.data.subAccounts.length > 0) break;
+            if (attempt < 2) await vivoSleep(350);
         }
-        cookies = info.cookies;
+        if (!info || !info.ok || !info.data || !Array.isArray(info.data.subAccounts)) {
+            log("vivo_subaccounts_fail", "gid=" + gid + " retry=" + retryCount + " http=" + (info && info.http) + " code=" + (info && info.code) + " cookies=" + Object.keys(cookies).length);
+            if (retryCount < 2) { return htmlResponseReply(vivoRetryHtml(retryCount + 1)); }
+            return htmlResponseReply(vivoFailHtml(gid, info || {}));
+        }
         const subs = info.data.subAccounts.map((s) => ({
-            subOpenId: String(s.subOpenId || ""),
-            nickName: String(s.nickName || "默认帐号"),
+            subOpenId: String((s && s.subOpenId) || ""),
+            nickName: String((s && s.nickName) || "默认帐号"),
         })).filter((s) => s.subOpenId);
         if (subs.length === 0) {
-            return htmlResponseReply("<h3>未找到可用的 VIVO 小号</h3><p><a href='" + PANEL_BASE + "?game=" + encodeURIComponent(gid) + "'>返回控制面板</a></p>");
+            if (retryCount < 2) { return htmlResponseReply(vivoRetryHtml(retryCount + 1)); }
+            return htmlResponseReply(vivoFailHtml(gid, { http: info.http || 200, code: info.code !== undefined ? info.code : 0, msg: "未获取到可用的小号列表，请重新登录" }));
         }
 
         const gs = getGameState(state, gid);
-        const openId = String(info.data.openId || query.openid);
+        const openId = String((info.data && info.data.openId) || query.openid || "");
         const prev = findChannelCredById(gs, "nearme_vivo", openId) || {};
-        const chosen = subs.find((s) => s.subOpenId === prev.subOpenId) || subs[0];
+        const chosen = subs.find((s) => s.subOpenId === String(query.subOpenId || prev.subOpenId || "")) || subs[0];
         let useRes = { ok: false, openToken: "", cookies };
-        try {
-            useRes = await vivoUseSubAccount(cfg, cookies, chosen.subOpenId, info.extraInfo || "", info.packageName || "");
-            if (!useRes.ok) {
-                await vivoSleep(300);
-                useRes = await vivoUseSubAccount(cfg, useRes.cookies || cookies, chosen.subOpenId, info.extraInfo || "", info.packageName || "");
+        for (let uTry = 0; uTry < 3; uTry++) {
+            try {
+                useRes = await vivoUseSubAccount(cfg, cookies, chosen.subOpenId, info.extraInfo || "", info.packageName || cfg.package_name || "");
+            } catch (eUse) {
+                useRes = { ok: false, openToken: "", http: 0, code: null, cookies };
             }
-        } catch (_) {}
-        cookies = useRes.cookies || cookies;
+            cookies = useRes.cookies || cookies;
+            if (useRes && useRes.ok && useRes.openToken) break;
+            if (uTry < 2) await vivoSleep(300);
+        }
+        if (!useRes || !useRes.ok || !useRes.openToken) {
+            log("vivo_use_fail", "gid=" + gid + " sub=" + chosen.subOpenId + " http=" + (useRes && useRes.http) + " code=" + (useRes && useRes.code));
+            if (isPlainObject(state.pendingVivoWeb)) { state.pendingVivoWeb.cookies = serializeCookies(cookies); }
+            saveState(state);
+            if (retryCount < 2) { return htmlResponseReply(vivoRetryHtml(retryCount + 1)); }
+            return htmlResponseReply(vivoFailHtml(gid, { http: (useRes && useRes.http) || 0, code: useRes && useRes.code !== undefined ? useRes.code : null, msg: "换取小号登录凭证失败，请重新登录" }));
+        }
 
         const cred = {
             openId,
             nick: String(info.data.nickName || "") + "-" + chosen.nickName,
             subOpenId: chosen.subOpenId,
-            openToken: useRes.ok ? useRes.openToken : "",
+            openToken: String(useRes.openToken),
             extraInfo: info.extraInfo || "",
-            packageName: info.packageName || "",
+            packageName: info.packageName || cfg.package_name || "",
             subAccounts: subs,
             cookies,
             updatedAt: Date.now(),
@@ -2683,8 +2755,10 @@ async function vivoFetchSubAccounts(cfg, cookies, extraInfo, packageName) {
         saveChannelCred(gs, "nearme_vivo", cred);
         gs.activeMode = "nearme_vivo";
         state.panelGame = gid;
+        state.redirectGame = gid;
+        state.pendingVivoWeb = null;
         saveState(state);
-        notify((game ? game.name : gid) + " VIVO 登录成功", cred.nick, "共 " + subs.length + " 个小号，可在面板切换");
+        try { notify((game ? game.name : gid) + " VIVO 登录成功", cred.nick, "共 " + subs.length + " 个小号，可在面板切换"); } catch (_) {}
         return htmlRedirectInResponse(PANEL_BASE + "?game=" + encodeURIComponent(gid) + "&msg=vivo_ok", "VIVO 登录成功");
     }
 
@@ -5833,16 +5907,24 @@ async function vivoFetchSubAccounts(cfg, cookies, extraInfo, packageName) {
         const dev = await ucInitConfig(state, gid, false);
         const res = await ucCallApi(cfg, dev, "unifiedAccount.sendSmsCode", { mobile: m, countryCode: cc });
         const st = (res && res.state) || {};
-        if (Number(st.code) === 1) return { ok: true };
+        const sc1 = Number(st.code);
+        if (sc1 === 1) return { ok: true };
+        if (sc1 === 112 || sc1 === 113 || sc1 === 213) {
+            return { ok: false, error: "触发九游安全风控(code=" + sc1 + ")，暂不支持自动过验，请稍后重试" };
+        }
         // If SI or key expired, re-init once and retry
-        if (Number(st.code) !== 1 && dev.si) {
+        if (sc1 !== 1 && dev.si) {
             dev.rsaVer = CHANNEL_COMMON.uc.initRsaVer;
             dev.rsaPubKeyB64 = CHANNEL_COMMON.uc.initRsaPubKeyB64;
             dev.si = "";
             await ucInitConfig(state, gid, true);
             const retry = await ucCallApi(cfg, dev, "unifiedAccount.sendSmsCode", { mobile: m, countryCode: cc });
             const st2 = (retry && retry.state) || {};
-            if (Number(st2.code) === 1) return { ok: true };
+            const sc2 = Number(st2.code);
+            if (sc2 === 1) return { ok: true };
+            if (sc2 === 112 || sc2 === 113 || sc2 === 213) {
+                return { ok: false, error: "触发九游安全风控(code=" + sc2 + ")，暂不支持自动过验，请稍后重试" };
+            }
             return { ok: false, error: String(st2.msg || ("发送失败 code=" + st2.code)) };
         }
         return { ok: false, error: String(st.msg || ("发送失败 code=" + st.code)) };
@@ -6066,6 +6148,9 @@ async function vivoFetchSubAccounts(cfg, cookies, extraInfo, packageName) {
             notify((game ? game.name : gid) + " 九游 登录成功", nick, tip);
             return { ok: true, nick };
         }
+        if (sc === 112 || sc === 113 || sc === 213) {
+            return { ok: false, error: "触发九游安全风控(code=" + sc + ")，暂不支持自动过验，请稍后重试" };
+        }
         return { ok: false, error: String(st.msg || ("登录失败 code=" + st.code)) };
     }
 
@@ -6138,6 +6223,8 @@ async function vivoFetchSubAccounts(cfg, cookies, extraInfo, packageName) {
         if (!cred.sid || !cred.accountId) return null;
         return {
             channel: "uc_platform",
+            loginChannel: String(cfg.login_channel || "uc_platform"),
+            appChannel: String(cfg.app_channel || "uc_platform"),
             sdkVersion: cfg.sdk_version,
             uid: String(cred.accountId),
             session: String(cred.sid),
@@ -7556,7 +7643,14 @@ async function vivoFetchSubAccounts(cfg, cookies, extraInfo, packageName) {
     function handleMpayExchangeTokenResponse() {
         const url = String($request.url || "");
         const bodyStr = typeof $request.body === "string" ? $request.body : "";
-        const reqGameId = shortMpayGameId(getUrlQueryParam(url, "jf_game_id") || getUrlQueryParam(url, "game_id"));
+        const bodyQ = bodyStr ? parseQuery(bodyStr) : {};
+        const reqGameId = shortMpayGameId(
+            getUrlQueryParam(url, "jf_game_id") ||
+            getUrlQueryParam(url, "game_id") ||
+            bodyQ.jf_game_id ||
+            bodyQ.game_id ||
+            ""
+        );
         const statusCode = getResponseStatus($response);
         const rawBody = typeof $response.body === "string" ? $response.body : "";
         const respHdrs = ($response && $response.headers) || {};
@@ -7610,13 +7704,14 @@ async function vivoFetchSubAccounts(cfg, cookies, extraInfo, packageName) {
                 const u = isPlainObject(obj && obj.user) ? obj.user : null;
                 const ch = u ? String(u.login_channel || "") : "";
                 const reqGs = reqGameId && getGame(reqGameId) ? getGameState(state, reqGameId) : null;
-                const allowQrCapture = !reqGs || reqGs.activeMode !== "ios";
+                const allowQrCapture = !reqGs || reqGs.activeMode !== "ios" || Boolean(state.qrRemember);
                 if (ch) {
                     diag += " ch=" + ch;
                     state.lastQrChannel = { gameId: reqGameId || "", channel: ch, createdAt: Date.now() };
                     if (ch === "netease") state.lastQrSauth = null;
                     saveState(state);
                 }
+                let qrDisplayLabel = "";
                 if (ch && ch !== "netease" && allowQrCapture) {
                     const pcExt = isPlainObject(u.pc_ext_info) ? u.pc_ext_info : {};
                     const topExt = isPlainObject(obj.ext_info) ? obj.ext_info : {};
@@ -7632,7 +7727,62 @@ async function vivoFetchSubAccounts(cfg, cookies, extraInfo, packageName) {
                         fmt = dec.fmt;
                     }
                     if (sauthObj) {
-                        state.lastQrSauth = { gameId: reqGameId || "", channel: ch, sauth: sauthObj, createdAt: Date.now() };
+                        const effGid =
+                            (reqGameId && getGame(reqGameId) ? reqGameId : "") ||
+                            shortMpayGameId(sauthObj.gameid || topExt.src_jf_game_id || topExt.from_game_id || topExt.src_game_id || "");
+                        const targetGs = effGid && getGame(effGid) ? getGameState(state, effGid) : reqGs;
+                        const savedUid = String(sauthObj.sdkuid || u.id || "");
+                        const chNameMap = {
+                            nearme_vivo: "VIVO", oppo: "OPPO", huawei: "华为", honor_sdk: "荣耀",
+                            harmony: "鸿蒙", xiaomi_app: "小米", bilibili_sdk: "B站", uc_platform: "九游",
+                            "4399com": "4399", myapp: "应用宝", kuaishou_new: "快手", "233leyuan": "233乐园",
+                            "360_assistant": "360", flyme: "魅族", lenovo_open: "联想", baidu: "百度",
+                            coolpad_sdk: "酷派", gionee: "金立", nubia: "努比亚", nubia_2: "努比亚",
+                            blackshark_sdk: "黑鲨", douyin: "抖音", toutiao_sdk: "头条", sogou: "搜狗",
+                            guopan: "果盘", appchina: "应用汇", dangle: "当乐", "52tt": "TT语音",
+                        };
+                        const uidTail = savedUid.length >= 4 ? ("(" + savedUid.slice(-4) + ")") : "";
+                        qrDisplayLabel = (chNameMap[ch] || ch) + "扫码" + uidTail;
+                        const qrExt = isPlainObject(obj.ext_info) ? Object.assign({}, obj.ext_info, { is_remember: true }) : { is_remember: true };
+                        const qrUser = Object.assign({
+                            login_type: 17,
+                            account: ch + "_" + savedUid,
+                            client_username: qrDisplayLabel,
+                            display_username: qrDisplayLabel,
+                            nickname: qrDisplayLabel,
+                            avatar: "",
+                            bind_user_id: "",
+                            need_aas: 0,
+                            need_mask: 0,
+                            realname_status: 2,
+                            realname_verify_status: 2,
+                            verify_status: 0,
+                            mobile_bind_status: 0,
+                            related_login_status: 0,
+                            detect_is_new_user: false,
+                            is_new: false,
+                        }, u);
+                        if (!qrUser.login_type) qrUser.login_type = 17;
+                        const rec = {
+                            gameId: effGid || reqGameId || "",
+                            channel: ch,
+                            uid: savedUid,
+                            sauth: sauthObj,
+                            qrUser,
+                            qrExtInfo: qrExt,
+                            createdAt: Date.now(),
+                        };
+                        state.lastQrSauth = rec;
+                        if (targetGs && Boolean(state.qrRemember) && savedUid) {
+                            if (!isPlainObject(targetGs.savedQrUsers)) targetGs.savedQrUsers = {};
+                            targetGs.savedQrUsers[savedUid] = rec;
+                            const uids = Object.keys(targetGs.savedQrUsers);
+                            if (uids.length > 10) {
+                                uids.sort((a, b) => Number((targetGs.savedQrUsers[a] && targetGs.savedQrUsers[a].createdAt) || 0) - Number((targetGs.savedQrUsers[b] && targetGs.savedQrUsers[b].createdAt) || 0));
+                                while (uids.length > 10) delete targetGs.savedQrUsers[uids.shift()];
+                            }
+                            targetGs.savedQrSauth = rec;
+                        }
                         saveState(state);
                         diag += " capturedSauth(" + fmt + ",ver=" + String(sauthObj.sdk_version || "") + ",sLen=" + String(sauthObj.sessionid || "").length + ")";
                     } else {
@@ -7645,6 +7795,14 @@ async function vivoFetchSubAccounts(cfg, cookies, extraInfo, packageName) {
                     obj.ext_info.is_remember = true;
                     if (isPlainObject(u.pc_ext_info)) {
                         u.pc_ext_info.is_remember = true;
+                    }
+                    if (ch && ch !== "netease") {
+                        if (!u.login_type) u.login_type = 17;
+                        if (qrDisplayLabel) {
+                            if (!u.display_username) u.display_username = qrDisplayLabel;
+                            if (!u.client_username) u.client_username = qrDisplayLabel;
+                            if (!u.nickname) u.nickname = qrDisplayLabel;
+                        }
                     }
                     modifiedBody = JSON.stringify(obj);
                     diag += " qrRem=1";
@@ -7755,7 +7913,85 @@ async function vivoFetchSubAccounts(cfg, cookies, extraInfo, packageName) {
         return parts.join("&");
     }
 
-    async function handleUniSauthRequest(match) {
+    function findSavedQrUser(gs, uid) {
+        if (!isPlainObject(gs) || !uid) return null;
+        const key = String(uid);
+        if (isPlainObject(gs.savedQrUsers) && isPlainObject(gs.savedQrUsers[key]) && isPlainObject(gs.savedQrUsers[key].sauth)) {
+            return gs.savedQrUsers[key];
+        }
+        if (isPlainObject(gs.savedQrSauth) && isPlainObject(gs.savedQrSauth.sauth) && String(gs.savedQrSauth.uid || "") === key) {
+            return gs.savedQrSauth;
+        }
+        return null;
+    }
+
+        function parseJwtExp(tok) {
+        if (typeof tok !== "string") return 0;
+        const parts = tok.split(".");
+        if (parts.length !== 3) return 0;
+        try {
+            let b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+            while (b64.length % 4) b64 += "=";
+            const obj = JSON.parse(base64DecodeUtf8(b64));
+            return Number(obj && obj.exp) || 0;
+        } catch (_) {
+            return 0;
+        }
+    }
+
+        async function refreshNeteaseQrAccessToken(gameProfile, sauthUrl, pathGameId, refreshToken) {
+        if (!gameProfile || !gameProfile.sign_key || !refreshToken) return "";
+        const m = /^(https:\/\/[^/]+)(\/[^/]+\/sdk)\/uni_sauth/.exec(String(sauthUrl || ""));
+        if (!m) return "";
+        const refreshPath = m[2] + "/iam/oauth2/refresh";
+        const refreshUrl = m[1] + refreshPath;
+        const body = JSON.stringify({ refresh_token: String(refreshToken) });
+        const ts = String(Math.floor(Date.now() / 1000));
+        const nonce = randomHex(32).toUpperCase();
+        const sign = hmacSha256Hex(gameProfile.sign_key, "POST" + refreshPath + body + "\n" + ts + "\n" + nonce);
+        const resp = await fetchDirect(refreshUrl, "POST", {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            "X-Gas-Timestamp": ts,
+            "X-Gas-Nonce": nonce,
+            "X-Client-Sign": sign,
+            "X-Common-SDK": "ios=2.9.3",
+        }, body);
+        let d = {};
+        try { d = JSON.parse(resp.body || "{}"); } catch (_) {}
+        const tok =
+            (typeof d.access_token === "string" && d.access_token) ||
+            (isPlainObject(d.data) && typeof d.data.access_token === "string" && d.data.access_token) ||
+            (isPlainObject(d.oauth2) && typeof d.oauth2.access_token === "string" && d.oauth2.access_token) ||
+            "";
+        log("mpay oauth2_refresh", "game=" + pathGameId + " http=" + resp.statusCode + " code=" + String(d.code) + " hasTok=" + Boolean(tok));
+        if (Number(resp.statusCode) === 200 && (d.code === 200 || d.code === "200") && tok) {
+            return tok;
+        }
+        return "";
+    }
+
+        function handleMpayGameUserRequest(rawGameId, uid, subPath) {
+        const sid = shortMpayGameId(rawGameId);
+        const game = getGame(sid);
+        if (!game || !uid) return doneOnce({});
+        const state = loadState();
+        if (!state.qrRemember) return doneOnce({});
+        const gs = getGameState(state, sid);
+        const saved = findSavedQrUser(gs, uid);
+        if (!saved || !isPlainObject(saved.qrUser)) return doneOnce({});
+        if (gs.activeMode !== "official" || isQrBridgeReady(state, sid)) return doneOnce({});
+        const sub = String(subPath || "").toLowerCase();
+        log("mpay game_user_persist", "game=" + sid + " ch=" + String(saved.channel || "") + " uid=" + uid + (sub ? " sub=" + sub : ""));
+        if (sub === "logout") return jsonReply(200, { code: 0 });
+        if (sub === "user_center") return jsonReply(200, { code: 0, user: saved.qrUser, entry_list: [], buttons: [] });
+        return jsonReply(200, {
+            user: saved.qrUser,
+            ext_info: isPlainObject(saved.qrExtInfo) ? saved.qrExtInfo : { is_remember: true },
+        });
+    }
+
+        async function handleUniSauthRequest(match) {
         const pathGameId = match[2] || "";
         const planKey = SAUTH_PLAN_PREFIX + pathGameId;
         const headers = Object.assign({}, $request.headers || {});
@@ -7806,6 +8042,13 @@ async function vivoFetchSubAccounts(cfg, cookies, extraInfo, packageName) {
             Date.now() - Number(state.lastQrSauth.createdAt || 0) < 30000
                 ? state.lastQrSauth
                 : null;
+        const savedQrCand = Boolean(state.qrRemember) ? findSavedQrUser(gs, payload.sdkuid || "") : null;
+        const savedQrSauth =
+            savedQrCand &&
+            (!payload.login_channel || payload.login_channel === "netease" || payload.login_channel === savedQrCand.channel)
+                ? savedQrCand
+                : null;
+        const activeQrSauth = recentQrSauth || savedQrSauth;
         const recentNeteaseQr = recentQrCh === "netease";
         const useSimBridge = Boolean(gameProfile.use_simulator_bridge) && mode !== "douyin";
         const staleSimulator = useSimBridge && payload.login_channel === "netease_simulator";
@@ -7822,7 +8065,7 @@ async function vivoFetchSubAccounts(cfg, cookies, extraInfo, packageName) {
         }
         const isScannedThirdParty =
             mode === "official" &&
-            (Boolean(recentQrSauth) ||
+            (Boolean(activeQrSauth) ||
                 (payload.platform === "ios" && Boolean(payload.login_channel) && payload.login_channel !== "netease"));
 
         // Mode: 网易官服iOS (keep native iOS, do not rewrite to Android)
@@ -7913,11 +8156,28 @@ async function vivoFetchSubAccounts(cfg, cookies, extraInfo, packageName) {
         // Channel Modes (either panel-managed channel, OR normal QR scan of a 3rd-party Android channel in official mode)
         let session = null;
         if (mode === "official" && isScannedThirdParty) {
-            const sq = recentQrSauth ? recentQrSauth.sauth : null;
-            const ch = String((recentQrSauth && recentQrSauth.channel) || (sq && sq.login_channel) || payload.login_channel || "");
+            const sq = activeQrSauth ? Object.assign({}, activeQrSauth.sauth) : null;
+            const ch = String((activeQrSauth && activeQrSauth.channel) || (sq && sq.login_channel) || payload.login_channel || "");
             if (recentQrSauth) {
                 state.lastQrSauth = null;
                 saveState(state);
+            } else if (savedQrSauth && sq && savedQrSauth.refreshToken) {
+                const nowSec = Math.floor(Date.now() / 1000);
+                const tokExp = parseJwtExp(sq.access_token);
+                const refExp = parseJwtExp(savedQrSauth.refreshToken);
+                if ((!refExp || nowSec < refExp - 60) && (!tokExp || nowSec >= tokExp - 43200)) {
+                    try {
+                        const newTok = await refreshNeteaseQrAccessToken(gameProfile, $request.url, pathGameId, savedQrSauth.refreshToken);
+                        if (newTok) {
+                            sq.access_token = newTok;
+                            savedQrSauth.sauth = Object.assign({}, savedQrSauth.sauth, { access_token: newTok });
+                            savedQrSauth.refreshedAt = Date.now();
+                            saveState(state);
+                        }
+                    } catch (err) {
+                        log("mpay oauth2_refresh_err", formatErr(err));
+                    }
+                }
             }
             const extraReq = {};
             const extraSeed = {};
@@ -8079,6 +8339,8 @@ async function vivoFetchSubAccounts(cfg, cookies, extraInfo, packageName) {
             injectPlatformProp: Boolean(gameProfile.inject_platform_prop),
             useSimulatorBridge: useSimBridge,
             diag: session.diag,
+            savedQrUid: (!recentQrSauth && savedQrSauth) ? String(savedQrSauth.uid || "") : "",
+            qrRefreshUid: (Boolean(state.qrRemember) && activeQrSauth && activeQrSauth.uid) ? String(activeQrSauth.uid) : "",
             seedObj,
         });
 
@@ -8195,12 +8457,31 @@ async function vivoFetchSubAccounts(cfg, cookies, extraInfo, packageName) {
         try {
             const respObj = JSON.parse(rawBody);
             resInfo += ",code=" + String(respObj && respObj.code);
+            if (plan.savedQrUid && isPlainObject(respObj) && (respObj.code === 401 || respObj.code === "401")) {
+                const st = loadState();
+                const g = getGameState(st, pathGameId);
+                if (isPlainObject(g.savedQrUsers)) delete g.savedQrUsers[plan.savedQrUid];
+                if (isPlainObject(g.savedQrSauth) && String(g.savedQrSauth.uid || "") === plan.savedQrUid) g.savedQrSauth = null;
+                saveState(st);
+                log("mpay saved_qr_expired", "game=" + pathGameId + " uid=" + plan.savedQrUid);
+            }
             if (isPlainObject(respObj) && respObj.code !== 200 && respObj.code !== "200") {
                 const errMsg = respObj.status || respObj.msg || respObj.message || respObj.reason || "";
                 if (errMsg) resInfo += ",msg=" + String(errMsg);
             }
             if (statusCode === 200 && isPlainObject(respObj) && (respObj.code === 200 || respObj.code === "200")) {
                 const loginObj = JSON.parse(base64DecodeUtf8(respObj.unisdk_login_json));
+                if (plan.qrRefreshUid && isPlainObject(loginObj) && isPlainObject(loginObj.oauth2) && typeof loginObj.oauth2.refresh_token === "string" && loginObj.oauth2.refresh_token) {
+                    const st = loadState();
+                    const g = getGameState(st, pathGameId);
+                    const rec = findSavedQrUser(g, plan.qrRefreshUid);
+                    if (rec) {
+                        rec.refreshToken = loginObj.oauth2.refresh_token;
+                        rec.refreshUpdatedAt = Date.now();
+                        saveState(st);
+                        log("mpay saved_qr_rt", "game=" + pathGameId + " uid=" + plan.qrRefreshUid);
+                    }
+                }
                 if (isPlainObject(loginObj) && isPlainObject(plan.seedObj)) {
                     const seedJson = JSON.stringify(plan.seedObj);
                     const finalUid = String(loginObj.sdkuid || plan.uid);
@@ -9332,12 +9613,13 @@ refresh();
             return htmlReply("HTTP/1.1 200 OK", renderPanelHtml());
         }
         if (path === "/start/4399com") return start4399Login(state, gid);
-        if (path === "/start/nearme_vivo") {
+        if (path === "/start/nearme_vivo" || path === "/vivo-login") {
             if (!getChannelCfg(gid, "nearme_vivo")) {
                 return htmlReply("HTTP/1.1 200 OK", "<h3>当前游戏未配置 VIVO 渠道</h3><p><a href='" + PANEL_PATH + "?game=" + encodeURIComponent(gid) + "'>返回控制面板</a></p>");
             }
             state.panelGame = gid;
             state.redirectGame = gid;
+            state.pendingVivoWeb = { gameId: gid, createdAt: Date.now(), cookies: "" };
             saveState(state);
             return redirectReply(CHANNEL_COMMON.vivo.loginUrl);
         }
@@ -9660,6 +9942,9 @@ refresh();
         const mpayUsersMatch = MPAY_USERS_API_RE.exec(url);
         if (mpayUsersMatch) return handleMpayUsersApiRequest(mpayUsersMatch[1] || "", mpayUsersMatch[2] || "");
 
+        const mpayGameUserMatch = MPAY_GAME_USER_RE.exec(url);
+        if (mpayGameUserMatch) return handleMpayGameUserRequest(mpayGameUserMatch[1] || "", mpayGameUserMatch[2] || "", mpayGameUserMatch[3] || "");
+
         const sauthMatch = SAUTH_RE.exec(url);
         if (sauthMatch) return handleUniSauthRequest(sauthMatch);
 
@@ -9764,9 +10049,9 @@ const DEVICE_SPOOF_PROFILES = {
         0x18,0xf0,0x7d,0xec,0x3a,0xdc,0x4d,0x20,0x79,0xee,0x5f,0x3e,0xd7,0xcb,0x39,0x48,
     ];
     const OUR_PLATFORM_ID = "shadowrocket";
-    const SCRIPT_TAG = "SR-1349";
+    const SCRIPT_TAG = "SR-1350";
     const SCRIPT_PREFIX = "SR";
-    const RELEASE_CONFIG_REQUIRED = false;
+    const RELEASE_CONFIG_REQUIRED = true;
     const NAS_REMOTE_UPDATE_URL = "https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js";
     const GITHUB_FALLBACK_SCRIPT_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/shadowrocket/netease-ios-all-channels.js";
     const SCRIPT_DOWNLOAD_URL = "https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js";
@@ -9774,6 +10059,20 @@ const DEVICE_SPOOF_PROFILES = {
     const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
     const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
     const SCRIPT_CHANGELOG = [
+            {
+                      "version": "1350",
+                      "date": "2026-12-31",
+                      "configRequired": true,
+                      "items": [
+                                "修复华为扫码登录等待一会儿就报超时错误、自动中断的问题",
+                                "合入作者新版，修复荣耀扫码偶发卡死与九游风控提示",
+                                "新增第三方扫码记住账号和自动续期，扫码后不用反复扫",
+                                "修复 VIVO 网页登录授权后回不到面板或提示登录成功却进不去",
+                                "明日之后新增九游渠道入口并更新 VIVO 适配，OPPO 保持不变",
+                                "本次拦截规则有更新，请重新下载并导入配置文件"
+                      ]
+            },
+            
   {
     "version": "1349",
     "date": "2026-12-31",
