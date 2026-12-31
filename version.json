@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "1353",
-  "notifyVersion": "1353",
-  "configVersion": "1350",
-  "configRequired": false,
-  "updatedAt": "2026-12-31",
-  "summary": "本次只更新脚本：去掉重复的验活按钮，保留右上角原版刷新，点同步脚本即可生效",
+  "version": "1354",
+  "notifyVersion": "1354",
+  "configVersion": "1354",
+  "configRequired": true,
+  "updatedAt": "2027-01-01",
+  "summary": "新增九游登录二次安全验证与扫码缓存续期加固、完善明日之后九游适配；因新增验证拦截规则，需重新导入一次配置文件（无需新增 MITM 域名）",
   "versions": {
-    "proxypin": "QQ-1353",
-    "quantumultx": "QX-1353",
-    "shadowrocket": "SR-1353",
-    "loon": "LN-1353"
+    "proxypin": "QQ-1354",
+    "quantumultx": "QX-1354",
+    "shadowrocket": "SR-1354",
+    "loon": "LN-1354"
   },
   "urls": {
     "proxypin": {
@@ -31,6 +31,19 @@
     }
   },
   "changelog": [
+    {
+      "version": "1354",
+      "date": "2027-01-01",
+      "configRequired": true,
+      "items": [
+        "九游短信登录触发风控时，自动弹出官方安全验证页",
+        "验证通过后自动接着发短信或登录，不用手动重来",
+        "修复扫码缓存偶发提前失效或被误清理的问题",
+        "扫码凭证失效时会先自动续期重试，尽量不让你重扫",
+        "明日之后九游渠道补齐安卓平台标识，进服更稳",
+        "本次新增九游验证拦截规则，请点通知重新导入配置"
+      ]
+    },
     {
       "version": "1353",
       "date": "2026-12-31",
