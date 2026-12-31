@@ -1,4 +1,4 @@
-// 脚本版本 LN-1352
+// 脚本版本 LN-1353
 /**
  * NetEase iOS Multi-Game & Multi-Channel Switcher + Universal MPay QR Login (Loon)
  * SPDX-License-Identifier: GPL-3.0-only
@@ -49,7 +49,7 @@
     const PANEL_PATH = "/netease-panel";
     const PANEL_BASE = "https://mgbsdk.matrix.netease.com" + PANEL_PATH;
     const DEFAULT_GAME_ID = "ma75";
-    const SCRIPT_VERSION = "1352";
+    const SCRIPT_VERSION = "1353";
     const PLATFORM_ID = "loon";
     const PLATFORM_LABEL = "Loon";
     const VERSION_CHECK_ENDPOINTS = [
@@ -9562,7 +9562,6 @@ html+='<div class="detail"><div class="dhead"><div class="dtitle">'+esc(selCh.na
           '<button type="button" class="adel" title="'+(isDelC?'再点一次确认移除':'移除当前选中账号')+'" data-act="del_acct" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(pickAid)+'" data-name="'+esc(pkName)+'"'+(isDelC?' style="background:var(--danger-bg);color:var(--danger);border-color:rgba(217,45,32,.45)"':'')+'>&times;</button></div>'+
           '<div class="btns" data-pxbar="1" style="margin-top:8px;justify-content:flex-start;gap:8px">'+
           '<button type="button" class="sm ghost" data-act="px_note" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(pickAid)+'" data-curnote="'+esc(pkNote)+'" data-name="'+esc(pkName)+'">备注</button>'+
-          '<button type="button" class="sm ghost" data-act="verify" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(pickAid)+'" data-name="'+esc(pkName)+'">验活</button>'+
           pkStHtml+
           '<button type="button" class="sm ghost" data-act="px_verify_all" data-ch="'+esc(selCh.id)+'" data-name="'+esc(selCh.name)+'" style="margin-left:auto;color:var(--accent)">'+(pxBulkBusy&&pxBulkCh===selCh.id?'保活中 '+pxBulkIdx+'/'+pxBulkTotal+'(点停)':'批量保活')+'</button>'+
           '</div>';
@@ -10306,7 +10305,7 @@ const DEVICE_SPOOF_PROFILES = {
         0x18,0xf0,0x7d,0xec,0x3a,0xdc,0x4d,0x20,0x79,0xee,0x5f,0x3e,0xd7,0xcb,0x39,0x48,
     ];
     const OUR_PLATFORM_ID = "loon";
-    const SCRIPT_TAG = "LN-1352";
+    const SCRIPT_TAG = "LN-1353";
     const SCRIPT_PREFIX = "LN";
     const RELEASE_CONFIG_REQUIRED = false;
     const NAS_REMOTE_UPDATE_URL = "https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js";
@@ -10316,6 +10315,20 @@ const DEVICE_SPOOF_PROFILES = {
     const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
     const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
     const SCRIPT_CHANGELOG = [
+{
+  "version": "1353",
+  "date": "2026-12-31",
+  "configRequired": false,
+  "items": [
+    "去掉重复的验活按钮，只保留右上角原版刷新按钮",
+    "下拉选号不顶当前号，点启用才会切换登录账号",
+    "已存账号换回原版下拉框样式，保留液态玻璃质感",
+    "备注功能照旧保留，填好的备注直接显示在下拉框里",
+    "保活验活和批量保活继续保留，选中旧号也不会顶号",
+    "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
+  ]
+},
+
 {
   "version": "1352",
   "date": "2026-12-31",
