@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "1352",
-  "notifyVersion": "1352",
+  "version": "1353",
+  "notifyVersion": "1353",
   "configVersion": "1350",
   "configRequired": false,
   "updatedAt": "2026-12-31",
-  "summary": "本次只更新脚本：账号界面恢复原版液态玻璃下拉框样式，保留备注与保活功能，点同步脚本即可生效",
+  "summary": "本次只更新脚本：去掉重复的验活按钮，保留右上角原版刷新，点同步脚本即可生效",
   "versions": {
-    "proxypin": "QQ-1352",
-    "quantumultx": "QX-1352",
-    "shadowrocket": "SR-1352",
-    "loon": "LN-1352"
+    "proxypin": "QQ-1353",
+    "quantumultx": "QX-1353",
+    "shadowrocket": "SR-1353",
+    "loon": "LN-1353"
   },
   "urls": {
     "proxypin": {
@@ -31,6 +31,19 @@
     }
   },
   "changelog": [
+    {
+      "version": "1353",
+      "date": "2026-12-31",
+      "configRequired": false,
+      "items": [
+        "去掉重复的验活按钮，只保留右上角原版刷新按钮",
+        "下拉选号不顶当前号，点启用才会切换登录账号",
+        "已存账号换回原版下拉框样式，保留液态玻璃质感",
+        "备注功能照旧保留，填好的备注直接显示在下拉框里",
+        "保活验活和批量保活继续保留，选中旧号也不会顶号",
+        "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
+      ]
+    },
     {
       "version": "1352",
       "date": "2026-12-31",
