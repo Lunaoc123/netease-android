@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "1346",
-  "notifyVersion": "1346",
+  "version": "1347",
+  "notifyVersion": "1347",
   "configVersion": "1334",
   "configRequired": false,
-  "updatedAt": "2026-12-30",
-  "summary": "修复 vivo 拉不到小号与切换小号状态保护（对齐官方加密传输与回包解密，直接同步脚本即可）",
+  "updatedAt": "2026-12-31",
+  "summary": "修复部分用户检查更新拉不到或需重启才能拉的问题，改读轻量清单、加入加速源并在超时后自动断开请求（直接同步脚本即可）",
   "versions": {
-    "proxypin": "QQ-1346",
-    "quantumultx": "QX-1346",
-    "shadowrocket": "SR-1346",
-    "loon": "LN-1346"
+    "proxypin": "QQ-1347",
+    "quantumultx": "QX-1347",
+    "shadowrocket": "SR-1347",
+    "loon": "LN-1347"
   },
   "urls": {
     "proxypin": {
@@ -31,6 +31,18 @@
     }
   },
   "changelog": [
+    {
+      "version": "1347",
+      "date": "2026-12-31",
+      "configRequired": false,
+      "items": [
+        "修复部分用户检查更新拉不到远端版本的问题",
+        "检查更新改读轻量版本清单，不再下载整份大脚本",
+        "超时后自动断开未完成请求，避免堆积卡死需重启",
+        "移除已限流失效源并加入加速源，多源取最新结果",
+        "本次直接点同步脚本即可升级，不用重新导入配置文件"
+      ]
+    },
     {
       "version": "1346",
       "date": "2026-12-30",
