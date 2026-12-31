@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "1351",
-  "notifyVersion": "1351",
+  "version": "1352",
+  "notifyVersion": "1352",
   "configVersion": "1350",
   "configRequired": false,
   "updatedAt": "2026-12-31",
-  "summary": "本次只更新脚本：优化已存账号备注与批量检查，点同步脚本即可生效，无需重新导入配置",
+  "summary": "本次只更新脚本：账号界面恢复原版液态玻璃下拉框样式，保留备注与保活功能，点同步脚本即可生效",
   "versions": {
-    "proxypin": "QQ-1351",
-    "quantumultx": "QX-1351",
-    "shadowrocket": "SR-1351",
-    "loon": "LN-1351"
+    "proxypin": "QQ-1352",
+    "quantumultx": "QX-1352",
+    "shadowrocket": "SR-1352",
+    "loon": "LN-1352"
   },
   "urls": {
     "proxypin": {
@@ -31,6 +31,19 @@
     }
   },
   "changelog": [
+    {
+      "version": "1352",
+      "date": "2026-12-31",
+      "configRequired": false,
+      "items": [
+        "已存账号换回原版下拉框样式，看着跟原来一样清爽",
+        "保留液态玻璃质感，去掉之前占地方的账号大卡片",
+        "备注功能还在，填好的备注直接显示在下拉框里",
+        "保活验活保留，选中旧号验活不会顶掉当前用的号",
+        "批量保活检查继续保留，点启用才切号防误触",
+        "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
+      ]
+    },
     {
       "version": "1351",
       "date": "2026-12-31",
