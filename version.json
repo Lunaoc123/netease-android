@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "1350",
-  "notifyVersion": "1350",
+  "version": "1351",
+  "notifyVersion": "1351",
   "configVersion": "1350",
-  "configRequired": true,
+  "configRequired": false,
   "updatedAt": "2026-12-31",
-  "summary": "本次有重要更新：修复华为扫码超时与 VIVO 网页登录，需重新下载导入一次配置文件",
+  "summary": "本次只更新脚本：优化已存账号备注与批量检查，点同步脚本即可生效，无需重新导入配置",
   "versions": {
-    "proxypin": "QQ-1350",
-    "quantumultx": "QX-1350",
-    "shadowrocket": "SR-1350",
-    "loon": "LN-1350"
+    "proxypin": "QQ-1351",
+    "quantumultx": "QX-1351",
+    "shadowrocket": "SR-1351",
+    "loon": "LN-1351"
   },
   "urls": {
     "proxypin": {
@@ -31,6 +31,19 @@
     }
   },
   "changelog": [
+    {
+      "version": "1351",
+      "date": "2026-12-31",
+      "configRequired": false,
+      "items": [
+        "已存账号可以写备注了，大号小号一眼就能分清",
+        "每个已存账号独立按钮，启用、备注、验活、删除互不干扰",
+        "删除账号前需连点两次确认，避免手滑误删辛苦存的号",
+        "检查某个旧号是否过期不会顶掉当前正在用的账号",
+        "新增检查全部状态，逐个排查本渠道账号只标记不删号",
+        "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
+      ]
+    },
     {
       "version": "1350",
       "date": "2026-12-31",
