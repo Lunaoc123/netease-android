@@ -30,12 +30,35 @@
 - 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1355`
 - Loon 插件已包含抖音接口 `/netease-panel/api/(?:uc|m233|douyin)/` 的 `requires-body=true` 规则，确保九游、233乐园与抖音短信登录参数正确传递。
 
-## 仓库内直连脚本（GitHub Raw 备用）
+## 仓库内直连脚本与配置（GitHub Raw + 国内防 DNS 污染镜像备用）
 
-- ProxyPin：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/proxypin/netease-ios-all-channels.js
-- Quantumult X：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/quantumultx/netease-ios-all-channels.js
-- Shadowrocket：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/shadowrocket/netease-ios-all-channels.js
-- Loon：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/loon/netease-ios-all-channels.js
+> 大陆部分地区运营商 DNS 会污染 `raw.githubusercontent.com`（解析到错误 IP 或连接超时）。若下方 GitHub Raw 直链打不开，直接改用对应的 `fastly.jsdelivr.net` 或 `cdn.jsdelivr.net` 备用镜像链接（国内 DNS 解析正常，已实测返回与 `main` 分支完全一致的 1355 文件）。
+
+### GitHub Raw 直链（海外或网络畅通时）
+- ProxyPin `.js`：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/proxypin/netease-ios-all-channels.js
+- ProxyPin `.json`：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/proxypin/netease-ios-all-channels.json
+- Quantumult X `.js`：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/quantumultx/netease-ios-all-channels.js
+- Quantumult X `.conf`：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/quantumultx/netease-ios-all-channels.conf
+- Shadowrocket `.js`：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/shadowrocket/netease-ios-all-channels.js
+- Shadowrocket `.sgmodule`：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/shadowrocket/netease-ios-all-channels.sgmodule
+- Loon `.js`：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/loon/netease-ios-all-channels.js
+- Loon `.plugin`：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/loon/netease-ios-all-channels.plugin
+
+### 国内防 DNS 污染备用镜像一（fastly.jsdelivr.net）
+- ProxyPin `.js`：https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/proxypin/netease-ios-all-channels.js
+- ProxyPin `.json`：https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/proxypin/netease-ios-all-channels.json
+- Quantumult X `.js`：https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/other-clients/quantumultx/netease-ios-all-channels.js
+- Quantumult X `.conf`：https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/other-clients/quantumultx/netease-ios-all-channels.conf
+- Shadowrocket `.js`：https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/other-clients/shadowrocket/netease-ios-all-channels.js
+- Shadowrocket `.sgmodule`：https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/other-clients/shadowrocket/netease-ios-all-channels.sgmodule
+- Loon `.js`：https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/other-clients/loon/netease-ios-all-channels.js
+- Loon `.plugin`：https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/other-clients/loon/netease-ios-all-channels.plugin
+
+### 国内防 DNS 污染备用镜像二（cdn.jsdelivr.net）
+- ProxyPin `.js`：https://cdn.jsdelivr.net/gh/Lunaoc123/netease-android@main/proxypin/netease-ios-all-channels.js
+- Quantumult X `.js`：https://cdn.jsdelivr.net/gh/Lunaoc123/netease-android@main/other-clients/quantumultx/netease-ios-all-channels.js
+- Shadowrocket `.js`：https://cdn.jsdelivr.net/gh/Lunaoc123/netease-android@main/other-clients/shadowrocket/netease-ios-all-channels.js
+- Loon `.js`：https://cdn.jsdelivr.net/gh/Lunaoc123/netease-android@main/other-clients/loon/netease-ios-all-channels.js
 
 ## 重要更新时「重新获取配置文件」直达链接
 
@@ -47,6 +70,7 @@
 - Loon `.plugin`：https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin
 
 远端版本与通知清单（GitHub Raw，面板自动读取，无需手动访问）：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json
+  - 防 DNS 污染备用镜像（`raw.githubusercontent.com` 被污染时可手动核对）：https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/version.json
 
 ## 当前版本说明（`1355`）
 
