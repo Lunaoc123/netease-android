@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "1355",
-  "notifyVersion": "1355",
+  "version": "1356",
+  "notifyVersion": "1356",
   "configVersion": "1354",
   "configRequired": false,
   "updatedAt": "2027-01-01",
-  "summary": "优化大陆网络域名污染防护：九游二次验证改用真实面板域名回跳，检查更新更稳更快（无需重新导入配置）",
+  "summary": "检查更新新增国内高速镜像源：GitHub 域名被 DNS 污染时也能快速查到新版本（无需重新导入配置）",
   "versions": {
-    "proxypin": "QQ-1355",
-    "quantumultx": "QX-1355",
-    "shadowrocket": "SR-1355",
-    "loon": "LN-1355"
+    "proxypin": "QQ-1356",
+    "quantumultx": "QX-1356",
+    "shadowrocket": "SR-1356",
+    "loon": "LN-1356"
   },
   "urls": {
     "proxypin": {
@@ -31,6 +31,17 @@
     }
   },
   "changelog": [
+    {
+      "version": "1356",
+      "date": "2027-01-01",
+      "configRequired": false,
+      "items": [
+        "检查更新新增国内高速镜像源，查询新版本更快更稳",
+        "GitHub 直链被运营商 DNS 污染时自动走镜像兜底查询",
+        "镜像缓存旧版本不会盖过新结果，始终以最新版本为准",
+        "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
+      ]
+    },
     {
       "version": "1355",
       "date": "2027-01-01",
