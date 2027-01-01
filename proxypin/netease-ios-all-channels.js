@@ -1,4 +1,4 @@
-// 脚本版本 QQ-1354
+// 脚本版本 QQ-1355
 /**
  * NetEase iOS Multi-Game & Multi-Channel Switcher + Universal MPay QR Login (ProxyPin)
  * SPDX-License-Identifier: GPL-3.0-only
@@ -39,7 +39,7 @@ var _NETEASE_ALL = (function () {
     const PANEL_PATH = "/netease-panel";
     const PANEL_BASE = "https://mgbsdk.matrix.netease.com" + PANEL_PATH;
     const DEFAULT_GAME_ID = "ma75";
-    const SCRIPT_VERSION = "1354";
+    const SCRIPT_VERSION = "1355";
     const PLATFORM_ID = "proxypin";
     const PLATFORM_LABEL = "ProxyPin";
     const VERSION_CHECK_ENDPOINTS = [
@@ -511,6 +511,7 @@ var _NETEASE_ALL = (function () {
     const SAUTH_RE = /^https:\/\/(?:mgbsdk\.matrix\.netease\.com|mgb-[a-z0-9_]+\.unisdk\.netease\.com)(\/([a-z0-9_]+)\/sdk\/uni_sauth)(\?[^#]*)?$/;
     const PANEL_RE = /^https:\/\/mgbsdk\.matrix\.netease\.com\/netease-panel(\/[^?#]*)?(?:\?([^#]*))?$/;
     const UC_RECHECK_CB_RE = /^https?:\/\/mikasa\.ackerman\/login\/onRecheckSuccess(?:\?([^#]*))?$/i;
+    const UC_RECHECK_CB_LOCAL_RE = /^https?:\/\/mgbsdk\.matrix\.netease\.com\/netease-panel\/uc-recheck-cb(?:\?([^#]*))?$/i;
     const M4399_CB_RE = /^https:\/\/m\.4399api\.com\/openapi\/oauth-callback\.html(?:\?([^#]*))?$/;
     const VIVO_CB_RE = /^https:\/\/joint\.vivo\.com\.cn\/game-subaccount-login(?:\?([^#]*))?$/;
     const OPPO_BRIDGE_RE = /^https:\/\/muc\.heytap\.com\/__oppo_bridge(\/[^?#]*)(?:\?([^#]*))?$/i;
@@ -5991,7 +5992,7 @@ async function vivoFetchSubAccounts(cfg, cookies, extraInfo, packageName) {
             return { ok: false, error: "触发九游安全风控(code=" + sc + ")，未返回验证地址，请稍后重试" };
         }
         const rid = randomHex(12);
-        const finalUrl = ucAppendRedirectUri(rawUrl, "http://mikasa.ackerman/login/onRecheckSuccess");
+        const finalUrl = ucAppendRedirectUri(rawUrl, "https://mgbsdk.matrix.netease.com/netease-panel/uc-recheck-cb");
         state.pendingUcRecheck = { rid, authCode: "", createdAt: Date.now() };
         saveState(state);
         log("uc recheck", "game=" + gid + " action=" + action + " code=" + sc);
@@ -10740,7 +10741,7 @@ refresh();
         try {
             const url = getReqUrl(request);
 
-            const ucRecheckMatch = UC_RECHECK_CB_RE.exec(url);
+            const ucRecheckMatch = UC_RECHECK_CB_RE.exec(url) || UC_RECHECK_CB_LOCAL_RE.exec(url);
             if (ucRecheckMatch) {
                 const q = parseQuery(ucRecheckMatch[1] || "");
                 const ac = String(q.auth_code || q.authCode || q.token || q.st || q.code || "").trim();
@@ -10920,9 +10921,9 @@ const DEVICE_SPOOF_PROFILES = {
         0x18,0xf0,0x7d,0xec,0x3a,0xdc,0x4d,0x20,0x79,0xee,0x5f,0x3e,0xd7,0xcb,0x39,0x48,
     ];
     const OUR_PLATFORM_ID = "proxypin";
-    const SCRIPT_TAG = "QQ-1354";
+    const SCRIPT_TAG = "QQ-1355";
     const SCRIPT_PREFIX = "QQ";
-    const RELEASE_CONFIG_REQUIRED = true;
+    const RELEASE_CONFIG_REQUIRED = false;
     const NAS_REMOTE_UPDATE_URL = "https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js";
     const GITHUB_FALLBACK_SCRIPT_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/proxypin/netease-ios-all-channels.js";
     const SCRIPT_DOWNLOAD_URL = "https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js";
@@ -10930,6 +10931,19 @@ const DEVICE_SPOOF_PROFILES = {
     const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
     const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
     const SCRIPT_CHANGELOG = [
+    {
+      "version": "1355",
+      "date": "2027-01-01",
+      "configRequired": false,
+      "items": [
+        "修复九游安全验证完成后回不去、提示找不到网页",
+        "修复验证跳转网址被国内运营商拦截或跳广告页",
+        "检查更新优先走自家更新源，慢网络下不再轻易超时",
+        "遇到线路污染或异常返回会自动跳过，不卡着干等",
+        "多线路改为同时检测取最优结果，五秒内给出结论",
+        "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
+      ]
+    },
 {
   "version": "1354",
   "date": "2027-01-01",
@@ -11716,77 +11730,97 @@ const DEVICE_SPOOF_PROFILES = {
 }
 
     function fetchFirstValidManifest() {
-    const G = (typeof globalThis !== "undefined" ? globalThis : null) || {};
-    try { if (G.__npUpdInflightP) return G.__npUpdInflightP; } catch (_) {}
-    try {
-        const last = G.__npUpdLastDone;
-        if (last && (Date.now() - Number(last.at || 0)) < 8000) return Promise.resolve(last.val || null);
-    } catch (_) {}
-    const rawUrl = REMOTE_MANIFEST_RAW_URL;
-    const p = new Promise((resolve) => {
-        const specs = [
-            { p: fetchNasScriptManifest(2200).catch(() => null), w: 2 },
-            { p: tryFetchManifestUrl(rawUrl, { "Accept": "application/json", "Cache-Control": "no-cache" }, 1900).catch(() => null), w: 2 },
-            { p: tryFetchManifestUrl("https://gh-proxy.com/" + rawUrl, { "Accept": "application/json", "Cache-Control": "no-cache" }, 2100).catch(() => null), w: 1 },
-            { p: tryFetchManifestUrl("https://ghproxy.net/" + rawUrl, { "Accept": "application/json", "Cache-Control": "no-cache" }, 2100).catch(() => null), w: 1 },
-        ];
-        const valid = [];
-        let settled = 0, finished = false;
-        const timers = [];
-        const finish = () => {
-            if (finished) return;
-            finished = true;
-            for (const t of timers) clearTimeout(t);
-            let out = null;
-            if (valid.length) {
-                valid.sort((a, b) => (updParseVerNum(b.raw.version) - updParseVerNum(a.raw.version)) || (b.w - a.w));
-                out = valid[0].raw;
-            }
-            try { G.__npUpdLastDone = { at: Date.now(), val: out }; } catch (_) {}
-            resolve(out);
-        };
-        timers.push(setTimeout(finish, 2400));
-        timers.push(setTimeout(() => { if (valid.length) finish(); }, 1500));
-        for (const sp of specs) {
-            Promise.resolve(sp.p).then((val) => {
-                settled++;
-                if (val && val.version && updParseVerNum(val.version) > 0) {
-                    valid.push({ raw: val, w: sp.w });
-                    if (!finished) timers.push(setTimeout(finish, 250));
-                }
+        const G = (typeof globalThis !== "undefined" ? globalThis : null) || {};
+        try { if (G.__npUpdInflightP) return G.__npUpdInflightP; } catch (_) {}
+        try {
+            const last = G.__npUpdLastDone;
+            if (last && (Date.now() - Number(last.at || 0)) < 8000) return Promise.resolve(last.val || null);
+        } catch (_) {}
+        const rawUrl = REMOTE_MANIFEST_RAW_URL;
+        const p = new Promise((resolve) => {
+            const valid = [];
+            const timers = [];
+            let finished = false;
+            let fallbackStarted = false;
+            let activePending = 0;
+            let finishTimer = null;
+            let finishAt = 0;
+            const finish = () => {
                 if (finished) return;
-                if (settled === specs.length) { finish(); return; }
-            }).catch(() => {
-                settled++;
-                if (!finished && settled === specs.length) finish();
-            });
-        }
-    });
-    try {
-        G.__npUpdInflightP = p;
-        const clearInflight = () => { try { if (G.__npUpdInflightP === p) G.__npUpdInflightP = null; } catch (_) {} };
-        p.then(clearInflight, clearInflight);
-    } catch (_) {}
-    return p;
-}
+                finished = true;
+                for (const t of timers) clearTimeout(t);
+                let out = null;
+                if (valid.length) {
+                    valid.sort((a, b) => (updParseVerNum(b.raw.version) - updParseVerNum(a.raw.version)) || (b.w - a.w));
+                    out = valid[0].raw;
+                }
+                try { G.__npUpdLastDone = { at: Date.now(), val: out }; } catch (_) {}
+                resolve(out);
+            };
+            const scheduleFinish = (delayMs) => {
+                if (finished) return;
+                const target = Date.now() + delayMs;
+                if (finishTimer !== null && finishAt <= target) return;
+                if (finishTimer !== null) clearTimeout(finishTimer);
+                finishAt = target;
+                finishTimer = setTimeout(finish, delayMs);
+                timers.push(finishTimer);
+            };
+            const track = (promise, w) => {
+                activePending++;
+                Promise.resolve(promise).then((val) => {
+                    activePending--;
+                    const vn = val && val.version ? updParseVerNum(val.version) : 0;
+                    if (val && vn >= 1000 && vn <= 99999) {
+                        valid.push({ raw: val, w: w });
+                        scheduleFinish(w >= 3 ? 200 : 900);
+                    }
+                    if (!finished && activePending === 0 && fallbackStarted) {
+                        scheduleFinish(60);
+                    }
+                }).catch(() => {
+                    activePending--;
+                    if (!finished && activePending === 0 && fallbackStarted) {
+                        scheduleFinish(60);
+                    }
+                });
+            };
+            track(fetchNasScriptManifest(3800).catch(() => null), 3);
+            track(tryFetchManifestUrl(rawUrl, { "Accept": "application/json", "Cache-Control": "no-cache" }, 2500).catch(() => null), 2);
+            timers.push(setTimeout(() => {
+                if (finished || fallbackStarted) return;
+                if (valid.length) return;
+                fallbackStarted = true;
+                track(tryFetchManifestUrl(REMOTE_MANIFEST_API_URL, { "Accept": "application/vnd.github.raw+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "netease-android-custom/1334" }, 1900).catch(() => null), 1);
+                track(tryFetchManifestUrl("https://gh-proxy.com/" + rawUrl, { "Accept": "application/json", "Cache-Control": "no-cache" }, 1800).catch(() => null), 1);
+            }, 1600));
+            timers.push(setTimeout(finish, 4400));
+        });
+        try {
+            G.__npUpdInflightP = p;
+            const clearInflight = () => { try { if (G.__npUpdInflightP === p) G.__npUpdInflightP = null; } catch (_) {} };
+            p.then(clearInflight, clearInflight);
+        } catch (_) {}
+        return p;
+    }
 
     async function fetchNasScriptManifest(timeoutMs) {
-    const nasManifestUrl = "https://luna.2609026.xyz/netease/version.json";
-    return tryFetchManifestUrl(nasManifestUrl, { "Accept": "application/json", "Cache-Control": "no-cache" }, timeoutMs || 2200);
-}
+        const nasManifestUrl = "https://luna.2609026.xyz/netease/version.json";
+        return tryFetchManifestUrl(nasManifestUrl, { "Accept": "application/json", "Cache-Control": "no-cache" }, timeoutMs || 3800);
+    }
 
     function fetchWithHardTimeout(url, method, headers, body, timeoutMs) {
-    const tMs = timeoutMs && timeoutMs > 0 ? timeoutMs : 2200;
-    let timer = null;
-    const reqP = Promise.resolve().then(() => fetchDirect(url, method, headers || {}, body || ""));
-    const toP = new Promise((_, rej) => {
-        timer = setTimeout(() => rej(new Error("fetch_timeout_" + tMs)), tMs);
-    });
-    return Promise.race([reqP, toP]).then(
-        (v) => { if (timer) clearTimeout(timer); return v; },
-        (e) => { if (timer) clearTimeout(timer); throw e; }
-    );
-}
+        const tMs = timeoutMs && timeoutMs > 0 ? timeoutMs : 3800;
+        let timer = null;
+        const reqP = Promise.resolve().then(() => fetchDirect(url, method, headers || {}, body || ""));
+        const toP = new Promise((_, rej) => {
+            timer = setTimeout(() => rej(new Error("fetch_timeout_" + tMs)), tMs);
+        });
+        return Promise.race([reqP, toP]).then(
+            (v) => { if (timer) clearTimeout(timer); return v; },
+            (e) => { if (timer) clearTimeout(timer); throw e; }
+        );
+    }
 
     function getDeviceSpoofProfile(state) {
         const mode = normalizeDeviceSpoofMode(state && state.deviceSpoof);
@@ -12089,14 +12123,21 @@ const DEVICE_SPOOF_PROFILES = {
     }
 
     async function tryFetchManifestUrl(url, headers, timeoutMs) {
-    const sep = url.indexOf("?") >= 0 ? "&" : "?";
-    const full = url + sep + "_t=" + Date.now();
-    const resp = await fetchWithHardTimeout(full, "GET", headers || {}, "", timeoutMs || 4500);
-    if (!resp || Number(resp.statusCode) < 200 || Number(resp.statusCode) >= 300) throw new Error("http_" + (resp && resp.statusCode));
-    const txt = String(resp.body || "");
-    if (txt.length > 300000) throw new Error("too_large");
-    return normalizeRemoteManifest(JSON.parse(txt));
-}
+        const h = Object.assign({ "Accept": "application/json", "Cache-Control": "no-cache" }, headers || {});
+        const resp = await fetchWithHardTimeout(url, "GET", h, "", timeoutMs || 3800);
+        if (!resp || Number(resp.statusCode) < 200 || Number(resp.statusCode) >= 300) throw new Error("http_" + (resp && resp.statusCode));
+        const txt = String(resp.body || "");
+        const trimmed = txt.trim();
+        if (txt.length > 300000 || trimmed.charAt(0) !== "{") throw new Error("bad_body");
+        let parsed = JSON.parse(trimmed);
+        if (isPlainObject(parsed) && typeof parsed.content === "string" && parsed.encoding === "base64") {
+            parsed = JSON.parse(base64DecodeUtf8(parsed.content.replace(/\s+/g, "")));
+        }
+        const m = normalizeRemoteManifest(parsed);
+        const vn = m && m.version ? updParseVerNum(m.version) : 0;
+        if (!m || vn < 1000 || vn > 99999) throw new Error("bad_manifest");
+        return m;
+    }
 
     function updParseVerNum(v) {
     const m = String(v == null ? "" : v).match(/(\d{3,6})/);
