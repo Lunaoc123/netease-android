@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "1354",
-  "notifyVersion": "1354",
+  "version": "1355",
+  "notifyVersion": "1355",
   "configVersion": "1354",
-  "configRequired": true,
+  "configRequired": false,
   "updatedAt": "2027-01-01",
-  "summary": "新增九游登录二次安全验证与扫码缓存续期加固、完善明日之后九游适配；因新增验证拦截规则，需重新导入一次配置文件（无需新增 MITM 域名）",
+  "summary": "优化大陆网络域名污染防护：九游二次验证改用真实面板域名回跳，检查更新更稳更快（无需重新导入配置）",
   "versions": {
-    "proxypin": "QQ-1354",
-    "quantumultx": "QX-1354",
-    "shadowrocket": "SR-1354",
-    "loon": "LN-1354"
+    "proxypin": "QQ-1355",
+    "quantumultx": "QX-1355",
+    "shadowrocket": "SR-1355",
+    "loon": "LN-1355"
   },
   "urls": {
     "proxypin": {
@@ -31,6 +31,19 @@
     }
   },
   "changelog": [
+    {
+      "version": "1355",
+      "date": "2027-01-01",
+      "configRequired": false,
+      "items": [
+        "修复九游安全验证完成后回不去、提示找不到网页",
+        "修复验证跳转网址被国内运营商拦截或跳广告页",
+        "检查更新优先走自家更新源，慢网络下不再轻易超时",
+        "遇到线路污染或异常返回会自动跳过，不卡着干等",
+        "多线路改为同时检测取最优结果，五秒内给出结论",
+        "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
+      ]
+    },
     {
       "version": "1354",
       "date": "2027-01-01",
