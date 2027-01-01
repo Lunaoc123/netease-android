@@ -121,6 +121,26 @@
 
 > 提示：从上述新域名配置/JSON 导入后，App 内记录的远程更新地址与脚本地址都会使用 `https://luna.2609026.xyz`。若此前导入过旧 IP 地址的订阅，建议改用上述新域名地址重新导入一次。
 
+### GitHub 下载与国内防 DNS 污染备用镜像（当前 1355）
+
+`raw.githubusercontent.com` 在部分国内运营商网络下可能被 DNS 污染或连接超时。遇到 GitHub 直链打不开、下载卡住时，直接换用下表中的 **国内防污染备用镜像**（`fastly.jsdelivr.net` / `cdn.jsdelivr.net`，国内 DNS 解析正常、不走 `raw.githubusercontent.com`）。镜像内容与 GitHub `main` 分支完全一致，导入后远程更新仍走香港服务器 NAS（`luna.2609026.xyz`）。
+
+| 平台 | 用途 | GitHub Raw 直链 | 国内防污染备用镜像（推荐备用） |
+| --- | --- | --- | --- |
+| ProxyPin | 导入配置 `.json` | https://raw.githubusercontent.com/Lunaoc123/netease-android/main/proxypin/netease-ios-all-channels.json | https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/proxypin/netease-ios-all-channels.json |
+| ProxyPin | 纯脚本 `.js` | https://raw.githubusercontent.com/Lunaoc123/netease-android/main/proxypin/netease-ios-all-channels.js | https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/proxypin/netease-ios-all-channels.js |
+| Quantumult X | 重写订阅 `.conf` | https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/quantumultx/netease-ios-all-channels.conf | https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/other-clients/quantumultx/netease-ios-all-channels.conf |
+| Quantumult X | 纯脚本 `.js` | https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/quantumultx/netease-ios-all-channels.js | https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/other-clients/quantumultx/netease-ios-all-channels.js |
+| Shadowrocket | 模块 `.sgmodule` | https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/shadowrocket/netease-ios-all-channels.sgmodule | https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/other-clients/shadowrocket/netease-ios-all-channels.sgmodule |
+| Shadowrocket | 纯脚本 `.js` | https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/shadowrocket/netease-ios-all-channels.js | https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/other-clients/shadowrocket/netease-ios-all-channels.js |
+| Loon | 插件 `.plugin` | https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/loon/netease-ios-all-channels.plugin | https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/other-clients/loon/netease-ios-all-channels.plugin |
+| Loon | 纯脚本 `.js` | https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/loon/netease-ios-all-channels.js | https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/other-clients/loon/netease-ios-all-channels.js |
+
+- `cdn.jsdelivr.net` 备选镜像：把备用镜像地址中的 `fastly.jsdelivr.net` 替换为 `cdn.jsdelivr.net` 即可（两个域名均已实测返回与 1355 完全一致的文件）。
+- 远端版本清单 `version.json`：
+  - GitHub Raw：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json
+  - 国内防污染镜像：https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/version.json
+
 
 ### 当前版本 1355 更新说明
 
@@ -187,11 +207,11 @@
    > **备注**：下载链接已切换为本仓库账号（`Lunaoc123`）；标注「由香港服务器分发」的链接由香港节点服务器直接分发。本仓库内四端配置与导入 JSON 的远程更新地址（`script-path` / `remoteUrl`）均已接入 `https://luna.2609026.xyz`（香港服务器分发，海外同样可访问），从 GitHub 或海外 CDN 镜像下载配置后也会从该 NAS 地址拉取魔改脚本。
    - **GitHub 下载（本仓库 · 海外直连）**：
      ```text
-     https://raw.githubusercontent.com/Lunaoc123/netease-android/main/quantumultx/netease-ios-all-channels.conf
+     https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/quantumultx/netease-ios-all-channels.conf
      ```
    - **海外 CDN 镜像下载（jsDelivr 加速 · 由香港服务器同步分发仓库配置）**：
      ```text
-     https://cdn.jsdelivr.net/gh/Lunaoc123/netease-android@main/quantumultx/netease-ios-all-channels.conf
+     https://cdn.jsdelivr.net/gh/Lunaoc123/netease-android@main/other-clients/quantumultx/netease-ios-all-channels.conf
      ```
 3. 开启 **MitM** 与 **重写** 总开关。
 
@@ -202,11 +222,11 @@
    > **备注**：下载链接已切换为本仓库账号（`Lunaoc123`）；标注「由香港服务器分发」的链接由香港节点服务器直接分发。本仓库内四端配置与导入 JSON 的远程更新地址（`script-path` / `remoteUrl`）均已接入 `https://luna.2609026.xyz`（香港服务器分发，海外同样可访问），从 GitHub 或海外 CDN 镜像下载配置后也会从该 NAS 地址拉取魔改脚本。
    - **GitHub 下载（本仓库 · 海外直连）**：
      ```text
-     https://raw.githubusercontent.com/Lunaoc123/netease-android/main/shadowrocket/netease-ios-all-channels.sgmodule
+     https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/shadowrocket/netease-ios-all-channels.sgmodule
      ```
    - **海外 CDN 镜像下载（jsDelivr 加速 · 由香港服务器同步分发仓库配置）**：
      ```text
-     https://cdn.jsdelivr.net/gh/Lunaoc123/netease-android@main/shadowrocket/netease-ios-all-channels.sgmodule
+     https://cdn.jsdelivr.net/gh/Lunaoc123/netease-android@main/other-clients/shadowrocket/netease-ios-all-channels.sgmodule
      ```
 3. 首页 **「全局路由」** 建议设为 **直连**（首次拉取远程模块与脚本缓存后即可全程直连）。
 
@@ -217,11 +237,11 @@
    > **备注**：下载链接已切换为本仓库账号（`Lunaoc123`）；标注「由香港服务器分发」的链接由香港节点服务器直接分发。本仓库内四端配置与导入 JSON 的远程更新地址（`script-path` / `remoteUrl`）均已接入 `https://luna.2609026.xyz`（香港服务器分发，海外同样可访问），从 GitHub 或海外 CDN 镜像下载配置后也会从该 NAS 地址拉取魔改脚本。
    - **GitHub 下载（本仓库 · 海外直连）**：
      ```text
-     https://raw.githubusercontent.com/Lunaoc123/netease-android/main/loon/netease-ios-all-channels.plugin
+     https://raw.githubusercontent.com/Lunaoc123/netease-android/main/other-clients/loon/netease-ios-all-channels.plugin
      ```
    - **海外 CDN 镜像下载（jsDelivr 加速 · 由香港服务器同步分发仓库配置）**：
      ```text
-     https://cdn.jsdelivr.net/gh/Lunaoc123/netease-android@main/loon/netease-ios-all-channels.plugin
+     https://cdn.jsdelivr.net/gh/Lunaoc123/netease-android@main/other-clients/loon/netease-ios-all-channels.plugin
      ```
 
 ## ProxyPin 配置（免费）
