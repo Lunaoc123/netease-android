@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "1358",
-  "notifyVersion": "1358",
+  "version": "1359",
+  "notifyVersion": "1359",
   "configVersion": "1354",
   "configRequired": false,
   "updatedAt": "2027-01-02",
-  "summary": "合并近期更新日志为一条，恢复各端网页标题后缀与网页登录按钮样式并去掉OPPO参考来源字样（无需重导配置）",
+  "summary": "修复检查更新漏报新版本与断网误报最新版，优化更新日志、备注弹窗与缓存清理体验（无需重导配置）",
   "versions": {
-    "proxypin": "QQ-1358",
-    "quantumultx": "QX-1358",
-    "shadowrocket": "SR-1358",
-    "loon": "LN-1358"
+    "proxypin": "QQ-1359",
+    "quantumultx": "QX-1359",
+    "shadowrocket": "SR-1359",
+    "loon": "LN-1359"
   },
   "urls": {
     "proxypin": {
@@ -31,6 +31,19 @@
     }
   },
   "changelog": [
+    {
+      "version": "1359",
+      "date": "2027-01-02",
+      "configRequired": false,
+      "items": [
+        "修复部分线路较慢时漏掉新版本的问题",
+        "修复断网或超时时误报已是最新版本",
+        "修复更新日志读取失败一直卡住不显示",
+        "修复备注弹窗误关闭并防止重复保存",
+        "网页缓存清理范围更准结果提示更真实",
+        "本次只更新脚本，1354起不用重导配置"
+      ]
+    },
     {
       "version": "1358",
       "date": "2027-01-02",
