@@ -12,27 +12,27 @@
 
 ## 各平台链接明细
 
-### 1. ProxyPin（当前脚本 `QQ-1355`）
+### 1. ProxyPin（当前脚本 `QQ-1356`）
 - 导入配置（订阅 JSON）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.json`
 - 远程更新网址（`remoteUrl`）：`https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js`
 - 纯脚本下载（等价路径）：`https://luna.2609026.xyz/script.js`
 
-### 2. Quantumult X（当前脚本 `QX-1355`）
+### 2. Quantumult X（当前脚本 `QX-1356`）
 - 重写订阅（`.conf`）：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.conf`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1355`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js?v=QX-1356`
 
-### 3. Shadowrocket（当前脚本 `SR-1355`）
+### 3. Shadowrocket（当前脚本 `SR-1356`）
 - 模块订阅（`.sgmodule`）：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.sgmodule`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1355`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js?v=SR-1356`
 
-### 4. Loon（当前脚本 `LN-1355`）
+### 4. Loon（当前脚本 `LN-1356`）
 - 插件订阅（`.plugin`）：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.plugin`
-- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1355`
+- 内嵌远程脚本地址：`https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js?v=LN-1356`
 - Loon 插件已包含抖音接口 `/netease-panel/api/(?:uc|m233|douyin)/` 的 `requires-body=true` 规则，确保九游、233乐园与抖音短信登录参数正确传递。
 
 ## 仓库内直连脚本与配置（GitHub Raw + 国内防 DNS 污染镜像备用）
 
-> 大陆部分地区运营商 DNS 会污染 `raw.githubusercontent.com`（解析到错误 IP 或连接超时）。若下方 GitHub Raw 直链打不开，直接改用对应的 `fastly.jsdelivr.net` 或 `cdn.jsdelivr.net` 备用镜像链接（国内 DNS 解析正常，已实测返回与 `main` 分支完全一致的 1355 文件）。
+> 大陆部分地区运营商 DNS 会污染 `raw.githubusercontent.com`（解析到错误 IP 或连接超时）。若下方 GitHub Raw 直链打不开，直接改用对应的 `fastly.jsdelivr.net` 或 `cdn.jsdelivr.net` 备用镜像链接（国内 DNS 解析正常，已实测返回与 `main` 分支完全一致的 1356 文件）。
 
 ### GitHub Raw 直链（海外或网络畅通时）
 - ProxyPin `.js`：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/proxypin/netease-ios-all-channels.js
@@ -72,13 +72,11 @@
 远端版本与通知清单（GitHub Raw，面板自动读取，无需手动访问）：https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json
   - 防 DNS 污染备用镜像（`raw.githubusercontent.com` 被污染时可手动核对）：https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/version.json
 
-## 当前版本说明（`1355`）
+## 当前版本说明（`1356`）
 
-- 修复九游安全验证完成后回不去、提示找不到网页
-- 修复验证跳转网址被国内运营商拦截或跳广告页
-- 检查更新优先走自家更新源，慢网络下不再轻易超时
-- 遇到线路污染或异常返回会自动跳过，不卡着干等
-- 多线路改为同时检测取最优结果，五秒内给出结论
+- 检查更新新增国内高速镜像源，查询新版本更快更稳
+- GitHub 直链被运营商 DNS 污染时自动走镜像兜底查询
+- 镜像缓存旧版本不会盖过新结果，始终以最新版本为准
 - 本次只更新脚本，面板点同步脚本即可生效，不用重导配置
 
 本次只更新脚本，不需要重新导入配置文件。在面板点「同步脚本」即可生效，已保存的账号与备注不受影响。
