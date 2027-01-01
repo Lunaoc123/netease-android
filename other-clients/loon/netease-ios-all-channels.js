@@ -1,4 +1,4 @@
-// 脚本版本 LN-1358
+// 脚本版本 LN-1359
 /**
  * NetEase iOS Multi-Game & Multi-Channel Switcher + Universal MPay QR Login (Loon)
  * SPDX-License-Identifier: GPL-3.0-only
@@ -49,7 +49,7 @@
     const PANEL_PATH = "/netease-panel";
     const PANEL_BASE = "https://mgbsdk.matrix.netease.com" + PANEL_PATH;
     const DEFAULT_GAME_ID = "ma75";
-    const SCRIPT_VERSION = "1358";
+    const SCRIPT_VERSION = "1359";
     const PLATFORM_ID = "loon";
     const PLATFORM_LABEL = "Loon";
     const VERSION_CHECK_ENDPOINTS = [
@@ -9246,7 +9246,7 @@ select,input{padding:9px 11px;border-radius:12px;border:1px solid var(--border);
   <input id="pxNoteInput" type="text" maxlength="24" placeholder="如：大号、小号1、备用号" style="width:100%;box-sizing:border-box;margin-top:10px;padding:11px 12px;border-radius:12px;border:1px solid var(--border);background:var(--soft);color:var(--text);font-size:14px">
   <div class="btns" style="justify-content:center;margin-top:14px">
     <button class="ghost" type="button" onclick="pxCloseNoteModal()">取消</button>
-    <button class="primary" type="button" onclick="pxSaveNoteModal()">保存备注</button>
+    <button class="primary" type="button" id="pxNoteSaveBtn" onclick="pxSaveNoteModal()">保存备注</button>
   </div>
 </div></div>
 <div class="toast" id="toast"></div>
@@ -9260,29 +9260,60 @@ var manualUpdBusy=false;
 function vKey(ch,aid){return (curGame||"")+":"+String(ch||"")+":"+String(aid||"");}
 
 var pxFocusAcct={};
-var pxDelConfirm={key:"",until:0},pxNoteCtx={ch:"",aid:""};
+var pxDelConfirm={key:"",until:0},pxNoteCtx={ch:"",aid:""},pxNoteSeq=0,pxNoteBusy=false;
 var pxBulkBusy=false,pxBulkCancel=false,pxBulkCh="",pxBulkIdx=0,pxBulkTotal=0;
 function pxSleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
 function pxOpenNoteModal(ch,aid,curnote,dispname){
+  pxNoteSeq++;
   pxNoteCtx.ch=ch;pxNoteCtx.aid=aid;
+  pxResetNoteSaveBtn();
   var sub=document.getElementById("pxNoteSub"),inp=document.getElementById("pxNoteInput"),md=document.getElementById("pxNoteModal");
   if(sub)sub.textContent="账号："+String(dispname||aid)+" · 留空保存即清除备注";
   if(inp)inp.value=curnote||"";
   if(md)md.classList.add("open");
   if(inp)setTimeout(function(){try{inp.focus();}catch(_){}},80);
 }
-function pxCloseNoteModal(){var md=document.getElementById("pxNoteModal");if(md)md.classList.remove("open");pxNoteCtx={ch:"",aid:""};}
+function pxResetNoteSaveBtn(){
+  pxNoteBusy=false;
+  var sb=document.getElementById("pxNoteSaveBtn");
+  if(sb){sb.disabled=false;sb.textContent="保存备注";}
+}
+function pxCloseNoteModal(){
+  var md=document.getElementById("pxNoteModal");if(md)md.classList.remove("open");
+  pxNoteCtx={ch:"",aid:""};pxNoteSeq++;
+  pxResetNoteSaveBtn();
+}
 async function pxSaveNoteModal(){
+  if(pxNoteBusy)return;
   var inp=document.getElementById("pxNoteInput");
   var note=inp?String(inp.value||"").trim():"";
   if(note.length>24)note=note.slice(0,24);
   var ch=pxNoteCtx.ch,aid=pxNoteCtx.aid;
   if(!ch||!aid){pxCloseNoteModal();return;}
+  var mySeq=pxNoteSeq;
+  pxNoteBusy=true;
+  var sb=document.getElementById("pxNoteSaveBtn");
+  if(sb){sb.disabled=true;sb.textContent="保存中...";}
+  function stillSameSession(){
+    var md=document.getElementById("pxNoteModal");
+    return mySeq===pxNoteSeq&&pxNoteCtx.ch===ch&&pxNoteCtx.aid===aid&&!!(md&&md.classList.contains("open"));
+  }
   try{
     var r=await api("account/note?ch="+encodeURIComponent(ch)+"&aid="+encodeURIComponent(aid)+"&note="+encodeURIComponent(note));
-    if(r&&r.ok){toast(note?"备注已保存":"已清除备注");pxCloseNoteModal();refresh();}
-    else toast("备注保存失败："+String((r&&r.error)||"请稍后重试"));
-  }catch(e){toast("备注保存异常，请检查网络后重试");}
+    if(r&&r.ok){
+      if(stillSameSession()){
+        toast(note?"备注已保存":"已清除备注");
+        pxCloseNoteModal();
+      }
+      try{if(typeof refresh==="function")refresh();}catch(_){}
+    }else if(stillSameSession()){
+      toast("备注保存失败："+String((r&&r.error)||"请稍后重试"));
+    }
+  }catch(e){
+    if(stillSameSession())toast("备注保存异常，请检查网络后重试");
+  }finally{
+    if(mySeq===pxNoteSeq)pxResetNoteSaveBtn();
+  }
 }
 function pxConfirmRemove(btn){
   var ch=btn.dataset.ch,aid=btn.dataset.aid,nm=btn.dataset.name||aid;
@@ -9403,30 +9434,44 @@ async function openChangelog(){
   openModalById("changelogModal");
   var bodyEl=document.getElementById("changelogBody");
   var lineEl=document.getElementById("clCurLine");
+  var seq=(window.__clOpenSeq||0)+1;window.__clOpenSeq=seq;
+  function modalStillOpen(){
+    var m=document.getElementById("changelogModal");
+    return !!(m&&m.classList.contains("open")&&window.__clOpenSeq===seq);
+  }
+  function applyInfo(info,offlineHint){
+    if(!modalStillOpen()||!info)return;
+    lastUpdInfo=info;
+    var tag=(info.currentTag||"")+(info.remoteTag?(" · 远端最新："+info.remoteTag):"");
+    if(offlineHint||info.remoteOk===false)tag+="（离线缓存/本地日志）";
+    if(lineEl)lineEl.textContent="当前版本："+tag;
+    if(bodyEl)bodyEl.innerHTML=renderChangelogHtml(info.changelog,info.currentNum);
+  }
   if(lastUpdInfo){
-    if(lineEl)lineEl.textContent="当前版本："+lastUpdInfo.currentTag+(lastUpdInfo.remoteTag?(" · 远端最新："+lastUpdInfo.remoteTag):"");
-    if(bodyEl)bodyEl.innerHTML=renderChangelogHtml(lastUpdInfo.changelog,lastUpdInfo.currentNum);
+    applyInfo(lastUpdInfo,false);
   }else{
     if(lineEl)lineEl.textContent="正在读取本地更新日志...";
+    if(bodyEl)bodyEl.innerHTML="";
   }
+  var localOk=false;
   try{
     var r=await api("update/changelog");
-    if(r&&r.ok){
-      lastUpdInfo=r;
-      if(lineEl)lineEl.textContent="当前版本："+r.currentTag+(r.remoteTag?(" · 远端最新："+r.remoteTag):"");
-      if(bodyEl)bodyEl.innerHTML=renderChangelogHtml(r.changelog,r.currentNum);
-    }
+    if(r&&r.ok){localOk=true;applyInfo(r,false);}
   }catch(e){}
+  if(!localOk&&!lastUpdInfo){
+    if(modalStillOpen()){
+      if(lineEl)lineEl.textContent="暂时无法读取更新日志，请稍后重试";
+      if(bodyEl)bodyEl.innerHTML='<div class="cl-note">暂时无法读取更新日志，请检查面板连接后重试。</div><div style="margin-top:10px;text-align:center"><button type="button" class="btn sm primary" onclick="openChangelog()">重新加载</button></div>';
+    }
+    return;
+  }
   try{
     var r2=await api("update/check");
-    if(r2&&r2.ok){
-      lastUpdInfo=r2;
-      if(document.getElementById("changelogModal")&&document.getElementById("changelogModal").classList.contains("open")){
-        if(lineEl)lineEl.textContent="当前版本："+r2.currentTag+(r2.remoteTag?(" · 远端最新："+r2.remoteTag):"")+(r2.remoteOk?"":"（离线缓存/本地日志）");
-        if(bodyEl)bodyEl.innerHTML=renderChangelogHtml(r2.changelog,r2.currentNum);
-      }
-    }
-  }catch(e){}
+    if(r2&&r2.ok){applyInfo(r2,!r2.remoteOk);}
+    else if(lastUpdInfo){applyInfo(lastUpdInfo,true);}
+  }catch(e){
+    if(lastUpdInfo)applyInfo(lastUpdInfo,true);
+  }
 }
 
 function jsDirectDownloadUrl(info){
@@ -9488,7 +9533,7 @@ async function manualCheckUpdate(){
   try{
     var r=await api("update/check?force=1");
     if(r&&r.ok){
-      if(r.remoteOk){
+      if(r.remoteOk&&!r.timeoutFallback&&!r.fromCache){
         renderUpdateNotice(r,true);
         if(r.needReimportBanner){
           openImpUpdModal(r);
@@ -9499,7 +9544,15 @@ async function manualCheckUpdate(){
           toast("当前已是最新版本（"+(r.currentTag||"")+"）");
         }
       }else{
-        toast("暂时连不上更新服务器，已打开本地更新日志");
+        if(r.timeoutFallback){
+          if(r.hasNewVersion){toast("更新检查超时，显示上次检查结果：发现新版本 "+(r.remoteTag||""));}
+          else{toast("更新检查超时，请检查网络后重试");}
+        }else if(r.fromCache||r.remoteNum){
+          if(r.hasNewVersion){toast("暂时无法连接更新服务器，已显示上次发现的新版本 "+(r.remoteTag||""));}
+          else{toast("暂时无法连接更新服务器，当前显示上次检查结果");}
+        }else{
+          toast("检查更新失败，请稍后重试");
+        }
         openChangelog();
       }
     }else{
@@ -9581,20 +9634,37 @@ async function autoCheckUpdateOnce(){
       var r=await api("cache/clear",{cache:"no-store"});
       backendOk=!!(r&&r.ok);
     }catch(e){backendOk=false;}
+    var browserCacheOk=true;
     try{
-      if(window.caches&&typeof window.caches.keys==="function"){
+      if(window.caches&&typeof window.caches.keys==="function"&&typeof window.caches.delete==="function"){
         var ckeys=await window.caches.keys();
-        for(var ci=0;ci<ckeys.length;ci++){try{await window.caches.delete(ckeys[ci]);}catch(e1){}}
+        if(!Array.isArray(ckeys))ckeys=[];
+        for(var ci=0;ci<ckeys.length;ci++){
+          var cname=String(ckeys[ci]||"");
+          if(!/^(px-|netease-panel|netease-ios-panel)/i.test(cname))continue;
+          try{
+            var okDel=await window.caches.delete(ckeys[ci]);
+            if(!okDel)browserCacheOk=false;
+          }catch(e1){browserCacheOk=false;}
+        }
       }
-    }catch(e){}
-    try{if(typeof apiInflightGet==="object"&&apiInflightGet){for(var ck in apiInflightGet){if(Object.prototype.hasOwnProperty.call(apiInflightGet,ck))delete apiInflightGet[ck];}}}catch(e){}
-    try{fetch(location.href.split("#")[0],{cache:"reload",credentials:"same-origin"}).catch(function(){});}catch(e){}
-    try{api("update/changelog").then(function(u){if(u&&u.ok&&typeof renderUpdateNotice==="function")renderUpdateNotice(u,false);}).catch(function(){});}catch(e){}
-    try{if(typeof refresh==="function")refresh();}catch(e){}
-    if(btn){btn.disabled=false;btn.textContent="已清理 ✓";}
-    if(backendOk){toast("已清除网页缓存，已保存账号不受影响");}
-    else{toast("网页缓存已清理，面板缓存稍后自动重试");}
-    setTimeout(function(){if(btn){btn.textContent="清除网页缓存";}clearCacheBusy=false;},1800);
+    }catch(e){browserCacheOk=false;}
+    try{
+      if(typeof window==="object"&&window&&window.__apiInflightGet1336&&typeof window.__apiInflightGet1336==="object"){
+        for(var ik in window.__apiInflightGet1336){if(Object.prototype.hasOwnProperty.call(window.__apiInflightGet1336,ik))delete window.__apiInflightGet1336[ik];}
+      }
+    }catch(e2){}
+    try{if(typeof apiInflightGet==="object"&&apiInflightGet){for(var ck in apiInflightGet){if(Object.prototype.hasOwnProperty.call(apiInflightGet,ck))delete apiInflightGet[ck];}}}catch(e3){}
+    try{fetch(location.href.split("#")[0],{cache:"reload",credentials:"same-origin"}).catch(function(){});}catch(e4){}
+    try{api("update/changelog").then(function(u){if(u&&u.ok&&typeof renderUpdateNotice==="function")renderUpdateNotice(u,false);}).catch(function(){});}catch(e5){}
+    try{if(typeof refresh==="function")refresh();}catch(e6){}
+    var allOk=backendOk&&browserCacheOk;
+    var partOk=backendOk||browserCacheOk;
+    if(btn){btn.textContent=allOk?"已清理 ✓":(partOk?"部分清理完成":"清理失败");}
+    if(allOk){toast("已清除网页缓存，已保存账号不受影响");}
+    else if(partOk){toast("部分缓存未清理成功，可稍后再点一次（账号不受影响）");}
+    else{toast("清理缓存失败，请检查面板连接后重试");}
+    setTimeout(function(){clearCacheBusy=false;if(btn){btn.disabled=false;btn.textContent="清除网页缓存";}},1800);
   }
   var nb=document.getElementById("updateNoticeBox");
   if(nb)nb.addEventListener("click",function(e){
@@ -10522,7 +10592,10 @@ refresh();
         }
         if (path === "/api/update/check" || path === "/api/update/dismiss" || path === "/api/update/confirm_cfg" || path === "/api/update/changelog") {
             try {
-                return jsonReply(200, await Promise.race([handleUpdateApi(state, path.slice("/api/update/".length), q), new Promise(function(resolveUpd){ setTimeout(function(){ try { const cm = state && state.updateCheckCache && state.updateCheckCache.manifest ? state.updateCheckCache.manifest : null; resolveUpd(Object.assign({ ok: true, remoteOk: Boolean(cm), timeoutFallback: true }, computeUpdateNotice(cm, state || {}))); } catch (eFb) { resolveUpd({ ok: false, error: String(eFb && eFb.message || eFb) }); } }, 5000); })]));
+                let updOuterTo = null;
+                const urUpd = await Promise.race([handleUpdateApi(state, path.slice("/api/update/".length), q), new Promise(function(resolveUpd){ updOuterTo = setTimeout(function(){ try { const cm = state && state.updateCheckCache && state.updateCheckCache.manifest ? state.updateCheckCache.manifest : null; resolveUpd(Object.assign({ ok: true, remoteOk: false, fromCache: Boolean(cm), timeoutFallback: true, checkedAt: Number(state && state.updateCheckCache && state.updateCheckCache.at || 0) }, computeUpdateNotice(cm, state || {}))); } catch (eFb) { resolveUpd({ ok: false, error: String(eFb && eFb.message || eFb) }); } }, 5000); })])
+                if (updOuterTo) clearTimeout(updOuterTo);
+                return jsonReply(200, urUpd);
             } catch (errU) {
                 return jsonReply(200, { ok: false, error: formatErr(errU) });
             }
@@ -10685,7 +10758,7 @@ const DEVICE_SPOOF_PROFILES = {
         0x18,0xf0,0x7d,0xec,0x3a,0xdc,0x4d,0x20,0x79,0xee,0x5f,0x3e,0xd7,0xcb,0x39,0x48,
     ];
     const OUR_PLATFORM_ID = "loon";
-    const SCRIPT_TAG = "LN-1358";
+    const SCRIPT_TAG = "LN-1359";
     const SCRIPT_PREFIX = "LN";
     const RELEASE_CONFIG_REQUIRED = false;
     const NAS_REMOTE_UPDATE_URL = "https://luna.2609026.xyz/netease/loon/netease-ios-all-channels.js";
@@ -10695,6 +10768,19 @@ const DEVICE_SPOOF_PROFILES = {
     const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
     const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
     const SCRIPT_CHANGELOG = [
+  {
+    "version": "1359",
+    "date": "2027-01-02",
+    "configRequired": false,
+    "items": [
+      "修复部分线路较慢时漏掉新版本的问题",
+      "修复断网或超时时误报已是最新版本",
+      "修复更新日志读取失败一直卡住不显示",
+      "修复备注弹窗误关闭并防止重复保存",
+      "网页缓存清理范围更准结果提示更真实",
+      "本次只更新脚本，1354起不用重导配置"
+    ]
+  },
   {
     "version": "1358",
     "date": "2027-01-02",
@@ -11390,12 +11476,13 @@ const DEVICE_SPOOF_PROFILES = {
     return null;
 }
 
-    function fetchFirstValidManifest() {
+    function fetchFirstValidManifest(opts) {
+            const forceOpt = Boolean(opts && opts.force);
             const G = (typeof globalThis !== "undefined" ? globalThis : null) || {};
             try { if (G.__npUpdInflightP) return G.__npUpdInflightP; } catch (_) {}
             try {
                 const last = G.__npUpdLastDone;
-                if (last && (Date.now() - Number(last.at || 0)) < 8000) return Promise.resolve(last.val || null);
+                if (!forceOpt && last && last.val && (Date.now() - Number(last.at || 0)) < 8000) return Promise.resolve(last.val);
             } catch (_) {}
             const rawUrl = REMOTE_MANIFEST_RAW_URL;
             const p = new Promise((resolve) => {
@@ -11404,15 +11491,21 @@ const DEVICE_SPOOF_PROFILES = {
                 let finished = false;
                 let fallbackStarted = false;
                 let activePending = 0;
+                let primaryPending = 0;
+                let firstValidAt = 0;
                 let finishTimer = null;
                 let finishAt = 0;
+                const verNumOf = (m) => {
+                    const pv = m && m.versions && m.versions[OUR_PLATFORM_ID] ? updParseVerNum(m.versions[OUR_PLATFORM_ID]) : 0;
+                    return pv || updParseVerNum(m && m.version) || 0;
+                };
                 const finish = () => {
                     if (finished) return;
                     finished = true;
                     for (const t of timers) clearTimeout(t);
                     let out = null;
                     if (valid.length) {
-                        valid.sort((a, b) => (updParseVerNum(b.raw.version) - updParseVerNum(a.raw.version)) || (b.w - a.w));
+                        valid.sort((a, b) => (verNumOf(b.raw) - verNumOf(a.raw)) || (updParseVerNum(b.raw.version) - updParseVerNum(a.raw.version)) || (b.w - a.w));
                         out = valid[0].raw;
                     }
                     try { G.__npUpdLastDone = { at: Date.now(), val: out }; } catch (_) {}
@@ -11427,36 +11520,50 @@ const DEVICE_SPOOF_PROFILES = {
                     finishTimer = setTimeout(finish, delayMs);
                     timers.push(finishTimer);
                 };
-                const track = (promise, w) => {
+                const startFallbacks = () => {
+                    if (finished || fallbackStarted) return;
+                    fallbackStarted = true;
+                    track(tryFetchManifestUrl(REMOTE_MANIFEST_API_URL, { "Accept": "application/vnd.github.raw+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "netease-android-custom/1359" }, 1700).catch(() => null), 1, false);
+                    track(tryFetchManifestUrl("https://gh-proxy.com/" + rawUrl, { "Accept": "application/json", "Cache-Control": "no-cache" }, 1700).catch(() => null), 1, false);
+                };
+                const checkSettled = () => {
+                    if (finished) return;
+                    if (activePending === 0) {
+                        if (valid.length > 0 || fallbackStarted) {
+                            scheduleFinish(20);
+                        } else if (primaryPending === 0) {
+                            startFallbacks();
+                        }
+                    }
+                };
+                const track = (promise, w, isPrimary) => {
                     activePending++;
-                    Promise.resolve(promise).then((val) => {
+                    if (isPrimary) primaryPending++;
+                    const settle = () => {
                         activePending--;
-                        const vn = val && val.version ? updParseVerNum(val.version) : 0;
+                        if (isPrimary) primaryPending--;
+                        checkSettled();
+                    };
+                    Promise.resolve(promise).then((val) => {
+                        const vn = verNumOf(val);
                         if (val && vn >= 1000 && vn <= 99999) {
                             valid.push({ raw: val, w: w });
-                            scheduleFinish(w >= 3 ? 200 : 900);
+                            if (!firstValidAt) {
+                                firstValidAt = Date.now();
+                                scheduleFinish(1000);
+                            }
                         }
-                        if (!finished && activePending === 0 && fallbackStarted) {
-                            scheduleFinish(60);
-                        }
-                    }).catch(() => {
-                        activePending--;
-                        if (!finished && activePending === 0 && fallbackStarted) {
-                            scheduleFinish(60);
-                        }
-                    });
+                        settle();
+                    }, () => { settle(); });
                 };
-                track(fetchNasScriptManifest(3800).catch(() => null), 3);
-                track(tryFetchManifestUrl(rawUrl, { "Accept": "application/json", "Cache-Control": "no-cache" }, 2500).catch(() => null), 2);
-            track(tryFetchManifestUrl("https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/version.json", { "Accept": "application/json", "Cache-Control": "no-cache" }, 2400).catch(() => null), 2);
+                track(fetchNasScriptManifest(3200).catch(() => null), 3, true);
+                track(tryFetchManifestUrl(rawUrl, { "Accept": "application/json", "Cache-Control": "no-cache" }, 2600).catch(() => null), 2, true);
+                track(tryFetchManifestUrl("https://fastly.jsdelivr.net/gh/Lunaoc123/netease-android@main/version.json", { "Accept": "application/json", "Cache-Control": "no-cache" }, 2600).catch(() => null), 2, true);
                 timers.push(setTimeout(() => {
-                    if (finished || fallbackStarted) return;
-                    if (valid.length) return;
-                    fallbackStarted = true;
-                    track(tryFetchManifestUrl(REMOTE_MANIFEST_API_URL, { "Accept": "application/vnd.github.raw+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "netease-android-custom/1334" }, 1900).catch(() => null), 1);
-                    track(tryFetchManifestUrl("https://gh-proxy.com/" + rawUrl, { "Accept": "application/json", "Cache-Control": "no-cache" }, 1800).catch(() => null), 1);
-                }, 1600));
-                timers.push(setTimeout(finish, 4400));
+                    if (finished || fallbackStarted || valid.length > 0) return;
+                    startFallbacks();
+                }, 1500));
+                timers.push(setTimeout(finish, 4300));
             });
             try {
                 G.__npUpdInflightP = p;
@@ -11518,32 +11625,53 @@ const DEVICE_SPOOF_PROFILES = {
         return Object.assign({ ok: true, remoteOk: Boolean(cachedManifest) }, computeUpdateNotice(cachedManifest, state));
     }
     // sub === "check"
+    // 缓存时间职责说明：6 小时 UPDATE_CHECK_TTL_MS 仅供旧版 /api/check_update 使用；本面板自动检查用下面 10 分钟 TTL，
+    // 手动 force=1 绕过 10 分钟缓存；8 秒短期去重在 fetchFirstValidManifest 内（手动 force 跳过）；清缓存后 60 秒冷却防止刚清完立刻回源。
     const reqStartedAt = Date.now();
     const force = Boolean(q && (q.force === "1" || q.force === 1));
     const cache = isPlainObject(state.updateCheckCache) ? state.updateCheckCache : null;
     let manifest = cache && isPlainObject(cache.manifest) ? cache.manifest : null;
     let fromCache = false;
+    let remoteOk = false;
+    let sourceDiverged = false;
+    let checkedAt = Number(cache && cache.at || 0);
     const cdClearAt = Number(state.cacheClearedAt) || 0;
     const inClearCooldown = !force && cdClearAt > 0 && (reqStartedAt - cdClearAt) >= 0 && (reqStartedAt - cdClearAt) < 60 * 1000;
-    if (inClearCooldown || (!force && manifest && Date.now() - Number(cache.at || 0) < 10 * 60 * 1000)) {
+    if (inClearCooldown || (!force && manifest && reqStartedAt - Number(cache.at || 0) < 10 * 60 * 1000)) {
         fromCache = true;
+        remoteOk = Boolean(manifest) && !inClearCooldown;
     } else {
-        const fetched = await fetchFirstValidManifest();
+        const fetched = await fetchFirstValidManifest({ force: force });
         if (fetched) {
-            manifest = fetched;
+            const fetchDoneAt = Date.now();
+            const fetchedVer = updParseVerNum((fetched.versions && fetched.versions[OUR_PLATFORM_ID]) || fetched.version) || updParseVerNum(fetched.version);
+            const cachedVer = manifest ? (updParseVerNum((manifest.versions && manifest.versions[OUR_PLATFORM_ID]) || manifest.version) || updParseVerNum(manifest.version)) : 0;
+            let chosen = fetched;
+            // 防止部分镜像缓存滞后把已知更高版本覆盖倒退；如官方确需回滚可在清单显式标记 rollback 放行
+            if (cachedVer > 0 && fetchedVer < cachedVer && !fetched.rollback) {
+                chosen = manifest;
+                sourceDiverged = true;
+            }
             const clearedAtNow = Number(state.cacheClearedAt) || 0;
             if (reqStartedAt >= clearedAtNow) {
-                state.updateCheckCache = { at: Date.now(), manifest: fetched };
+                state.updateCheckCache = { at: fetchDoneAt, manifest: chosen };
+                manifest = chosen;
                 saveState(state);
             } else {
                 manifest = null;
             }
+            remoteOk = Boolean(manifest);
+            fromCache = false;
+            checkedAt = fetchDoneAt;
         } else {
-            if (cache && isPlainObject(cache.manifest)) state.updateCheckCache = { at: Date.now() - 8 * 60 * 1000, manifest: cache.manifest };
+            // 本次联网未拿到任何有效清单：remoteOk=false，与“联网成功但无更新”严格区分；有旧缓存则如实标注 fromCache
+            remoteOk = false;
+            fromCache = Boolean(manifest);
+            checkedAt = Number(cache && cache.at || 0);
         }
     }
     const info = computeUpdateNotice(manifest, state);
-    return Object.assign({ ok: true, remoteOk: Boolean(manifest), fromCache, checkedAt: Date.now() }, info);
+    return Object.assign({ ok: true, remoteOk: Boolean(remoteOk), fromCache: Boolean(fromCache), timeoutFallback: false, sourceDiverged: Boolean(sourceDiverged), checkedAt: checkedAt }, info);
 }
 
     function hmacSm3Raw(keyBytes, msgBytes) {
@@ -11629,6 +11757,7 @@ const DEVICE_SPOOF_PROFILES = {
         configVersion: String(raw.configVersion || raw.notifyVersion || raw.version).slice(0, 20),
         summary: String(raw.summary || "").slice(0, 300),
         updatedAt: String(raw.updatedAt || "").slice(0, 20),
+        rollback: Boolean(raw.rollback || raw.allowRollback),
         versions,
         urls,
         changelog: normalizeChangelogList(raw.changelog),
