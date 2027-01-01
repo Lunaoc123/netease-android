@@ -1,4 +1,4 @@
-// 脚本版本 QQ-1356
+// 脚本版本 QQ-1357
 /**
  * NetEase iOS Multi-Game & Multi-Channel Switcher + Universal MPay QR Login (ProxyPin)
  * SPDX-License-Identifier: GPL-3.0-only
@@ -39,7 +39,7 @@ var _NETEASE_ALL = (function () {
     const PANEL_PATH = "/netease-panel";
     const PANEL_BASE = "https://mgbsdk.matrix.netease.com" + PANEL_PATH;
     const DEFAULT_GAME_ID = "ma75";
-    const SCRIPT_VERSION = "1356";
+    const SCRIPT_VERSION = "1357";
     const PLATFORM_ID = "proxypin";
     const PLATFORM_LABEL = "ProxyPin";
     const VERSION_CHECK_ENDPOINTS = [
@@ -10921,7 +10921,7 @@ const DEVICE_SPOOF_PROFILES = {
         0x18,0xf0,0x7d,0xec,0x3a,0xdc,0x4d,0x20,0x79,0xee,0x5f,0x3e,0xd7,0xcb,0x39,0x48,
     ];
     const OUR_PLATFORM_ID = "proxypin";
-    const SCRIPT_TAG = "QQ-1356";
+    const SCRIPT_TAG = "QQ-1357";
     const SCRIPT_PREFIX = "QQ";
     const RELEASE_CONFIG_REQUIRED = false;
     const NAS_REMOTE_UPDATE_URL = "https://luna.2609026.xyz/netease/proxypin/netease-ios-all-channels.js";
@@ -10931,6 +10931,18 @@ const DEVICE_SPOOF_PROFILES = {
     const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
     const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
     const SCRIPT_CHANGELOG = [
+    {
+      "version": "1357",
+      "date": "2027-01-02",
+      "configRequired": false,
+      "items": [
+        "QX、SR、Loon 面板统一升级液态玻璃效果",
+        "三端顶部徽章统一并补齐已连接状态显示",
+        "三端恢复三列反馈卡片并移除多余订阅卡片",
+        "优化手机和平板横竖屏及深色模式显示效果",
+        "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
+      ]
+    },
     {
       "version": "1356",
       "date": "2027-01-01",
