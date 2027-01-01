@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "1356",
-  "notifyVersion": "1356",
+  "version": "1357",
+  "notifyVersion": "1357",
   "configVersion": "1354",
   "configRequired": false,
-  "updatedAt": "2027-01-01",
-  "summary": "检查更新新增国内高速镜像源：GitHub 域名被 DNS 污染时也能快速查到新版本（无需重新导入配置）",
+  "updatedAt": "2027-01-02",
+  "summary": "QX、SR、Loon 面板统一液态玻璃界面并补齐连接状态提示（无需重新导入配置）",
   "versions": {
-    "proxypin": "QQ-1356",
-    "quantumultx": "QX-1356",
-    "shadowrocket": "SR-1356",
-    "loon": "LN-1356"
+    "proxypin": "QQ-1357",
+    "quantumultx": "QX-1357",
+    "shadowrocket": "SR-1357",
+    "loon": "LN-1357"
   },
   "urls": {
     "proxypin": {
@@ -31,6 +31,18 @@
     }
   },
   "changelog": [
+    {
+      "version": "1357",
+      "date": "2027-01-02",
+      "configRequired": false,
+      "items": [
+        "QX、SR、Loon 面板统一升级液态玻璃效果",
+        "三端顶部徽章统一并补齐已连接状态显示",
+        "三端恢复三列反馈卡片并移除多余订阅卡片",
+        "优化手机和平板横竖屏及深色模式显示效果",
+        "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
+      ]
+    },
     {
       "version": "1356",
       "date": "2027-01-01",
