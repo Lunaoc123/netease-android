@@ -1,4 +1,4 @@
-// 脚本版本 SR-1357
+// 脚本版本 SR-1358
 /**
  * NetEase iOS Multi-Game & Multi-Channel Switcher + Universal MPay QR Login (Shadowrocket)
  * SPDX-License-Identifier: GPL-3.0-only
@@ -48,7 +48,7 @@
     const PANEL_PATH = "/netease-panel";
     const PANEL_BASE = "https://mgbsdk.matrix.netease.com" + PANEL_PATH;
     const DEFAULT_GAME_ID = "ma75";
-    const SCRIPT_VERSION = "1357";
+    const SCRIPT_VERSION = "1358";
     const PLATFORM_ID = "shadowrocket";
     const PLATFORM_LABEL = "Shadowrocket";
     const VERSION_CHECK_ENDPOINTS = [
@@ -8950,7 +8950,7 @@ async function vivoFetchSubAccounts(cfg, cookies, extraInfo, packageName) {
         return `<!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>网易多渠道 · 液态玻璃</title>
+<title>网易多渠道 · 液态玻璃（Shadowrocket）</title>
 <style>
 :root{color-scheme:light dark;--text:#0f172a;--muted:#5b6478;--accent:#4f46e5;--accent-2:#7c3aed;--accent-bg:rgba(79,70,229,.10);--ok:#059669;--ok-bg:rgba(5,150,105,.14);--danger:#dc2626;--danger-bg:rgba(220,38,38,.12);--border:rgba(255,255,255,.55);--soft:rgba(255,255,255,.35);--glass:rgba(255,255,255,.42);--glass-strong:rgba(255,255,255,.62);--shadow:0 24px 60px -28px rgba(49,46,129,.45),inset 0 1px 0 rgba(255,255,255,.85);--edge:inset 0 0 0 1px rgba(255,255,255,.45)}
 @media (prefers-color-scheme:dark){:root{--text:#eef0ff;--muted:#aab2c8;--accent:#a5b4fc;--accent-2:#c4b5fd;--accent-bg:rgba(165,180,252,.14);--border:rgba(255,255,255,.16);--soft:rgba(255,255,255,.06);--glass:rgba(22,24,48,.45);--glass-strong:rgba(22,24,48,.7);--shadow:0 24px 60px -28px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.16);--edge:inset 0 0 0 1px rgba(255,255,255,.10)}}
@@ -9778,9 +9778,9 @@ function renderAll(st){
       const addLabel=accts.length>0?'+ 添加账号':(selCh.id==="douyin"?'短信登录':(selCh.auth==="redirect"?'网页登录':(selCh.auth==="sms"?'短信登录':'扫码登录')));
       let addBtn="";
       if(selCh.id==="nearme_vivo"){
-        addBtn='<span style="display:inline-flex;gap:8px;align-items:center"><a class="btn sm" href="'+PANEL_PREFIX+'/start/nearme_vivo?game='+encodeURIComponent(curGame)+'&web=1">网页登录</a><button type="button" class="sm primary" data-act="qr" data-id="nearme_vivo" data-name="VIVO">扫码登录</button></span>';
+        addBtn='<span style="display:inline-flex;gap:8px;align-items:center"><a class="btn sm primary" href="'+PANEL_PREFIX+'/start/nearme_vivo?game='+encodeURIComponent(curGame)+'&web=1" style="padding:6px 11px;font-size:12px;border-radius:11px">网页登录</a><button type="button" class="sm primary" data-act="qr" data-id="nearme_vivo" data-name="VIVO">扫码登录</button></span>';
       }else if(selCh.id==="oppo"){
-        addBtn='<span style="display:inline-flex;gap:8px;align-items:center"><a class="btn sm" href="'+PANEL_PREFIX+'/start/oppo?game='+encodeURIComponent(curGame)+'">网页登录</a><button type="button" class="sm primary" data-act="qr" data-id="oppo" data-name="OPPO">扫码登录</button></span>';
+        addBtn='<span style="display:inline-flex;gap:8px;align-items:center"><a class="btn sm primary" href="'+PANEL_PREFIX+'/start/oppo?game='+encodeURIComponent(curGame)+'" style="padding:6px 11px;font-size:12px;border-radius:11px">网页登录</a><button type="button" class="sm primary" data-act="qr" data-id="oppo" data-name="OPPO">扫码登录</button></span>';
       }else if(selCh.id==="douyin"){
         addBtn='<button type="button" class="sm primary" data-act="sms" data-id="douyin" data-name="抖音">'+addLabel+'</button>';
       }else if(selCh.auth==="redirect"){
@@ -9798,7 +9798,6 @@ else if(__vSt&&__vSt.status==="network_error"){__vTag='<span class="vtag net">�
 if(accts.length>0&&verifyingKey===__vKey)__vCls+=" spin";
 var __vBtnHtml=accts.length>0?('<button type="button" class="'+__vCls+'" data-act="verify" data-ch="'+esc(selCh.id)+'" data-aid="'+esc(__vAid)+'" data-name="'+esc(selCh.name)+'" title="检测并刷新当前凭据是否有效" aria-label="验活"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>'):"";
 html+='<div class="detail"><div class="dhead"><div class="dtitle">'+esc(selCh.name)+'</div><div class="dacts">'+__vTag+__vBtnHtml+addBtn+'</div></div>';
-      if(selCh.id==="oppo"||selCh.id==="nearme_vivo"){const _srcDoc=selCh.id==="oppo"?"https://github.com/Lunaoc123/netease-android/tree/main/references/oppo-vivo-qr/oppo-qr":"https://github.com/Lunaoc123/netease-android/tree/main/references/oppo-vivo-qr/vivo-qr";html+='<div style="margin:4px 0 6px;font-size:10px;color:#6b7280;line-height:1.5">参考来源：KKeygen/idv-login 等开源实现 <a href="'+_srcDoc+'" target="_blank" rel="noopener noreferrer" style="color:#1677ff;text-decoration:underline">查看来源与说明 ↗</a></div>';}
       if(accts.length===0){
         html+='<div class="dempty">暂无已存账号 · '+esc(selCh.desc)+'</div>';
       }else{
@@ -10696,7 +10695,7 @@ const DEVICE_SPOOF_PROFILES = {
         0x18,0xf0,0x7d,0xec,0x3a,0xdc,0x4d,0x20,0x79,0xee,0x5f,0x3e,0xd7,0xcb,0x39,0x48,
     ];
     const OUR_PLATFORM_ID = "shadowrocket";
-    const SCRIPT_TAG = "SR-1357";
+    const SCRIPT_TAG = "SR-1358";
     const SCRIPT_PREFIX = "SR";
     const RELEASE_CONFIG_REQUIRED = false;
     const NAS_REMOTE_UPDATE_URL = "https://luna.2609026.xyz/netease/shadowrocket/netease-ios-all-channels.js";
@@ -10706,143 +10705,17 @@ const DEVICE_SPOOF_PROFILES = {
     const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
     const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
     const SCRIPT_CHANGELOG = [
-    {
-      "version": "1357",
-      "date": "2027-01-02",
-      "configRequired": false,
-      "items": [
-        "QX、SR、Loon 面板统一升级液态玻璃效果",
-        "三端顶部徽章统一并补齐已连接状态显示",
-        "三端恢复三列反馈卡片并移除多余订阅卡片",
-        "优化手机和平板横竖屏及深色模式显示效果",
-        "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
-      ]
-    },
-    {
-      "version": "1356",
-      "date": "2027-01-01",
-      "configRequired": false,
-      "items": [
-        "检查更新新增国内高速镜像源，查询新版本更快更稳",
-        "GitHub 直链被运营商 DNS 污染时自动走镜像兜底查询",
-        "镜像缓存旧版本不会盖过新结果，始终以最新版本为准",
-        "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
-      ]
-    },
-    {
-      "version": "1355",
-      "date": "2027-01-01",
-      "configRequired": false,
-      "items": [
-        "修复九游安全验证完成后回不去、提示找不到网页",
-        "修复验证跳转网址被国内运营商拦截或跳广告页",
-        "检查更新优先走自家更新源，慢网络下不再轻易超时",
-        "遇到线路污染或异常返回会自动跳过，不卡着干等",
-        "多线路改为同时检测取最优结果，五秒内给出结论",
-        "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
-      ]
-    },
-{
-  "version": "1354",
-  "date": "2027-01-01",
-  "configRequired": true,
-  "items": [
-    "九游短信登录触发风控时，自动弹出官方安全验证页",
-    "验证通过后自动接着发短信或登录，不用手动重来",
-    "修复扫码缓存偶发提前失效或被误清理的问题",
-    "扫码凭证失效时会先自动续期重试，尽量不让你重扫",
-    "明日之后九游渠道补齐安卓平台标识，进服更稳",
-    "本次新增九游验证拦截规则，请点通知重新导入配置"
-  ]
-},
-{
-  "version": "1353",
-  "date": "2026-12-31",
-  "configRequired": false,
-  "items": [
-    "去掉重复的验活按钮，只保留右上角原版刷新按钮",
-    "下拉选号不顶当前号，点启用才会切换登录账号",
-    "已存账号换回原版下拉框样式，保留液态玻璃质感",
-    "备注功能照旧保留，填好的备注直接显示在下拉框里",
-    "保活验活和批量保活继续保留，选中旧号也不会顶号",
-    "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
-  ]
-},
-
-{
-  "version": "1352",
-  "date": "2026-12-31",
-  "configRequired": false,
-  "items": [
-    "已存账号换回原版下拉框样式，看着跟原来一样清爽",
-    "保留液态玻璃质感，去掉之前占地方的账号大卡片",
-    "备注功能还在，填好的备注直接显示在下拉框里",
-    "保活验活保留，选中旧号验活不会顶掉当前用的号",
-    "批量保活检查继续保留，点启用才切号防误触",
-    "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
-  ]
-},
-{
-  "version": "1351",
-  "date": "2026-12-31",
-  "configRequired": false,
-  "items": [
-    "已存账号可以写备注了，大号小号一眼就能分清",
-    "每个已存账号独立按钮，启用、备注、验活、删除互不干扰",
-    "删除账号前需连点两次确认，避免手滑误删辛苦存的号",
-    "检查某个旧号是否过期不会顶掉当前正在用的账号",
-    "新增检查全部状态，逐个排查本渠道账号只标记不删号",
-    "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
-  ]
-},
-            {
-                      "version": "1350",
-                      "date": "2026-12-31",
-                      "configRequired": true,
-                      "items": [
-                                "修复华为扫码登录等待一会儿就报超时错误、自动中断的问题",
-                                "合入作者新版，修复荣耀扫码偶发卡死与九游风控提示",
-                                "新增第三方扫码记住账号和自动续期，扫码后不用反复扫",
-                                "修复 VIVO 网页登录授权后回不到面板或提示登录成功却进不去",
-                                "明日之后新增九游渠道入口并更新 VIVO 适配，OPPO 保持不变",
-                                "本次拦截规则有更新，请重新下载并导入配置文件"
-                      ]
-            },
-            
   {
-    "version": "1349",
-    "date": "2026-12-31",
+    "version": "1358",
+    "date": "2027-01-02",
     "configRequired": false,
     "items": [
-      "修复检查更新一直提示网络异常的问题",
-      "更新结果不再死等本地文件写入，避免被卡住",
-      "查更新不再重复读取账号存档，响应更快更稳",
-      "保留多源加速与防连点，五秒内必有明确结果",
-      "本次直接点同步脚本即可升级，不用重导配置"
-    ]
-  },
-  {
-    "version": "1348",
-    "date": "2026-12-31",
-    "configRequired": false,
-    "items": [
-      "修复部分手机点检查更新提示网络异常的问题",
-      "检查更新等待时间大幅缩短，慢网络下快速返回结果",
-      "重复点击或后台重试只跑一组请求，不再堆积卡死",
-      "改回脚本原生请求通道，兼顾兼容性与多源加速",
-      "本次直接点同步脚本即可升级，不用重新导入配置文件"
-    ]
-  },
-  {
-    "version": "1347",
-    "date": "2026-12-31",
-    "configRequired": false,
-    "items": [
-      "修复部分用户检查更新拉不到远端版本的问题",
-      "检查更新改读轻量版本清单，不再下载整份大脚本",
-      "超时后自动断开未完成请求，避免堆积卡死需重启",
-      "移除已限流失效源并加入加速源，多源取最新结果",
-      "本次直接点同步脚本即可升级，不用重新导入配置文件"
+      "检查更新多线路同时测速取最新，告别转圈和网络异常报错",
+      "合入作者九游二次安全验证与扫码续期，修复验证回跳卡死",
+      "修复华为荣耀扫码超时中断，优化已存账号下拉与备注保活",
+      "恢复各端网页标题后缀，网页登录按钮与扫码登录同款",
+      "去掉 OPPO 页面的参考来源小字，面板界面更干净清爽",
+      "本次只更新脚本，1354起不用重导配置，更早版本建议补导一次"
     ]
   },
   {
