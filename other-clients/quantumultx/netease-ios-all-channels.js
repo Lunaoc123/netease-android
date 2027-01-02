@@ -1,4 +1,4 @@
-// 脚本版本 QX-1359
+// 脚本版本 QX-1360
 /**
  * NetEase iOS Multi-Game & Multi-Channel Switcher + Universal MPay QR Login (Quantumult X)
  *
@@ -47,7 +47,7 @@
     const PANEL_PATH = "/netease-panel";
     const PANEL_BASE = "https://mgbsdk.matrix.netease.com" + PANEL_PATH;
     const DEFAULT_GAME_ID = "ma75";
-    const SCRIPT_VERSION = "1359";
+    const SCRIPT_VERSION = "1360";
     const PLATFORM_ID = "quantumultx";
     const PLATFORM_LABEL = "Quantumult X";
     const VERSION_CHECK_ENDPOINTS = [
@@ -9174,7 +9174,7 @@ function renderChangelogHtml(items,curNum){
 function openModalById(id){var m=document.getElementById(id);if(m)m.classList.add("open");}
 function closeModalById(id){var m=document.getElementById(id);if(m)m.classList.remove("open");}
 
-async function openChangelog(){
+async function openChangelog(preloadedInfo){
   openModalById("changelogModal");
   var bodyEl=document.getElementById("changelogBody");
   var lineEl=document.getElementById("clCurLine");
@@ -9186,10 +9186,30 @@ async function openChangelog(){
   function applyInfo(info,offlineHint){
     if(!modalStillOpen()||!info)return;
     lastUpdInfo=info;
-    var tag=(info.currentTag||"")+(info.remoteTag?(" · 远端最新："+info.remoteTag):"");
-    if(offlineHint||info.remoteOk===false)tag+="（离线缓存/本地日志）";
-    if(lineEl)lineEl.textContent="当前版本："+tag;
+    var curTxt=String(info.currentTag||"");
+    var rt=(Number(info.remoteNum||0)>0&&info.remoteTag)?String(info.remoteTag):"";
+    var label="当前版本："+curTxt;
+    if(info.sourceDiverged){
+      label+=rt?(" · 源版本不一致，暂显 "+rt):" · 源版本不一致";
+    }else if(info.timeoutFallback){
+      label+=rt?(" · 检查超时，上次结果 "+rt):" · 检查超时";
+    }else if(!offlineHint&&info.remoteOk===true&&!info.fromCache&&!info.cacheHit){
+      label+=rt?(" · 远端最新："+rt):"";
+    }else if(rt){
+      if(!offlineHint&&(info.cacheHit||(info.fromCache&&info.remoteOk))){
+        label+=" · 上次检查结果："+rt;
+      }else if(info.localOnly){
+        label+=" · 本地缓存记录："+rt;
+      }else{
+        label+=" · 上次检查结果："+rt+"（未联网）";
+      }
+    }
+    if(lineEl)lineEl.textContent=label;
     if(bodyEl)bodyEl.innerHTML=renderChangelogHtml(info.changelog,info.currentNum);
+  }
+  if(preloadedInfo&&preloadedInfo.ok){
+    applyInfo(preloadedInfo,false);
+    return;
   }
   if(lastUpdInfo){
     applyInfo(lastUpdInfo,false);
@@ -9200,7 +9220,7 @@ async function openChangelog(){
   var localOk=false;
   try{
     var r=await api("update/changelog");
-    if(r&&r.ok){localOk=true;applyInfo(r,false);}
+    if(r&&r.ok){localOk=true;applyInfo(r,true);}
   }catch(e){}
   if(!localOk&&!lastUpdInfo){
     if(modalStillOpen()){
@@ -9277,27 +9297,38 @@ async function manualCheckUpdate(){
   try{
     var r=await api("update/check?force=1");
     if(r&&r.ok){
-      if(r.remoteOk&&!r.timeoutFallback&&!r.fromCache){
-        renderUpdateNotice(r,true);
+      if(r.timeoutFallback){
+        if(r.hasNewVersion){toast("更新检查超时，显示上次检查结果：发现新版本 "+(r.remoteTag||""));}
+        else{toast("更新检查超时，请检查网络后重试");}
+        openChangelog(r);
+      }else if(r.clearedDuringCheck){
+        toast("缓存刚被清理，本次结果未计入，请再点一次检查更新");
+        openChangelog(r);
+      }else if(r.sourceDiverged){
+        toast("部分更新源返回旧版本，暂时显示上次检查结果");
+        openChangelog(r);
+      }else if(r.remoteOk&&!r.fromCache&&!r.cacheHit){
+        var prevImpOpen=(typeof window.openImpUpdModal==="function")?window.openImpUpdModal:null;
+        var impOpenCalls=0;
+        if(prevImpOpen){window.openImpUpdModal=function(inf){impOpenCalls++;return prevImpOpen.apply(this,arguments);};}
+        try{renderUpdateNotice(r,true);}finally{if(prevImpOpen){window.openImpUpdModal=prevImpOpen;}}
         if(r.needReimportBanner){
-          openImpUpdModal(r);
+          if(impOpenCalls===0)openImpUpdModal(r);
         }else if(r.hasNewVersion){
           toast("发现新版本 "+(r.remoteTag||"")+"，查看最新更新日志");
-          openChangelog();
+          openChangelog(r);
         }else{
           toast("当前已是最新版本（"+(r.currentTag||"")+"）");
         }
+      }else if(r.cacheHit||(r.fromCache&&r.remoteOk)){
+        if(r.hasNewVersion){toast("最近检查到新版本 "+(r.remoteTag||"")+"，可同步脚本更新");}
+        else{toast("刚刚检查过，显示最近检查结果");}
+        openChangelog(r);
       }else{
-        if(r.timeoutFallback){
-          if(r.hasNewVersion){toast("更新检查超时，显示上次检查结果：发现新版本 "+(r.remoteTag||""));}
-          else{toast("更新检查超时，请检查网络后重试");}
-        }else if(r.fromCache||r.remoteNum){
-          if(r.hasNewVersion){toast("暂时无法连接更新服务器，已显示上次发现的新版本 "+(r.remoteTag||""));}
-          else{toast("暂时无法连接更新服务器，当前显示上次检查结果");}
-        }else{
-          toast("检查更新失败，请稍后重试");
-        }
-        openChangelog();
+        if(r.hasNewVersion){toast("暂时无法连接更新服务器，显示上次发现的新版本 "+(r.remoteTag||""));}
+        else if(r.fromCache||Number(r.remoteNum||0)>0){toast("暂时无法连接更新服务器，当前显示上次检查结果");}
+        else{toast("检查更新失败，请检查网络后重试");}
+        openChangelog(r);
       }
     }else{
       toast("检查更新失败，请稍后重试");
@@ -9378,21 +9409,24 @@ async function autoCheckUpdateOnce(){
       var r=await api("cache/clear",{cache:"no-store"});
       backendOk=!!(r&&r.ok);
     }catch(e){backendOk=false;}
-    var browserCacheOk=true;
+    var browserDeleted=0;
+    var browserDeleteFailed=0;
+    var browserScanFailed=false;
     try{
       if(window.caches&&typeof window.caches.keys==="function"&&typeof window.caches.delete==="function"){
+        var ownCacheNames={"netease-ios-panel":true,"netease-panel":true,"px-update-cache":true,"px-panel-cache":true};
         var ckeys=await window.caches.keys();
         if(!Array.isArray(ckeys))ckeys=[];
         for(var ci=0;ci<ckeys.length;ci++){
           var cname=String(ckeys[ci]||"");
-          if(!/^(px-|netease-panel|netease-ios-panel)/i.test(cname))continue;
+          if(!Object.prototype.hasOwnProperty.call(ownCacheNames,cname))continue;
           try{
             var okDel=await window.caches.delete(ckeys[ci]);
-            if(!okDel)browserCacheOk=false;
-          }catch(e1){browserCacheOk=false;}
+            if(okDel)browserDeleted++;else browserDeleteFailed++;
+          }catch(e1){browserDeleteFailed++;}
         }
       }
-    }catch(e){browserCacheOk=false;}
+    }catch(e){browserScanFailed=true;}
     try{
       if(typeof window==="object"&&window&&window.__apiInflightGet1336&&typeof window.__apiInflightGet1336==="object"){
         for(var ik in window.__apiInflightGet1336){if(Object.prototype.hasOwnProperty.call(window.__apiInflightGet1336,ik))delete window.__apiInflightGet1336[ik];}
@@ -9402,8 +9436,9 @@ async function autoCheckUpdateOnce(){
     try{fetch(location.href.split("#")[0],{cache:"reload",credentials:"same-origin"}).catch(function(){});}catch(e4){}
     try{api("update/changelog").then(function(u){if(u&&u.ok&&typeof renderUpdateNotice==="function")renderUpdateNotice(u,false);}).catch(function(){});}catch(e5){}
     try{if(typeof refresh==="function")refresh();}catch(e6){}
-    var allOk=backendOk&&browserCacheOk;
-    var partOk=backendOk||browserCacheOk;
+    var browserWorkFailed=browserScanFailed||browserDeleteFailed>0;
+    var allOk=backendOk&&!browserWorkFailed;
+    var partOk=!allOk&&(backendOk||browserDeleted>0);
     if(btn){btn.textContent=allOk?"已清理 ✓":(partOk?"部分清理完成":"清理失败");}
     if(allOk){toast("已清除网页缓存，已保存账号不受影响");}
     else if(partOk){toast("部分缓存未清理成功，可稍后再点一次（账号不受影响）");}
@@ -10337,7 +10372,7 @@ refresh();
         if (path === "/api/update/check" || path === "/api/update/dismiss" || path === "/api/update/confirm_cfg" || path === "/api/update/changelog") {
             try {
                 let updOuterTo = null;
-                const urUpd = await Promise.race([handleUpdateApi(state, path.slice("/api/update/".length), q), new Promise(function(resolveUpd){ updOuterTo = setTimeout(function(){ try { const cm = state && state.updateCheckCache && state.updateCheckCache.manifest ? state.updateCheckCache.manifest : null; resolveUpd(Object.assign({ ok: true, remoteOk: false, fromCache: Boolean(cm), timeoutFallback: true, checkedAt: Number(state && state.updateCheckCache && state.updateCheckCache.at || 0) }, computeUpdateNotice(cm, state || {}))); } catch (eFb) { resolveUpd({ ok: false, error: String(eFb && eFb.message || eFb) }); } }, 5000); })])
+                const urUpd = await Promise.race([handleUpdateApi(state, path.slice("/api/update/".length), q), new Promise(function(resolveUpd){ updOuterTo = setTimeout(async function(){ try { const stFb = await loadState(); const cm = stFb && stFb.updateCheckCache && stFb.updateCheckCache.manifest ? stFb.updateCheckCache.manifest : null; resolveUpd(Object.assign({ ok: true, remoteOk: false, fromCache: Boolean(cm), timeoutFallback: true, cacheHit: false, checkedAt: Number(stFb && stFb.updateCheckCache && stFb.updateCheckCache.at || 0) }, computeUpdateNotice(cm, stFb || state || {}))); } catch (eFb) { resolveUpd({ ok: false, error: String(eFb && eFb.message || eFb) }); } }, 5000); })])
                 if (updOuterTo) clearTimeout(updOuterTo);
                 return jsonReply(200, urUpd);
             } catch (errU) {
@@ -10482,7 +10517,7 @@ const DEVICE_SPOOF_PROFILES = {
         0x18,0xf0,0x7d,0xec,0x3a,0xdc,0x4d,0x20,0x79,0xee,0x5f,0x3e,0xd7,0xcb,0x39,0x48,
     ];
     const OUR_PLATFORM_ID = "quantumultx";
-    const SCRIPT_TAG = "QX-1359";
+    const SCRIPT_TAG = "QX-1360";
     const SCRIPT_PREFIX = "QX";
     const RELEASE_CONFIG_REQUIRED = false;
     const NAS_REMOTE_UPDATE_URL = "https://luna.2609026.xyz/netease/quantumultx/netease-ios-all-channels.js";
@@ -10492,6 +10527,19 @@ const DEVICE_SPOOF_PROFILES = {
     const REMOTE_MANIFEST_RAW_URL = "https://raw.githubusercontent.com/Lunaoc123/netease-android/main/version.json";
     const REMOTE_MANIFEST_API_URL = "https://api.github.com/repos/Lunaoc123/netease-android/contents/version.json?ref=main";
     const SCRIPT_CHANGELOG = [
+  {
+    "version": "1360",
+    "date": "2027-01-02",
+    "configRequired": false,
+    "items": [
+      "修复部分线路较慢时漏掉新版本、提前报旧版本的问题",
+      "清理缓存后不再被旧检查回填，旧存档也不会盖掉新结果",
+      "断网与缓存命中不再误报远端最新，检查失败只查一轮",
+      "网页缓存清理范围更精确，清理失败与部分成功如实提示",
+      "补回 1347～1357 各版本独立更新日志，记录完整可查",
+      "本次只更新脚本，1354起不用重导配置文件"
+    ]
+  },
   {
     "version": "1359",
     "date": "2027-01-02",
@@ -10516,6 +10564,143 @@ const DEVICE_SPOOF_PROFILES = {
       "恢复各端网页标题后缀，网页登录按钮与扫码登录同款",
       "去掉 OPPO 页面的参考来源小字，面板界面更干净清爽",
       "本次只更新脚本，1354起不用重导配置，更早版本建议补导一次"
+    ]
+  },
+  {
+    "version": "1357",
+    "date": "2027-01-02",
+    "configRequired": false,
+    "items": [
+      "QX、SR、Loon 面板统一升级液态玻璃效果",
+      "三端顶部徽章统一并补齐已连接状态显示",
+      "三端恢复三列反馈卡片并移除多余订阅卡片",
+      "优化手机和平板横竖屏及深色模式显示效果",
+      "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
+    ]
+  },
+  {
+    "version": "1356",
+    "date": "2027-01-01",
+    "configRequired": false,
+    "items": [
+      "检查更新新增国内高速镜像源，查询新版本更快更稳",
+      "GitHub 直链被运营商 DNS 污染时自动走镜像兜底查询",
+      "镜像缓存旧版本不会盖过新结果，始终以最新版本为准",
+      "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
+    ]
+  },
+  {
+    "version": "1355",
+    "date": "2027-01-01",
+    "configRequired": false,
+    "items": [
+      "修复九游安全验证完成后回不去、提示找不到网页",
+      "修复验证跳转网址被国内运营商拦截或跳广告页",
+      "检查更新优先走自家更新源，慢网络下不再轻易超时",
+      "遇到线路污染或异常返回会自动跳过，不卡着干等",
+      "多线路改为同时检测取最优结果，五秒内给出结论",
+      "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
+    ]
+  },
+  {
+    "version": "1354",
+    "date": "2027-01-01",
+    "configRequired": true,
+    "items": [
+      "九游短信登录触发风控时，自动弹出官方安全验证页",
+      "验证通过后自动接着发短信或登录，不用手动重来",
+      "修复扫码缓存偶发提前失效或被误清理的问题",
+      "扫码凭证失效时会先自动续期重试，尽量不让你重扫",
+      "明日之后九游渠道补齐安卓平台标识，进服更稳",
+      "本次新增九游验证拦截规则，请点通知重新导入配置"
+    ]
+  },
+  {
+    "version": "1353",
+    "date": "2026-12-31",
+    "configRequired": false,
+    "items": [
+      "去掉重复的验活按钮，只保留右上角原版刷新按钮",
+      "下拉选号不顶当前号，点启用才会切换登录账号",
+      "已存账号换回原版下拉框样式，保留液态玻璃质感",
+      "备注功能照旧保留，填好的备注直接显示在下拉框里",
+      "保活验活和批量保活继续保留，选中旧号也不会顶号",
+      "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
+    ]
+  },
+  {
+    "version": "1352",
+    "date": "2026-12-31",
+    "configRequired": false,
+    "items": [
+      "已存账号换回原版下拉框样式，看着跟原来一样清爽",
+      "保留液态玻璃质感，去掉之前占地方的账号大卡片",
+      "备注功能还在，填好的备注直接显示在下拉框里",
+      "保活验活保留，选中旧号验活不会顶掉当前用的号",
+      "批量保活检查继续保留，点启用才切号防误触",
+      "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
+    ]
+  },
+  {
+    "version": "1351",
+    "date": "2026-12-31",
+    "configRequired": false,
+    "items": [
+      "已存账号可以写备注了，大号小号一眼就能分清",
+      "每个已存账号独立按钮，启用、备注、验活、删除互不干扰",
+      "删除账号前需连点两次确认，避免手滑误删辛苦存的号",
+      "检查某个旧号是否过期不会顶掉当前正在用的账号",
+      "新增检查全部状态，逐个排查本渠道账号只标记不删号",
+      "本次只更新脚本，面板点同步脚本即可生效，不用重导配置"
+    ]
+  },
+  {
+    "version": "1350",
+    "date": "2026-12-31",
+    "configRequired": true,
+    "items": [
+      "修复华为扫码登录等待一会儿就报超时错误、自动中断的问题",
+      "合入作者新版，修复荣耀扫码偶发卡死与九游风控提示",
+      "新增第三方扫码记住账号和自动续期，扫码后不用反复扫",
+      "修复 VIVO 网页登录授权后回不到面板或提示登录成功却进不去",
+      "明日之后新增九游渠道入口并更新 VIVO 适配，OPPO 保持不变",
+      "本次拦截规则有更新，请重新下载并导入配置文件"
+    ]
+  },
+  {
+    "version": "1349",
+    "date": "2026-12-31",
+    "configRequired": false,
+    "items": [
+      "修复检查更新一直提示网络异常的问题",
+      "更新结果不再死等本地文件写入，避免被卡住",
+      "查更新不再重复读取账号存档，响应更快更稳",
+      "保留多源加速与防连点，五秒内必有明确结果",
+      "本次直接点同步脚本即可升级，不用重导配置"
+    ]
+  },
+  {
+    "version": "1348",
+    "date": "2026-12-31",
+    "configRequired": false,
+    "items": [
+      "修复部分手机点检查更新提示网络异常的问题",
+      "检查更新等待时间大幅缩短，慢网络下快速返回结果",
+      "重复点击或后台重试只跑一组请求，不再堆积卡死",
+      "改回脚本原生请求通道，兼顾兼容性与多源加速",
+      "本次直接点同步脚本即可升级，不用重新导入配置文件"
+    ]
+  },
+  {
+    "version": "1347",
+    "date": "2026-12-31",
+    "configRequired": false,
+    "items": [
+      "修复部分用户检查更新拉不到远端版本的问题",
+      "检查更新改读轻量版本清单，不再下载整份大脚本",
+      "超时后自动断开未完成请求，避免堆积卡死需重启",
+      "移除已限流失效源并加入加速源，多源取最新结果",
+      "本次直接点同步脚本即可升级，不用重新导入配置文件"
     ]
   },
   {
@@ -10834,7 +11019,18 @@ const DEVICE_SPOOF_PROFILES = {
 
     function clearWebCacheData(state) {
     const cleared = [];
-    state.cacheClearedAt = Date.now();
+    const G = (typeof globalThis !== "undefined" ? globalThis : null) || {};
+    let prevClearAt = Number(state && state.cacheClearedAt) || 0;
+    try { if (typeof __loadStateRaw === "function") { const l0 = __loadStateRaw(); if (l0 && Number(l0.cacheClearedAt) > prevClearAt) prevClearAt = Number(l0.cacheClearedAt); } } catch (_) {}
+    const newClearAt = Math.max(Date.now(), prevClearAt + 1);
+    state.cacheClearedAt = newClearAt;
+    try {
+        const nextGen = Math.max(Number(G.__npUpdCacheGen || 0) || 0, newClearAt) + 1;
+        G.__npUpdCacheGen = nextGen;
+        G.__npUpdLastDone = null;
+        G.__npUpdInflightP = null;
+        G.__npUpdInflightGen = -1;
+    } catch (_) {}
     if (state.updateCheckCache) {
         state.updateCheckCache = null;
         cleared.push("update_cache");
@@ -11203,10 +11399,11 @@ const DEVICE_SPOOF_PROFILES = {
     function fetchFirstValidManifest(opts) {
             const forceOpt = Boolean(opts && opts.force);
             const G = (typeof globalThis !== "undefined" ? globalThis : null) || {};
-            try { if (G.__npUpdInflightP) return G.__npUpdInflightP; } catch (_) {}
+            const curGen = Number(G.__npUpdCacheGen || 0) || 0;
+            try { if (G.__npUpdInflightP && Number(G.__npUpdInflightGen || 0) === curGen) return G.__npUpdInflightP; } catch (_) {}
             try {
                 const last = G.__npUpdLastDone;
-                if (!forceOpt && last && last.val && (Date.now() - Number(last.at || 0)) < 8000) return Promise.resolve(last.val);
+                if (!forceOpt && last && last.val && Number(last.gen || 0) === curGen && (Date.now() - Number(last.at || 0)) < 8000) return Promise.resolve(last.val);
             } catch (_) {}
             const rawUrl = REMOTE_MANIFEST_RAW_URL;
             const p = new Promise((resolve) => {
@@ -11216,7 +11413,6 @@ const DEVICE_SPOOF_PROFILES = {
                 let fallbackStarted = false;
                 let activePending = 0;
                 let primaryPending = 0;
-                let firstValidAt = 0;
                 let finishTimer = null;
                 let finishAt = 0;
                 const verNumOf = (m) => {
@@ -11232,7 +11428,7 @@ const DEVICE_SPOOF_PROFILES = {
                         valid.sort((a, b) => (verNumOf(b.raw) - verNumOf(a.raw)) || (updParseVerNum(b.raw.version) - updParseVerNum(a.raw.version)) || (b.w - a.w));
                         out = valid[0].raw;
                     }
-                    try { G.__npUpdLastDone = { at: Date.now(), val: out }; } catch (_) {}
+                    try { if (curGen === (Number(G.__npUpdCacheGen || 0) || 0)) G.__npUpdLastDone = { at: Date.now(), val: out, gen: curGen }; } catch (_) {}
                     resolve(out);
                 };
                 const scheduleFinish = (delayMs) => {
@@ -11247,7 +11443,7 @@ const DEVICE_SPOOF_PROFILES = {
                 const startFallbacks = () => {
                     if (finished || fallbackStarted) return;
                     fallbackStarted = true;
-                    track(tryFetchManifestUrl(REMOTE_MANIFEST_API_URL, { "Accept": "application/vnd.github.raw+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "netease-android-custom/1359" }, 1700).catch(() => null), 1, false);
+                    track(tryFetchManifestUrl(REMOTE_MANIFEST_API_URL, { "Accept": "application/vnd.github.raw+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "netease-android-custom/1360" }, 1700).catch(() => null), 1, false);
                     track(tryFetchManifestUrl("https://gh-proxy.com/" + rawUrl, { "Accept": "application/json", "Cache-Control": "no-cache" }, 1700).catch(() => null), 1, false);
                 };
                 const checkSettled = () => {
@@ -11272,10 +11468,6 @@ const DEVICE_SPOOF_PROFILES = {
                         const vn = verNumOf(val);
                         if (val && vn >= 1000 && vn <= 99999) {
                             valid.push({ raw: val, w: w });
-                            if (!firstValidAt) {
-                                firstValidAt = Date.now();
-                                scheduleFinish(1000);
-                            }
                         }
                         settle();
                     }, () => { settle(); });
@@ -11291,7 +11483,8 @@ const DEVICE_SPOOF_PROFILES = {
             });
             try {
                 G.__npUpdInflightP = p;
-                const clearInflight = () => { try { if (G.__npUpdInflightP === p) G.__npUpdInflightP = null; } catch (_) {} };
+                G.__npUpdInflightGen = curGen;
+                const clearInflight = () => { try { if (G.__npUpdInflightP === p) { G.__npUpdInflightP = null; G.__npUpdInflightGen = -1; } } catch (_) {} };
                 p.then(clearInflight, clearInflight);
             } catch (_) {}
             return p;
@@ -11345,57 +11538,81 @@ const DEVICE_SPOOF_PROFILES = {
         return Object.assign({ ok: true, confirmedConfigVersion: vn, remoteOk: Boolean(state.updateCheckCache && state.updateCheckCache.manifest) }, info);
     }
     if (sub === "changelog") {
-        const cachedManifest = state.updateCheckCache && state.updateCheckCache.manifest;
-        return Object.assign({ ok: true, remoteOk: Boolean(cachedManifest) }, computeUpdateNotice(cachedManifest, state));
+        const stFreshCh = await loadState();
+        const stChUse = stFreshCh || state;
+        const cmObjCh = (stChUse && isPlainObject(stChUse.updateCheckCache)) ? stChUse.updateCheckCache : null;
+        const cachedManifest = cmObjCh && isPlainObject(cmObjCh.manifest) ? cmObjCh.manifest : null;
+        return Object.assign({ ok: true, remoteOk: false, localOnly: true, fromCache: Boolean(cachedManifest), checkedAt: Number(cmObjCh && cmObjCh.at || 0) }, computeUpdateNotice(cachedManifest, stChUse));
     }
     // sub === "check"
     // 缓存时间职责说明：6 小时 UPDATE_CHECK_TTL_MS 仅供旧版 /api/check_update 使用；本面板自动检查用下面 10 分钟 TTL，
     // 手动 force=1 绕过 10 分钟缓存；8 秒短期去重在 fetchFirstValidManifest 内（手动 force 跳过）；清缓存后 60 秒冷却防止刚清完立刻回源。
     const reqStartedAt = Date.now();
     const force = Boolean(q && (q.force === "1" || q.force === 1));
+    const GUpd = (typeof globalThis !== "undefined" ? globalThis : null) || {};
+    const memGenAtStart = Number(GUpd.__npUpdCacheGen || 0) || 0;
     const cache = isPlainObject(state.updateCheckCache) ? state.updateCheckCache : null;
     let manifest = cache && isPlainObject(cache.manifest) ? cache.manifest : null;
     let fromCache = false;
     let remoteOk = false;
     let sourceDiverged = false;
+    let cacheHit = false;
+    let clearedDuringCheck = false;
     let checkedAt = Number(cache && cache.at || 0);
     const cdClearAt = Number(state.cacheClearedAt) || 0;
     const inClearCooldown = !force && cdClearAt > 0 && (reqStartedAt - cdClearAt) >= 0 && (reqStartedAt - cdClearAt) < 60 * 1000;
+    let noticeState = state;
     if (inClearCooldown || (!force && manifest && reqStartedAt - Number(cache.at || 0) < 10 * 60 * 1000)) {
-        fromCache = true;
-        remoteOk = Boolean(manifest) && !inClearCooldown;
+        fromCache = Boolean(manifest);
+        cacheHit = Boolean(manifest) && !inClearCooldown;
+        remoteOk = false;
+        checkedAt = Number(cache && cache.at || 0);
     } else {
+        const stPreUpd = await loadState();
+        const clearAtStart = Math.max(Number(stPreUpd && stPreUpd.cacheClearedAt || 0), Number(state && state.cacheClearedAt || 0));
         const fetched = await fetchFirstValidManifest({ force: force });
-        if (fetched) {
+        const stNow = await loadState();
+        noticeState = stNow || state;
+        const clearAtNow = Number(stNow && stNow.cacheClearedAt || 0);
+        const memGenNow = Number(GUpd.__npUpdCacheGen || 0) || 0;
+        const nowCacheObj = stNow && isPlainObject(stNow.updateCheckCache) ? stNow.updateCheckCache : null;
+        const nowCachedManifest = nowCacheObj && isPlainObject(nowCacheObj.manifest) ? nowCacheObj.manifest : null;
+        if (clearAtNow > clearAtStart || memGenNow > memGenAtStart) {
+            manifest = nowCachedManifest;
+            fromCache = Boolean(manifest);
+            remoteOk = false;
+            cacheHit = false;
+            clearedDuringCheck = true;
+            checkedAt = Number(nowCacheObj && nowCacheObj.at || 0);
+        } else if (fetched) {
             const fetchDoneAt = Date.now();
             const fetchedVer = updParseVerNum((fetched.versions && fetched.versions[OUR_PLATFORM_ID]) || fetched.version) || updParseVerNum(fetched.version);
-            const cachedVer = manifest ? (updParseVerNum((manifest.versions && manifest.versions[OUR_PLATFORM_ID]) || manifest.version) || updParseVerNum(manifest.version)) : 0;
-            let chosen = fetched;
-            // 防止部分镜像缓存滞后把已知更高版本覆盖倒退；如官方确需回滚可在清单显式标记 rollback 放行
+            const cachedVer = nowCachedManifest ? (updParseVerNum((nowCachedManifest.versions && nowCachedManifest.versions[OUR_PLATFORM_ID]) || nowCachedManifest.version) || updParseVerNum(nowCachedManifest.version)) : 0;
             if (cachedVer > 0 && fetchedVer < cachedVer && !fetched.rollback) {
-                chosen = manifest;
+                manifest = nowCachedManifest;
                 sourceDiverged = true;
-            }
-            const clearedAtNow = Number(state.cacheClearedAt) || 0;
-            if (reqStartedAt >= clearedAtNow) {
-                state.updateCheckCache = { at: fetchDoneAt, manifest: chosen };
-                manifest = chosen;
-                saveState(state);
+                fromCache = true;
+                remoteOk = true;
+                checkedAt = Number(nowCacheObj && nowCacheObj.at || 0);
             } else {
-                manifest = null;
+                manifest = fetched;
+                stNow.updateCheckCache = { at: fetchDoneAt, manifest: fetched };
+                saveState(stNow);
+                if (typeof flushStateFile === "function") await flushStateFile();
+                fromCache = false;
+                remoteOk = true;
+                cacheHit = false;
+                checkedAt = fetchDoneAt;
             }
-            remoteOk = Boolean(manifest);
-            fromCache = false;
-            checkedAt = fetchDoneAt;
         } else {
-            // 本次联网未拿到任何有效清单：remoteOk=false，与“联网成功但无更新”严格区分；有旧缓存则如实标注 fromCache
+            manifest = nowCachedManifest;
             remoteOk = false;
             fromCache = Boolean(manifest);
-            checkedAt = Number(cache && cache.at || 0);
+            checkedAt = Number(nowCacheObj && nowCacheObj.at || 0);
         }
     }
-    const info = computeUpdateNotice(manifest, state);
-    return Object.assign({ ok: true, remoteOk: Boolean(remoteOk), fromCache: Boolean(fromCache), timeoutFallback: false, sourceDiverged: Boolean(sourceDiverged), checkedAt: checkedAt }, info);
+    const info = computeUpdateNotice(manifest, noticeState);
+    return Object.assign({ ok: true, remoteOk: Boolean(remoteOk), fromCache: Boolean(fromCache), timeoutFallback: false, sourceDiverged: Boolean(sourceDiverged), cacheHit: Boolean(cacheHit), clearedDuringCheck: Boolean(clearedDuringCheck), checkedAt: checkedAt }, info);
 }
 
     function hmacSm3Raw(keyBytes, msgBytes) {
@@ -11481,7 +11698,7 @@ const DEVICE_SPOOF_PROFILES = {
         configVersion: String(raw.configVersion || raw.notifyVersion || raw.version).slice(0, 20),
         summary: String(raw.summary || "").slice(0, 300),
         updatedAt: String(raw.updatedAt || "").slice(0, 20),
-        rollback: Boolean(raw.rollback || raw.allowRollback),
+        rollback: (raw.rollback !== undefined && raw.rollback !== null) ? (raw.rollback === true) : (raw.allowRollback === true),
         versions,
         urls,
         changelog: normalizeChangelogList(raw.changelog),
@@ -11898,6 +12115,33 @@ const DEVICE_SPOOF_PROFILES = {
         const stateExplicitlyClearedCache = stateClearAt > snapClearAt;
         const clearCut = Math.max(baseClearAt, stateExplicitlyClearedCache ? stateClearAt : 0);
         out.cacheClearedAt = Math.max(baseClearAt, stateClearAt);
+        const verOfCacheM = (m) => {
+            if (!m || typeof m !== "object") return 0;
+            const rawV = (m.versions && OUR_PLATFORM_ID && m.versions[OUR_PLATFORM_ID]) ? m.versions[OUR_PLATFORM_ID] : m.version;
+            const mt = /(\d+)\s*$/.exec(String(rawV || ""));
+            return mt ? parseInt(mt[1], 10) : 0;
+        };
+        const baseUcc = base && base.updateCheckCache ? base.updateCheckCache : null;
+        const stUcc = st.updateCheckCache ? st.updateCheckCache : null;
+        const selfJustCleared = (stateClearAt > baseClearAt);
+        const stalePreClearSave = (stateClearAt < baseClearAt);
+        if (selfJustCleared) {
+            out.updateCheckCache = null;
+        } else if (stalePreClearSave) {
+            out.updateCheckCache = baseUcc;
+        } else if (baseUcc && !stUcc) {
+            out.updateCheckCache = baseUcc;
+        } else if (baseUcc && stUcc) {
+            const bAt = Number(baseUcc.at || 0) || 0;
+            const sAt = Number(stUcc.at || 0) || 0;
+            const bVer = verOfCacheM(baseUcc.manifest);
+            const sVer = verOfCacheM(stUcc.manifest);
+            const stAllowRb = Boolean(stUcc.manifest && stUcc.manifest.rollback === true);
+            if (bAt > sAt || (bVer > sVer && !stAllowRb)) out.updateCheckCache = baseUcc;
+            else out.updateCheckCache = stUcc;
+        } else {
+            out.updateCheckCache = stUcc || null;
+        }
 
         if (snap) {
             if (state.panelGame === snap.panelGame && base && base.panelGame) out.panelGame = base.panelGame;
